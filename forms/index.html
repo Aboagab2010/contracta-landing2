@@ -179,10 +179,12 @@ function render(){
     if(f.t==="radio"){
       if(f.tiles){
         c=`<div class="tiles">`+f.o.map((o,i)=>`<label class="tile"><input type="radio" name="e${f.id}" value="${esc(o)}" ${st.v===o?"checked":""}><span class="n">${f.tiles[i][0]}</span><span class="l">${f.tiles[i][1]}</span></label>`).join("")+`</div>`;
-      }else{
+      }else if(f.ic){
         c=`<div class="tiles icons">`+f.o.map((o,i)=>`<label class="tile"><input type="radio" name="e${f.id}" value="${esc(o)}" ${st.v===o?"checked":""}><span class="ic">${ICONS[f.ic[i]]}</span><span class="l">${o}</span></label>`).join("");
         if(f.other) c+=`<label class="tile"><input type="radio" name="e${f.id}" value="__other_option__" ${st.v==="__other_option__"?"checked":""}><span class="ic">${ICONS.more}</span><span class="l">أخرى</span><input type="text" class="other" data-o="${f.id}" value="${esc(st.other||"")}" placeholder="اكتب هنا" aria-label="أخرى"></label>`;
         c+=`</div>`;
+      }else{
+        c=f.o.map(o=>`<label class="opt"><input type="radio" name="e${f.id}" value="${esc(o)}" ${st.v===o?"checked":""}><span>${o}</span></label>`).join("");
       }
       c=`<div class="q">${f.q} <b>*</b></div>${c}`;
     }else if(f.t==="select"){

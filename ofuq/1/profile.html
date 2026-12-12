@@ -4,22 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>مسرعة الإسناد الحكومي · الملف التعريفي</title>
+<link rel="canonical" href="https://contracta.sa/ofuq/1/profile">
 <meta name="description" content="الملف التعريفي لبرنامج مسرعة الإسناد الحكومي للجمعيات الأهلية بمنطقة عسير، من جمعية أفق لتطوير العمل الخيري والتطوعي.">
 <meta name="theme-color" content="#0a0d24">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<!-- غيّر SITE_URL إلى رابط الصفحة الكامل على موقعك، مثل https://ofuq.org.sa/accelerator/ -->
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar_SA">
 <meta property="og:site_name" content="جمعية أفق">
 <meta property="og:title" content="مسرعة الإسناد الحكومي · الملف التعريفي">
 <meta property="og:description" content="للجمعيات الأهلية بمنطقة عسير · 13 ديسمبر 2026 – 28 فبراير 2027">
-<meta property="og:url" content="SITE_URL">
-<meta property="og:image" content="SITE_URLthumb.jpg">
+<meta property="og:url" content="https://contracta.sa/ofuq/1/profile">
+<meta property="og:image" content="https://contracta.sa/ofuq/1/thumb.jpg">
+<meta property="og:image:secure_url" content="https://contracta.sa/ofuq/1/thumb.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="الملف التعريفي لمسرعة الإسناد الحكومي">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="SITE_URLthumb.jpg">
+<meta name="twitter:title" content="مسرعة الإسناد الحكومي · الملف التعريفي">
+<meta name="twitter:description" content="للجمعيات الأهلية بمنطقة عسير · 13 ديسمبر 2026 – 28 فبراير 2027">
+<meta name="twitter:image" content="https://contracta.sa/ofuq/1/thumb.jpg">
 <style>
 @font-face{font-family:"Expo Arabic";src:url(fonts/ExpoArabic-Book.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Expo Arabic";src:url(fonts/ExpoArabic-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
@@ -91,7 +96,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #5aa8d6;outline-offset:3p
 .book:hover .zone{opacity:1}
 .zone span{width:44px;height:44px;border-radius:50%;background:rgba(10,13,36,.55);backdrop-filter:blur(8px);display:grid;place-items:center;border:1px solid var(--line)}
 .zone svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.zone.off{display:none}
+.zone.off,.book.flipping .zone{display:none}
 .hint{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);background:var(--panel);backdrop-filter:blur(12px);padding:6px 14px;border-radius:999px;border:1px solid var(--line);transition:opacity .6s,transform .6s var(--ease);white-space:nowrap}
 .hint.off{opacity:0;transform:translate(-50%,10px);pointer-events:none}
 .hint i{display:block;width:26px;height:4px;border-radius:4px;background:var(--grad);animation:swipe 1.8s var(--ease) infinite}
@@ -215,7 +220,7 @@ const book=$("book"),base=$("base");
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ready=new Set();
 const src=i=>ready.has(i)?hi(i):lo(i);
-function load(i){return new Promise(r=>{if(ready.has(i))return r();const im=new Image();im.onload=()=>{imgs[i]=im;ready.add(i);r();refresh(i)};im.onerror=r;im.src=hi(i)})}
+function load(i){return new Promise(r=>{if(ready.has(i))return r();const im=new Image();im.onload=()=>{imgs[i]=im;ready.add(i);r();refresh(i);if(Math.abs(i-cur)===1)warm()};im.onerror=r;im.src=hi(i)})}
 function refresh(i){for(const el of [base,$("zimg")])if(el.dataset.p==i)el.src=hi(i)}
 function put(el,i){el.dataset.p=i;el.src=src(i)}
 
@@ -233,7 +238,7 @@ new ResizeObserver(size).observe($("stage"));size();
 
 /* track + thumbs */
 $("track").innerHTML=T.map((t,i)=>`<button data-i="${i}" aria-label="صفحة ${i+1}: ${t}"><span>${i+1} · ${t}</span></button>`).join("");
-$("thumbs").innerHTML=T.map((t,i)=>`<button data-i="${i}"><img src="${lo(i)}" alt="" loading="lazy"><span><b class="num">${pad(i)}</b>${t}</span></button>`).join("");
+$("thumbs").innerHTML=T.map((t,i)=>`<button data-i="${i}"><img src="${lo(i)}" alt=""><span><b class="num">${pad(i)}</b>${t}</span></button>`).join("");
 for(const b of document.querySelectorAll("#track button,#thumbs button"))b.onclick=()=>{closeDrawer();go(+b.dataset.i)};
 
 function ui(){
@@ -273,9 +278,9 @@ if(mode<.5){float d=dot(vP-A,Nn);float L=max(28.,R*6.);float a=d>0.?.62*pow(1.-s
 vec2 q=abs(vP-S*.5)-(S*.5-10.);if(length(max(q,0.))>10.)discard;
 vec3 t=texture2D(Tx,vUv).rgb;float th=vTh;vec3 col;
 if(th<1.5708){float l=1.-.32*(1.-cos(th));col=t*l+vec3(.18)*pow(abs(sin(th)),10.);}
-else{float g=dot(t,vec3(.299,.587,.114));col=mix(vec3(.957,.962,.975),vec3(g),.06);
+else{float g=dot(t,vec3(.299,.587,.114));col=mix(vec3(.957,.962,.975),vec3(g),.025);
  float l=th<3.14159?.72+.28*(-cos(th)):.97;col=col*l+vec3(.12)*pow(abs(sin(th)),14.);}
-gl_FragColor=vec4(col*al,al);}`;
+gl_FragColor=vec4(col,1.);}`;
 let prog,buf,ibuf,icount,U={};
 const texCache=new Map();
 function glInit(){
@@ -284,7 +289,7 @@ function glInit(){
   prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw gl.getProgramInfoLog(prog);
   gl.useProgram(prog);
-  const NX=72,NY=40,v=[],ix=[];
+  const NX=112,NY=64,v=[],ix=[];
   for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++)v.push(i/NX,j/NY);
   for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const a=j*(NX+1)+i,b=a+1,c=a+NX+1,d=c+1;ix.push(a,b,c,b,d,c)}
   buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);
@@ -306,7 +311,9 @@ function texFor(i){
   if(texCache.has(i)&&texCache.get(i).key===key)return texCache.get(i).t;
   const c=document.createElement("canvas");c.width=tw;c.height=th;const x=c.getContext("2d");x.imageSmoothingQuality="high";
   const src=imgFor(i);
-  if(src)x.drawImage(src,0,0,tw,th);else{const t=new Image();t.src=lo(i);x.fillStyle="#e9edf2";x.fillRect(0,0,tw,th);try{x.drawImage(t,0,0,tw,th)}catch(_){}}
+  x.fillStyle="#e9edf2";x.fillRect(0,0,tw,th);
+  const th2=document.querySelector(`#thumbs button[data-i="${i}"] img`);
+  try{if(src)x.drawImage(src,0,0,tw,th);else if(th2&&th2.complete&&th2.naturalWidth)x.drawImage(th2,0,0,tw,th)}catch(_){}
   const old=texCache.get(i);if(old)gl.deleteTexture(old.t);
   const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
@@ -338,7 +345,9 @@ function draw(){
   if(D<.5){nx=-1;ny=0;R=1;Ax=-1e5;Ay=0}
   else{nx/=D;ny/=D;R=Math.min(W*.075,Math.max(3,D*.17));const mx=(G.x+P.x)/2,my=(G.y+P.y)/2;Ax=mx-nx*Math.PI*R/2;Ay=my-ny*Math.PI*R/2}
   const pr=Math.max(0,Math.min(1,P.x/(2*W)));
-  const al=pr>.8?Math.max(0,1-(pr-.8)/.2):1;
+  // fade the whole canvas (not the mesh) as the sheet leaves, so it never turns see-through
+  const op=pr<.86?1:Math.max(0,1-(pr-.86)/.13);
+  cv.style.opacity=op.toFixed(3);const al=1;
   gl.uniform2f(U.S,W,H);gl.uniform2f(U.A,Ax,Ay);gl.uniform2f(U.Nn,nx,ny);
   gl.uniform2f(U.O,cw*.04/2.08,ch*.30/1.60);gl.uniform2f(U.Cs,cw,ch);
   gl.uniform1f(U.R,R);gl.uniform1f(U.F,W*3);
@@ -358,7 +367,7 @@ function start(dir,to,gy){
   const leafPage=dir>0?cur:to;
   flip={dir,to,G,P:dir>0?{...G}:{x:2*W,y:gy},T:null,mode:"follow",tex:texFor(leafPage)};
   flip.T={...flip.P};
-  draw();cv.classList.add("on");
+  draw();cv.classList.add("on");book.classList.add("flipping");
   put(base,dir>0?to:cur);load(to);
   loop();return flip;
 }
@@ -366,8 +375,10 @@ function finish(done){
   if(!flip)return;
   cancelAnimationFrame(raf);
   if(done)cur=flip.to;
-  flip=null;put(base,cur);cv.classList.remove("on");ui();
+  flip=null;put(base,cur);cv.classList.remove("on");cv.style.opacity=1;book.classList.remove("flipping");ui();
+  warm();
 }
+function warm(){setTimeout(()=>{if(!GL||flip)return;for(const i of [cur+1,cur-1])if(i>=0&&i<N&&imgFor(i))texFor(i)},350)}
 function loop(){
   cancelAnimationFrame(raf);
   const step=now=>{
@@ -378,7 +389,8 @@ function loop(){
       flip.P=clampP(flip.P,flip.G);draw();
       if(t>=1){const d=a.done;return finish(d)}
     }else{
-      const k=flip.mode==="peek"?.16:.38;
+      const dt=Math.min(.05,(now-(flip.lt||now))/1000)||.016;flip.lt=now;
+      const k=1-Math.exp(-dt*(flip.mode==="follow"?24:flip.mode==="peek"?9:12));
       flip.P={x:flip.P.x+(flip.T.x-flip.P.x)*k,y:flip.P.y+(flip.T.y-flip.P.y)*k};draw();
       if(flip.mode==="peekout"&&Math.hypot(flip.P.x-flip.G.x,flip.P.y-flip.G.y)<.6)return finish(false);
     }
@@ -406,7 +418,7 @@ function turn(dir){
   if(to<0||to>=N)return bump(dir);
   if(reduce||!GL)return swapInstant(to);
   const {H}=dims();
-  start(dir,to,H);auto(true,1250,easeIO);
+  start(dir,to,H);auto(true,1150,easeIO);
 }
 function go(i){
   if(i===cur||i<0||i>=N)return;

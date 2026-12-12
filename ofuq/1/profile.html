@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>مسرعة الإسناد الحكومي · الملف التعريفي</title>
 <link rel="canonical" href="https://contracta.sa/ofuq/1/profile">
 <meta name="description" content="الملف التعريفي لبرنامج مسرعة الإسناد الحكومي للجمعيات الأهلية بمنطقة عسير، من جمعية أفق لتطوير العمل الخيري والتطوعي.">
@@ -31,7 +31,8 @@
 @font-face{font-family:"Expo Arabic";src:url(fonts/ExpoArabic-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
 :root{color-scheme:dark;--bg:#0a0d24;--panel:rgba(23,27,63,.72);--line:rgba(169,174,203,.18);--ink:#fff;--muted:#a9aecb;--teal:#0d8379;--teal2:#4dd0c0;--green:#34b052;--grad:linear-gradient(270deg,#34b052 4%,#00628c 96%);--ease:cubic-bezier(.22,1,.36,1)}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;overflow:clip}
+html,body{height:100%;overflow:clip;overscroll-behavior:none}
+button{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Expo Arabic","IBM Plex Sans Arabic",Tahoma,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
 button:focus-visible,a:focus-visible{outline:2px solid #5aa8d6;outline-offset:3px}
@@ -117,6 +118,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #5aa8d6;outline-offset:3p
     <div class="loader" id="loader"><span></span></div>
   </div>
   <div class="hint" id="hint"><i></i>اسحب الصفحة للتقليب · انقر مرتين للتكبير</div>
+  <div class="mstrip" id="mstrip" aria-label="الصفحات"></div>
 </main>
 
 <style>
@@ -208,6 +210,42 @@ button:focus-visible,a:focus-visible{outline:2px solid #5aa8d6;outline-offset:3p
 </div>
 <div class="toast" id="toast" role="status"></div>
 
+<style>
+/* ---------- phones ---------- */
+.mstrip{display:none}
+@media (max-width:640px) and (orientation:portrait){
+ .app{padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
+ .top{gap:10px}.top img{height:32px}.ttl{padding-inline-start:10px}.ttl b{font-size:15px}
+ .stage{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;padding:10px 0}
+ .sheet,.stack{border-radius:8px}
+ .book{margin-inline:6px}
+ .hint{position:static;transform:none;font-size:12.5px}
+ .hint.off{transform:none;display:none}
+ .mstrip{display:flex;gap:8px;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 6px;scrollbar-width:none}
+ .mstrip::-webkit-scrollbar{display:none}
+ .mstrip button{flex:none;width:38%;scroll-snap-align:center;border-radius:10px;padding:3px;border:1.5px solid transparent;opacity:.55;transition:opacity .3s,border-color .3s,transform .3s var(--ease)}
+ .mstrip button.cur{border-color:var(--teal2);opacity:1;transform:translateY(-2px)}
+ .mstrip img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:7px}
+ .mstrip span{display:block;font-size:11px;color:var(--muted);text-align:center;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .mstrip button.cur span{color:#fff}
+ #grid{display:none}
+ .dock{padding:8px 8px 10px}
+ .track{margin-top:6px}
+ .track button{height:16px}
+ .zone{display:none}
+}
+@media (orientation:landscape) and (max-height:520px){
+ .app{padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+ .top img{height:26px}.ttl span,.dl small,.dl .lbl{display:none}.ttl b{font-size:14px}
+ .dl{height:36px;width:36px;padding:0;justify-content:center}.dl .ring{width:28px;height:28px}
+ .stage{padding:4px 0}
+ .hint,.track,#fs{display:none}
+ .dock{max-width:520px;padding:3px 6px;border-radius:16px}
+ .ib{width:40px;height:40px}
+ .cap .n{font-size:17px}.cap .s{font-size:13px}
+}
+</style>
+
 <script>
 {
 const N=10;
@@ -231,21 +269,27 @@ if(h>=1&&h<=N)cur=h-1;
 
 function size(){
   const st=$("stage"),r=st.getBoundingClientRect();
-  const w=Math.min(r.width-(innerWidth<640?0:40),(r.height-46)*16/9,1180);
+  const phone=innerWidth<=640&&innerHeight>innerWidth, flat=innerHeight<=520&&innerWidth>innerHeight;
+  const strip=phone?$("mstrip").offsetHeight+16:0;
+  const w=phone?Math.min(r.width-12,(r.height-strip-20)*16/9)
+    :flat?Math.min(r.width-10,(r.height-8)*16/9)
+    :Math.min(r.width-(innerWidth<640?0:40),(r.height-46)*16/9,1180);
   book.style.setProperty("--w",Math.max(260,w)+"px");
 }
 new ResizeObserver(size).observe($("stage"));size();
 
 /* track + thumbs */
 $("track").innerHTML=T.map((t,i)=>`<button data-i="${i}" aria-label="صفحة ${i+1}: ${t}"><span>${i+1} · ${t}</span></button>`).join("");
+$("mstrip").innerHTML=T.map((t,i)=>`<button data-i="${i}" aria-label="صفحة ${i+1}: ${t}"><img src="${lo(i)}" alt=""><span>${i+1} · ${t}</span></button>`).join("");
 $("thumbs").innerHTML=T.map((t,i)=>`<button data-i="${i}"><img src="${lo(i)}" alt=""><span><b class="num">${pad(i)}</b>${t}</span></button>`).join("");
-for(const b of document.querySelectorAll("#track button,#thumbs button"))b.onclick=()=>{closeDrawer();go(+b.dataset.i)};
+for(const b of document.querySelectorAll("#track button,#thumbs button,#mstrip button"))b.onclick=()=>{closeDrawer();go(+b.dataset.i)};
 
 function ui(){
   $("cn").innerHTML=`${cur+1}<em> / ${N}</em>`;
   const s=$("cs");s.classList.add("swap");setTimeout(()=>{s.textContent=T[cur];s.classList.remove("swap")},180);
   document.querySelectorAll("#track button").forEach((b,i)=>{b.classList.toggle("cur",i===cur);b.classList.toggle("done",i<cur)});
   document.querySelectorAll("#thumbs button").forEach((b,i)=>b.classList.toggle("cur",i===cur));
+  document.querySelectorAll("#mstrip button").forEach((b,i)=>{b.classList.toggle("cur",i===cur);if(i===cur&&b.offsetParent)b.scrollIntoView({behavior:reduce?"auto":"smooth",block:"nearest",inline:"center"})});
   for(const id of ["pv","zpv2","first"])$(id).disabled=cur===0;
   for(const id of ["nx","znx2"])$(id).disabled=cur===N-1;
   $("zpv").classList.toggle("off",cur===0);$("znx").classList.toggle("off",cur===N-1);
@@ -253,8 +297,9 @@ function ui(){
   $("o2").style.backgroundColor=C[(cur+3)%N];
   $("o1").style.transform=`translate(${(cur%3-1)*6}vmax,${(cur%2)*5}vmax)`;
   const rem=N-1-cur,done=cur,sh=[];
-  for(let k=1;k<=Math.min(rem,5);k++)sh.push(`${-k*2}px ${k*2}px 0 ${k%2?"#d9dde6":"#c3c9d6"}`);
-  for(let k=1;k<=Math.min(done,5);k++)sh.push(`${k*2}px ${k*2}px 0 ${k%2?"#d9dde6":"#c3c9d6"}`);
+  const L=innerWidth<=640?3:5,g=innerWidth<=640?1.5:2;
+  for(let k=1;k<=Math.min(rem,L);k++)sh.push(`${-k*g}px ${k*g}px 0 ${k%2?"#d9dde6":"#c3c9d6"}`);
+  for(let k=1;k<=Math.min(done,L);k++)sh.push(`${k*g}px ${k*g}px 0 ${k%2?"#d9dde6":"#c3c9d6"}`);
   $("stack").style.boxShadow=sh.join(",")||"none";
   try{history.replaceState(null,"",cur?`#p${cur+1}`:location.pathname+location.search)}catch(e){}
   $("zt").textContent=`${cur+1} / ${N} · ${T[cur]}`;put($("zimg"),cur);

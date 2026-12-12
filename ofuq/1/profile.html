@@ -323,7 +323,7 @@ if(mode<.5){float d=dot(vP-A,Nn);float L=max(28.,R*6.);float a=d>0.?.62*pow(1.-s
 vec2 q=abs(vP-S*.5)-(S*.5-10.);if(length(max(q,0.))>10.)discard;
 vec3 t=texture2D(Tx,vUv).rgb;float th=vTh;vec3 col;
 if(th<1.5708){float l=1.-.32*(1.-cos(th));col=t*l+vec3(.18)*pow(abs(sin(th)),10.);}
-else{float g=dot(t,vec3(.299,.587,.114));col=mix(vec3(.957,.962,.975),vec3(g),.025);
+else{float g=dot(t,vec3(.299,.587,.114));col=vec3(.957,.962,.975)+0.*g;
  float l=th<3.14159?.72+.28*(-cos(th)):.97;col=col*l+vec3(.12)*pow(abs(sin(th)),14.);}
 gl_FragColor=vec4(col,1.);}`;
 let prog,buf,ibuf,icount,U={};

@@ -444,3 +444,33 @@ body.busy::before{opacity:1;animation:busy 1s linear infinite}
 .toast.err .ic{color:#dc2626}
 
 @media (max-width:640px){.tabs{gap:4px;padding:4px}.tabs button{font-size:15px;padding:8px 12px}}
+/* ===== بطاقات المشروع بأيقونات + تبويبات بأيقونات + الحركة ===== */
+.kpi.has-ic{display:flex;flex-direction:column;position:relative;overflow:hidden;padding-top:16px;transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,border-color .25s}
+.kpi.has-ic>.kico{margin-bottom:10px}.kpi.has-ic>span{margin-top:2px}
+.kpi b span,.kpi b i{font-size:inherit;color:inherit}
+.kpi .kico{width:44px;height:44px;padding:10px;border-radius:13px;background:var(--goldsoft);color:var(--pri);stroke-width:1.6;transition:transform .35s cubic-bezier(.34,1.56,.64,1),background .25s,color .25s}
+.kpi.has-ic.warn .kico{background:light-dark(#fdecec,#3a1717);color:var(--red)}
+.kpi.has-ic::after{content:"";position:absolute;inset-inline:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--gold),transparent);transform:scaleX(0);transform-origin:right;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.kpi.has-ic.warn::after{background:linear-gradient(90deg,var(--red),transparent)}
+.kpi.has-ic:hover{transform:translateY(-3px);box-shadow:0 10px 24px #17345e1a;border-color:color-mix(in srgb,var(--gold) 55%,var(--line))}
+.kpi.has-ic:hover::after{transform:scaleX(1)}
+.kpi.has-ic:hover .kico{transform:rotate(-8deg) scale(1.08);background:var(--pri);color:#fff}
+.kpi.has-ic.warn:hover .kico{background:var(--red);color:#fff}
+/* عدّاد الأرقام (odometer) */
+.odo-w{display:inline-flex;direction:ltr;unicode-bidi:isolate}
+.odo{display:inline-block;height:1.2em;overflow:hidden;line-height:1.2em}
+.odo>span{display:flex;flex-direction:column;transform:translateY(calc(var(--d) * -1.2em));animation:odoRoll .9s cubic-bezier(.2,.9,.25,1) both}
+.odo i{font-style:normal;height:1.2em;line-height:1.2em}
+@keyframes odoRoll{from{transform:translateY(0)}}
+/* أيقونات التبويبات + المؤشر المنزلق */
+.tabs{position:relative}
+.tabs button{display:inline-flex;align-items:center;gap:8px;position:relative;z-index:1}
+.tabs button .ic{width:18px;height:18px;color:var(--golddk);stroke-width:1.8;transition:transform .3s cubic-bezier(.34,1.56,.64,1),color .2s}
+.tabs button:hover .ic{transform:translateY(-2px)}
+.tabs button.on .ic{color:var(--gold);animation:tabPop .45s cubic-bezier(.34,1.56,.64,1)}
+@keyframes tabPop{0%{transform:scale(.6) rotate(-12deg)}100%{transform:none}}
+.tabs button.on.arriving{background:transparent;border-color:transparent;box-shadow:none;transition:none}
+.tab-ghost{position:absolute;z-index:0;border-radius:10px;background:var(--pri);box-shadow:inset 0 -3px 0 var(--gold);transition:left .38s cubic-bezier(.3,1.25,.5,1),top .38s cubic-bezier(.3,1.25,.5,1),width .38s cubic-bezier(.3,1.25,.5,1),height .38s;pointer-events:none}
+/* انتقال محتوى التبويب */
+.view.enter .tabs~*{animation:fadeUp .35s both cubic-bezier(.2,.8,.2,1)}
+@media (max-width:640px){.kpi .kico{width:40px;height:40px;padding:9px}}

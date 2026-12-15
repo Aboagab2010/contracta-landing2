@@ -531,7 +531,24 @@ const IC = {
   link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
   arrowup: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   flag: '<path d="M4 22V4M4 4h13l-2 4 2 4H4"/>',
-  team: '<circle cx="12" cy="7" r="3"/><circle cx="5" cy="10" r="2"/><circle cx="19" cy="10" r="2"/><path d="M7 21v-2a5 5 0 0 1 10 0v2M2 21v-1a3 3 0 0 1 4-2.8M22 21v-1a3 3 0 0 0-4-2.8"/>'
+  team: '<circle cx="12" cy="7" r="3"/><circle cx="5" cy="10" r="2"/><circle cx="19" cy="10" r="2"/><path d="M7 21v-2a5 5 0 0 1 10 0v2M2 21v-1a3 3 0 0 1 4-2.8M22 21v-1a3 3 0 0 0-4-2.8"/>',
+  gauge: '<path d="M3.3 17a10 10 0 1 1 17.4 0"/><path d="m12 14 4.5-4.5"/><circle cx="12" cy="14" r="1.6"/>',
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
+  wallet: '<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M3 7h16a2 2 0 0 1 2 2v3h-5a2 2 0 0 0 0 4h5"/>',
+  coins: '<circle cx="8" cy="8" r="6"/><path d="M18.1 10.4A6 6 0 1 1 10.3 18M7 6h1v4"/>',
+  alarm: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3"/>',
+  calok: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M9 15.5l2 2 4-4"/>',
+  layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+  map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',
+  building: '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18z"/><path d="M6 12H4a2 2 0 0 0-2 2v8h4M18 9h2a2 2 0 0 1 2 2v11h-4M10 6h4M10 10h4M10 14h4M10 18h4"/>',
+  present: '<path d="M2 3h20M4 3v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3M12 16v5M8 21h8"/><path d="m8 11 3-3 2 2 3-3"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M8 17v-4M13 17V8M18 17v-7"/>',
+  chats: '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
+  handshake: '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.9-3.9a3 3 0 0 0-4.2 0l-.9.9a1 1 0 1 1-3-3l2.8-2.8a5.8 5.8 0 0 1 7.1-.9l.5.3a2 2 0 0 0 1.4.3L21 4"/><path d="m21 3 1 11h-2M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3M3 4h8"/>',
+  box: '<path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"/><path d="M3.3 7 12 12l8.7-5M12 22V12M7.5 4.3l9 5.2"/>',
+  tree: '<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>'
 };
 const icon = (k, cls = '') => IC[k] ? `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${IC[k]}</svg>` : '';
 const NAVI = {dashboard: 'grid', executive: 'brief', calendar: 'cal', projects: 'folder', tasks: 'tasks', risks: 'risk', actions: 'actions', alerts: 'bell', reports: 'report', users: 'users'};
@@ -629,10 +646,36 @@ function render() {
   S.ui.anim = key !== S.ui.lastKey; S.ui.lastKey = key;
   app.innerHTML = shell(r, (V[r.v] || (isPartner() ? portalView : dashboardView))());
   decorate(app);
+  motionFx(app, r.v + (r.id || ''));
   const gt = $('.g-today');
   if (gt && S.ui.gScroll !== key + (S.ui.gz || '')) { S.ui.gScroll = key + (S.ui.gz || ''); const w = gt.closest('.g-wrap'); w.scrollLeft = 0; const off = gt.getBoundingClientRect().left - w.getBoundingClientRect().left - w.clientWidth / 2; w.scrollLeft += off; }
   setTimeout(() => { ensureSnapshots(); syncPublic(); }, 0);
   if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch (e) {} } }
+}
+
+
+/* ---------- الحركة: عدّاد الأرقام وانزلاق مؤشر التبويب ---------- */
+const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+function odometer(b) {
+  const txt = b.textContent, core = txt.replace(/[\u2066-\u2069]/g, '').trim();
+  if (!/^[-+]?\d[\d.,]*%?$/.test(core) || core.length > 8 || b.querySelector('*')) return;
+  let i = 0;
+  b.setAttribute('aria-label', core);
+  b.innerHTML = `<span class="odo-w" aria-hidden="true">${[...txt].map(ch => /\d/.test(ch) ? `<span class="odo"><span style="--d:${ch};animation-delay:${(i++) * 70}ms">${'0123456789'.split('').map(n => `<i>${n}</i>`).join('')}</span></span>` : esc(ch)).join('')}</span>`;
+}
+function motionFx(app, pageKey) {
+  if (reduceMotion()) { S.ui.pillFrom = null; S.ui.odoKey = pageKey; return; }
+  if (S.ui.odoKey !== pageKey) { S.ui.odoKey = pageKey; $$('.kpis .kpi b', app).forEach(odometer); }
+  const from = S.ui.pillFrom; S.ui.pillFrom = null;
+  const bar = $('.tabs', app), on = bar && $('button.on', bar);
+  if (!from || !on || (from.x === on.offsetLeft && from.y === on.offsetTop)) return;
+  const g = document.createElement('i'); g.className = 'tab-ghost'; g.setAttribute('aria-hidden', 'true');
+  Object.assign(g.style, {left: from.x + 'px', top: from.y + 'px', width: from.w + 'px', height: from.h + 'px'});
+  bar.prepend(g); on.classList.add('arriving');
+  requestAnimationFrame(() => requestAnimationFrame(() => Object.assign(g.style, {left: on.offsetLeft + 'px', top: on.offsetTop + 'px', width: on.offsetWidth + 'px', height: on.offsetHeight + 'px'})));
+  const done = () => { on.classList.remove('arriving'); g.remove(); };
+  g.addEventListener('transitionend', e => { if (e.propertyName === 'left' || e.propertyName === 'top') done(); });
+  setTimeout(done, 600);
 }
 
 /* ---------- الدخول ---------- */
@@ -780,6 +823,7 @@ function projectsView() {
   </tbody></table></div>` : empty('لا توجد مشاريع مطابقة')}</section>`;
 }
 
+const PTABI = {overview: 'layout', plan: 'map', orgs: 'building', events: 'present', kpis: 'chart', actions: 'actions', meetings: 'chats', partners: 'handshake', risks: 'risk', reports: 'report', wps: 'box', logframe: 'tree', team: 'team', log: 'history'};
 const PTABS = [['overview', 'نظرة عامة'], ['plan', 'الخطة والمراحل'], ['orgs', 'الجمعيات المستفيدة'], ['events', 'الورش والاستضافات'], ['kpis', 'المؤشرات'], ['actions', 'الإجراءات'], ['meetings', 'الاجتماعات'], ['partners', 'الجهات الشريكة'], ['risks', 'المخاطر والقضايا'], ['reports', 'التقارير'], ['wps', 'حزم العمل'], ['logframe', 'الإطار المنطقي'], ['team', 'الفريق'], ['log', 'سجل التغييرات']];
 
 function projectView(id) {
@@ -792,19 +836,19 @@ function projectView(id) {
   const cur = (p.phases || []).find(ph => phaseInfo(p, ph).current);
   const indOk = indsOf(p.id).filter(i => +i.target > 0);
   const tiles = [
-    `<div class="kpi"><small>الإنجاز الفعلي</small><b>${pct(m.actual)}</b><span>المخطط حتى اليوم ${pct(m.planned)}</span></div>`,
-    `<div class="kpi${m.sv <= TH.svAmber && p.status === 'active' ? ' warn' : ''}"><small>انحراف الجدول</small><b>${signed(m.sv)}</b><span>نقطة مئوية</span></div>`,
-    cur ? `<div class="kpi"><small>المرحلة الحالية</small><b style="font-size:20px">${esc(cur.name)}</b><span>حتى ${fmtD(cur.end)}</span></div>` : '',
-    m.budget > 0 ? `<div class="kpi"><small>المصروف</small><b>${pct(m.spent / m.budget * 100)}</b><span>${money(m.spent)} من ${money(m.budget)}</span></div>` : '',
-    m.budget > 0 ? `<div class="kpi${m.cpi !== null && m.cpi < TH.cpiAmber ? ' warn' : ''}"><small>مؤشر أداء التكلفة</small><b>${m.cpi !== null ? m.cpi.toFixed(2) : '—'}</b><span>1.00 أو أكثر جيد</span></div>` : '',
-    `<div class="kpi${m.overdue.length ? ' warn' : ''}"><small>مهام متأخرة</small><b>${m.overdue.length}</b><span>من ${m.tasks.filter(t => t.status !== 'done').length} مفتوحة</span></div>`,
-    `<div class="kpi${m.delay > 7 ? ' warn' : ''}"><small>الانتهاء المتوقع</small><b style="font-size:20px">${m.forecastEnd ? fmtD(m.forecastEnd) : fmtD(p.endDate)}</b><span>${m.forecastEnd ? (m.delay > 0 ? `بتأخير ${m.delay} يوم بالوتيرة الحالية` : 'ضمن الموعد') : 'المخطط · بعد ' + (m.daysLeft ?? '—') + ' يوم'}</span></div>`,
-    indOk.length ? `<div class="kpi"><small>مؤشرات بلغت المستهدف</small><b>${indOk.filter(i => indPct(i) >= 100).length}</b><span>من ${indOk.length} مؤشراً رقمياً</span></div>` : ''
+    `<div class="kpi has-ic">${icon('gauge','kico')}<small>الإنجاز الفعلي</small><b>${pct(m.actual)}</b><span>المخطط حتى اليوم ${pct(m.planned)}</span></div>`,
+    `<div class="kpi has-ic${m.sv <= TH.svAmber && p.status === 'active' ? ' warn' : ''}">${icon('activity','kico')}<small>انحراف الجدول</small><b>${signed(m.sv)}</b><span>نقطة مئوية</span></div>`,
+    cur ? `<div class="kpi has-ic">${icon('layers','kico')}<small>المرحلة الحالية</small><b style="font-size:20px">${esc(cur.name)}</b><span>حتى ${fmtD(cur.end)}</span></div>` : '',
+    m.budget > 0 ? `<div class="kpi has-ic">${icon('wallet','kico')}<small>المصروف</small><b>${pct(m.spent / m.budget * 100)}</b><span>${money(m.spent)} من ${money(m.budget)}</span></div>` : '',
+    m.budget > 0 ? `<div class="kpi has-ic${m.cpi !== null && m.cpi < TH.cpiAmber ? ' warn' : ''}">${icon('coins','kico')}<small>مؤشر أداء التكلفة</small><b>${m.cpi !== null ? m.cpi.toFixed(2) : '—'}</b><span>1.00 أو أكثر جيد</span></div>` : '',
+    `<div class="kpi has-ic${m.overdue.length ? ' warn' : ''}">${icon('alarm','kico')}<small>مهام متأخرة</small><b>${m.overdue.length}</b><span>من ${m.tasks.filter(t => t.status !== 'done').length} مفتوحة</span></div>`,
+    `<div class="kpi has-ic${m.delay > 7 ? ' warn' : ''}">${icon('calok','kico')}<small>الانتهاء المتوقع</small><b style="font-size:20px">${m.forecastEnd ? fmtD(m.forecastEnd) : fmtD(p.endDate)}</b><span>${m.forecastEnd ? (m.delay > 0 ? `بتأخير ${m.delay} يوم بالوتيرة الحالية` : 'ضمن الموعد') : 'المخطط · بعد ' + (m.daysLeft ?? '—') + ' يوم'}</span></div>`,
+    indOk.length ? `<div class="kpi has-ic">${icon('target','kico')}<small>مؤشرات بلغت المستهدف</small><b>${indOk.filter(i => indPct(i) >= 100).length}</b><span>من ${indOk.length} مؤشراً رقمياً</span></div>` : ''
   ].filter(Boolean).join('');
   return `<div class="head"><div><p><a href="#projects">المشاريع</a> / ${esc(p.code || '')}</p><h1>${esc(p.name)}</h1><p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${ragPill(m.rag)} ${statusTag(PST, p.status)} <span class="tag">مدير المشروع: ${esc(userName(p.managerId))}</span> <span class="tag">${fmtD(p.startDate)} – ${fmtD(p.endDate)}</span></p></div>
   <div class="tools">${p.link ? `<a class="btn" href="${esc(p.link)}" target="_blank" rel="noopener">مجلد المستندات</a>` : ''}${can ? `<button class="btn" data-act="edit-project" data-id="${esc(p.id)}">تعديل المشروع</button>` : ''}${isPMO() ? `<button class="btn del" data-act="del-project" data-id="${esc(p.id)}">حذف</button>` : ''}</div></div>
-  <div class="kpis">${tiles}</div>
-  <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="ptab" data-id="${k}">${l}</button>`).join('')}</div>
+  <div class="kpis pk">${tiles}</div>
+  <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="ptab" data-id="${k}">${icon(PTABI[k])}<span>${l}</span></button>`).join('')}</div>
   ${(T[tab] || projOverview)(p, m, can)}`;
 }
 
@@ -2118,7 +2162,7 @@ const ACT = {
     if (!email) { $('#l-err').textContent = 'اكتب بريدك أولاً ثم اضغط «نسيت كلمة المرور»'; return; }
     run(() => FB.reset(email.trim()), 'أُرسل رابط إعادة التعيين إلى بريدك');
   },
-  ptab: d => { S.ui.ptab = d.id; render(); },
+  ptab: d => { const o = $('.tabs button.on'); S.ui.pillFrom = o ? {x: o.offsetLeft, y: o.offsetTop, w: o.offsetWidth, h: o.offsetHeight} : null; S.ui.ptab = d.id; render(); },
   'add-project': () => saveProject(null),
   'edit-project': d => saveProject(proj(d.id)),
   'del-project': d => delProject(proj(d.id)),

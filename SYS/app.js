@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.2.2';
+const APP_VERSION = '1.2.3';
 const CHANGELOG = [
+  {v: '1.2.3', d: '2026-12-16', items: ['الضغط على أي تنبيه ينقلك إلى موضعه داخل المشروع مباشرة ويُبرزه: المهمة في مرحلتها، أو الخطر، أو الإجراء، أو التقرير، أو الفعالية، أو التسليم', 'أرقام بطاقات لوحة المؤشرات تعود لحجمها الكامل دائماً بعد حركة العدّاد']},
   {v: '1.2.2', d: '2026-12-15', items: ['إصلاح: مدير المشروع لا يرى مهام مشروعه بعد تغيير مدير المشروع', 'إصلاح تلقائي لصلاحيات بنود المشاريع عند دخول مدير المكتب', 'إصلاح: الأرقام صغيرة في بطاقات لوحة المؤشرات عند أول تحميل']},
   {v: '1.2.1', d: '2026-12-15', items: ['مدير المشروع يرى المشاريع التي يديرها أو هو عضو فيها فقط، ومدير المكتب والإدارة العليا يريان كل المشاريع']},
   {v: '1.2.0', d: '2026-12-15', items: ['شعار بلا خلفية بيضاء في القائمة الجانبية وصفحة الدخول', 'اسم المنصة: منصة إدارة المشاريع | Project Management Platform', 'رقم الإصدار وسجل التحديثات (هذه النافذة)', 'أيقونات وأرقام أكبر في الصف العلوي من لوحة المؤشرات', 'تحميل التحديثات الجديدة تلقائياً دون الحاجة إلى Ctrl+Shift+R']},
@@ -196,33 +197,33 @@ function alerts(pid) {
   const ids = new Set(ps.map(p => p.id));
   ps.forEach(p => {
     const m = M(p);
-    if (m.sv <= TH.svAmber) out.push({lv: m.sv <= TH.svRed ? 'high' : 'medium', kind: 'تأخر', pid: p.id, text: `متأخر عن الخطة بـ ${Math.round(-m.sv)} نقطة (الفعلي ${pct(m.actual)} مقابل المخطط ${pct(m.planned)})`});
-    if (m.budget > 0 && m.spent > m.budget) out.push({lv: 'high', kind: 'تكلفة', pid: p.id, text: `تجاوز الميزانية: المصروف ${money(m.spent)} من ${money(m.budget)}`});
-    else if (m.cpi !== null && m.cpi < TH.cpiAmber) out.push({lv: m.cpi < TH.cpiRed ? 'high' : 'medium', kind: 'تكلفة', pid: p.id, text: `انحراف التكلفة: مؤشر أداء التكلفة ${m.cpi.toFixed(2)}، والتكلفة المتوقعة عند الإكمال ${money(m.eac)}`});
-    if (m.daysLeft !== null && m.daysLeft < 0 && m.actual < 100) out.push({lv: 'high', kind: 'موعد', pid: p.id, text: `تجاوز تاريخ الانتهاء بـ ${-m.daysLeft} يوم والإنجاز ${pct(m.actual)}`});
-    else if (m.daysLeft !== null && m.daysLeft <= TH.endingSoonDays && m.actual < 85) out.push({lv: 'medium', kind: 'موعد', pid: p.id, text: `يتبقى ${m.daysLeft} يوم على الانتهاء والإنجاز ${pct(m.actual)} فقط`});
-    m.high.forEach(r => out.push({lv: 'high', kind: RTYPE[r.type] || 'خطر', pid: p.id, text: `${RTYPE[r.type] || 'خطر'} عالٍ مفتوح: ${r.title} (الدرجة ${score(r)})`}));
+    if (m.sv <= TH.svAmber) out.push({go: {tab: 'overview'}, lv: m.sv <= TH.svRed ? 'high' : 'medium', kind: 'تأخر', pid: p.id, text: `متأخر عن الخطة بـ ${Math.round(-m.sv)} نقطة (الفعلي ${pct(m.actual)} مقابل المخطط ${pct(m.planned)})`});
+    if (m.budget > 0 && m.spent > m.budget) out.push({go: {tab: 'overview'}, lv: 'high', kind: 'تكلفة', pid: p.id, text: `تجاوز الميزانية: المصروف ${money(m.spent)} من ${money(m.budget)}`});
+    else if (m.cpi !== null && m.cpi < TH.cpiAmber) out.push({go: {tab: 'overview'}, lv: m.cpi < TH.cpiRed ? 'high' : 'medium', kind: 'تكلفة', pid: p.id, text: `انحراف التكلفة: مؤشر أداء التكلفة ${m.cpi.toFixed(2)}، والتكلفة المتوقعة عند الإكمال ${money(m.eac)}`});
+    if (m.daysLeft !== null && m.daysLeft < 0 && m.actual < 100) out.push({go: {tab: 'overview'}, lv: 'high', kind: 'موعد', pid: p.id, text: `تجاوز تاريخ الانتهاء بـ ${-m.daysLeft} يوم والإنجاز ${pct(m.actual)}`});
+    else if (m.daysLeft !== null && m.daysLeft <= TH.endingSoonDays && m.actual < 85) out.push({go: {tab: 'overview'}, lv: 'medium', kind: 'موعد', pid: p.id, text: `يتبقى ${m.daysLeft} يوم على الانتهاء والإنجاز ${pct(m.actual)} فقط`});
+    m.high.forEach(r => out.push({go: {tab: 'risks', ref: r.id}, lv: 'high', kind: RTYPE[r.type] || 'خطر', pid: p.id, text: `${RTYPE[r.type] || 'خطر'} عالٍ مفتوح: ${r.title} (الدرجة ${score(r)})`}));
   });
   S.data.tasks.filter(t => ids.has(t.projectId) && t.status !== 'done').forEach(t => {
-    if (t.dueDate && t.dueDate < t0) { const n = diffDays(t0, t.dueDate); out.push({lv: n > 7 ? 'high' : 'medium', kind: 'مهمة', pid: t.projectId, text: `المهمة «${t.title}» متأخرة ${n} يوم (المسؤول: ${userName(t.assigneeId)})`}); }
-    else if (t.milestone && t.dueDate && diffDays(t.dueDate, t0) <= 7) out.push({lv: 'medium', kind: 'معلم', pid: t.projectId, text: `المعلم «${t.title}» يستحق خلال ${diffDays(t.dueDate, t0)} يوم`});
-    if (t.status === 'doing' && t.updatedAt && diffDays(t0, localDate(t.updatedAt)) >= TH.staleDays) out.push({lv: 'low', kind: 'تحديث', pid: t.projectId, text: `المهمة «${t.title}» لم تُحدَّث منذ ${diffDays(t0, localDate(t.updatedAt))} يوم`});
+    if (t.dueDate && t.dueDate < t0) { const n = diffDays(t0, t.dueDate); out.push({go: {tab: 'plan', ref: t.id, ph: t.phaseId}, lv: n > 7 ? 'high' : 'medium', kind: 'مهمة', pid: t.projectId, text: `المهمة «${t.title}» متأخرة ${n} يوم (المسؤول: ${userName(t.assigneeId)})`}); }
+    else if (t.milestone && t.dueDate && diffDays(t.dueDate, t0) <= 7) out.push({go: {tab: 'plan', ref: t.id, ph: t.phaseId}, lv: 'medium', kind: 'معلم', pid: t.projectId, text: `المعلم «${t.title}» يستحق خلال ${diffDays(t.dueDate, t0)} يوم`});
+    if (t.status === 'doing' && t.updatedAt && diffDays(t0, localDate(t.updatedAt)) >= TH.staleDays) out.push({go: {tab: 'plan', ref: t.id, ph: t.phaseId}, lv: 'low', kind: 'تحديث', pid: t.projectId, text: `المهمة «${t.title}» لم تُحدَّث منذ ${diffDays(t0, localDate(t.updatedAt))} يوم`});
   });
   S.data.actions.filter(a => ids.has(a.projectId) && a.status !== 'done' && a.dueDate && a.dueDate < t0).forEach(a =>
-    out.push({lv: 'medium', kind: 'إجراء', pid: a.projectId, text: `الإجراء «${a.title}» متأخر ${diffDays(t0, a.dueDate)} يوم (المسؤول: ${userName(a.ownerId)})`}));
-  ps.forEach(p => (p.phases || []).forEach(ph => { const i = phaseInfo(p, ph); if (i.late) out.push({lv: 'medium', kind: 'مرحلة', pid: p.id, text: `انتهى موعد مرحلة «${ph.name}» (${fmtD(ph.end)}) وإنجازها ${pct(i.prog)}`}); }));
+    out.push({go: {tab: 'actions', ref: a.id}, lv: 'medium', kind: 'إجراء', pid: a.projectId, text: `الإجراء «${a.title}» متأخر ${diffDays(t0, a.dueDate)} يوم (المسؤول: ${userName(a.ownerId)})`}));
+  ps.forEach(p => (p.phases || []).forEach(ph => { const i = phaseInfo(p, ph); if (i.late) out.push({go: {tab: 'plan', ph: ph.id}, lv: 'medium', kind: 'مرحلة', pid: p.id, text: `انتهى موعد مرحلة «${ph.name}» (${fmtD(ph.end)}) وإنجازها ${pct(i.prog)}`}); }));
   S.data.deliverables.filter(d => ids.has(d.projectId) && d.status !== 'done' && d.due).forEach(d => {
     const n = diffDays(d.due, t0);
-    if (n < 0) out.push({lv: 'high', kind: 'تقرير', pid: d.projectId, text: `تجاوز «${d.title}» موعد التسليم (${fmtD(d.due)}) بـ ${-n} يوم`});
-    else if (n <= 7) out.push({lv: n <= 2 ? 'high' : 'medium', kind: 'تقرير', pid: d.projectId, text: `يُسلَّم «${d.title}» ${n === 0 ? 'اليوم' : 'خلال ' + n + ' يوم'} (${DST[d.status]})`});
+    if (n < 0) out.push({go: {tab: 'reports', ref: d.id}, lv: 'high', kind: 'تقرير', pid: d.projectId, text: `تجاوز «${d.title}» موعد التسليم (${fmtD(d.due)}) بـ ${-n} يوم`});
+    else if (n <= 7) out.push({go: {tab: 'reports', ref: d.id}, lv: n <= 2 ? 'high' : 'medium', kind: 'تقرير', pid: d.projectId, text: `يُسلَّم «${d.title}» ${n === 0 ? 'اليوم' : 'خلال ' + n + ' يوم'} (${DST[d.status]})`});
   });
-  S.data.submissions.filter(x => ids.has(x.projectId) && x.status === 'submitted').forEach(x => out.push({lv: 'medium', kind: 'تسليم', pid: x.projectId, text: `تسليم بانتظار المراجعة من ${x.org}: «${x.title}»`}));
-  S.data.requests.filter(q => ids.has(q.projectId) && (q.status || 'open') !== 'accepted' && q.due && q.due < t0).forEach(q => out.push({lv: 'medium', kind: 'تسليم', pid: q.projectId, text: `تأخر تسليم «${q.title}» من ${q.org} (${diffDays(t0, q.due)} يوم)`}));
+  S.data.submissions.filter(x => ids.has(x.projectId) && x.status === 'submitted').forEach(x => out.push({go: {tab: 'orgs', ref: x.id}, lv: 'medium', kind: 'تسليم', pid: x.projectId, text: `تسليم بانتظار المراجعة من ${x.org}: «${x.title}»`}));
+  S.data.requests.filter(q => ids.has(q.projectId) && (q.status || 'open') !== 'accepted' && q.due && q.due < t0).forEach(q => out.push({go: {tab: 'orgs'}, lv: 'medium', kind: 'تسليم', pid: q.projectId, text: `تأخر تسليم «${q.title}» من ${q.org} (${diffDays(t0, q.due)} يوم)`}));
   S.data.events.filter(e => ids.has(e.projectId) && e.date).forEach(e => {
     const n = diffDays(e.date, t0);
-    if (e.status === 'planned' && n < 0) out.push({lv: 'medium', kind: 'فعالية', pid: e.projectId, text: `مضى موعد «${e.title}» (${fmtD(e.date)}) ولم تُسجَّل منفذة`});
-    else if (e.status === 'planned' && n <= 3) out.push({lv: 'low', kind: 'فعالية', pid: e.projectId, text: `«${e.title}» ${n === 0 ? 'اليوم' : 'بعد ' + n + ' يوم'} · المقدم: ${e.presenter || 'غير محدد'}`});
-    if (e.status === 'done' && +e.invited > 0 && +e.attended / +e.invited * 100 < (CFG.attendanceMin || 80)) out.push({lv: 'medium', kind: 'حضور', pid: e.projectId, text: `حضور «${e.title}» ${pct(+e.attended / +e.invited * 100)} أقل من المستهدف ${CFG.attendanceMin || 80}%`});
+    if (e.status === 'planned' && n < 0) out.push({go: {tab: 'events', ref: e.id}, lv: 'medium', kind: 'فعالية', pid: e.projectId, text: `مضى موعد «${e.title}» (${fmtD(e.date)}) ولم تُسجَّل منفذة`});
+    else if (e.status === 'planned' && n <= 3) out.push({go: {tab: 'events', ref: e.id}, lv: 'low', kind: 'فعالية', pid: e.projectId, text: `«${e.title}» ${n === 0 ? 'اليوم' : 'بعد ' + n + ' يوم'} · المقدم: ${e.presenter || 'غير محدد'}`});
+    if (e.status === 'done' && +e.invited > 0 && +e.attended / +e.invited * 100 < (CFG.attendanceMin || 80)) out.push({go: {tab: 'events', ref: e.id}, lv: 'medium', kind: 'حضور', pid: e.projectId, text: `حضور «${e.title}» ${pct(+e.attended / +e.invited * 100)} أقل من المستهدف ${CFG.attendanceMin || 80}%`});
   });
   const o = {high: 0, medium: 1, low: 2};
   return out.sort((a, b) => o[a.lv] - o[b.lv]);
@@ -613,7 +614,7 @@ const sel = (key, map, all) => `<select id="flt-${key}" data-filter="${key}"><op
 const projOpts = () => visibleProjects().slice().sort(byName).map(p => [p.id, p.name]);
 function alertList(list, limit) {
   if (!list.length) return empty('لا توجد تنبيهات حالياً');
-  return `<ul class="list">${list.slice(0, limit || list.length).map(a => `<li>${lvDot(a.lv)}<div><a href="#project-${esc(a.pid)}">${esc(a.text)}</a><small>${esc(a.kind)} · ${esc((proj(a.pid) || {}).name || '')}</small></div></li>`).join('')}</ul>`;
+  return `<ul class="list">${list.slice(0, limit || list.length).map(a => `<li>${lvDot(a.lv)}<div><a href="#project-${esc(a.pid)}" data-act="goto-alert" data-id="${esc(a.pid)}" data-tab="${esc((a.go || {}).tab || 'overview')}" data-ref="${esc((a.go || {}).ref || '')}" data-ph="${esc((a.go || {}).ph || '')}" title="انتقل إلى موضع التنبيه">${esc(a.text)}</a><small>${esc(a.kind)} · ${esc((proj(a.pid) || {}).name || '')}</small></div></li>`).join('')}</ul>`;
 }
 function recList(list) {
   if (!list.length) return empty('لا توصيات: المشروع يسير وفق الخطة');
@@ -679,6 +680,7 @@ function render() {
   app.innerHTML = shell(r, (V[r.v] || (isPartner() ? portalView : dashboardView))());
   decorate(app);
   motionFx(app, r.v + (r.id || ''));
+  if (S.ui.hl) { const h = S.ui.hl; S.ui.hl = ''; setTimeout(() => flashTarget(h), 90); }
   bindWhatIf(app);
   const gt = $('.g-today');
   if (gt && S.ui.gScroll !== key + (S.ui.gz || '')) { S.ui.gScroll = key + (S.ui.gz || ''); const w = gt.closest('.g-wrap'); w.scrollLeft = 0; const off = gt.getBoundingClientRect().left - w.getBoundingClientRect().left - w.clientWidth / 2; w.scrollLeft += off; }
@@ -687,6 +689,13 @@ function render() {
 }
 
 
+function flashTarget(h) {
+  const el = h === 'tabs' ? $('.tabs') : h.startsWith('ph:') ? $(`[data-ph="${CSS.escape(h.slice(3))}"]`) : $(`[data-rid="${CSS.escape(h)}"]`);
+  if (!el) return;
+  el.scrollIntoView({behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center'});
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 2600);
+}
 /* ---------- الحركة: عدّاد الأرقام وانزلاق مؤشر التبويب ---------- */
 const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 function odometer(b) {
@@ -695,6 +704,7 @@ function odometer(b) {
   let i = 0;
   b.setAttribute('aria-label', core);
   b.innerHTML = `<span class="odo-w" aria-hidden="true">${[...txt].map(ch => /\d/.test(ch) ? `<span class="odo"><span style="--d:${ch};animation-delay:${(i++) * 70}ms">${'0123456789'.split('').map(n => `<i>${n}</i>`).join('')}</span></span>` : esc(ch)).join('')}</span>`;
+  setTimeout(() => { if (b.isConnected) { b.textContent = txt; b.removeAttribute('aria-label'); } }, 1300 + i * 70);
 }
 function motionFx(app, pageKey) {
   if (reduceMotion()) { S.ui.pillFrom = null; S.ui.odoKey = pageKey; return; }
@@ -1061,7 +1071,7 @@ function projOverview(p, m, can) {
 function taskRows(ts, can) {
   const t0 = todayStr();
   return `<div class="scroll"><table class="stack"><thead><tr><th>المهمة</th><th>المسؤول</th><th>الفترة</th><th>الحالة</th><th>الإنجاز</th><th></th></tr></thead><tbody>
-  ${ts.map(t => { const late = t.status !== 'done' && t.dueDate && t.dueDate < t0; const edit = can || canUpdateOwn(t, 'assigneeId'); return `<tr><td>${t.milestone ? '<span class="tag gold">معلم</span> ' : ''}<b>${esc(t.title)}</b>${t.note ? `<br><small class="muted">${esc(t.note)}</small>` : ''}</td><td>${esc(userName(t.assigneeId))}</td><td class="n${late ? ' c-red' : ''}">${t.startDate && t.startDate !== t.dueDate ? fmtD(t.startDate) + ' –<br>' : ''}${fmtD(t.dueDate)}${late ? `<br><small>متأخرة ${diffDays(t0, t.dueDate)} يوم</small>` : ''}</td><td>${statusTag(TST, t.status)}</td><td style="min-width:120px">${progBar(t.status === 'done' ? 100 : +t.progress || 0)}</td><td class="acts">${remBtn('tasks', t)}${edit ? `<button class="btn sm" data-act="edit-task" data-id="${esc(t.id)}">${can ? 'تعديل' : 'تحديث'}</button>` : ''}${can ? ` <button class="btn sm del" data-act="del-task" data-id="${esc(t.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
+  ${ts.map(t => { const late = t.status !== 'done' && t.dueDate && t.dueDate < t0; const edit = can || canUpdateOwn(t, 'assigneeId'); return `<tr data-rid="${esc(t.id)}"><td>${t.milestone ? '<span class="tag gold">معلم</span> ' : ''}<b>${esc(t.title)}</b>${t.note ? `<br><small class="muted">${esc(t.note)}</small>` : ''}</td><td>${esc(userName(t.assigneeId))}</td><td class="n${late ? ' c-red' : ''}">${t.startDate && t.startDate !== t.dueDate ? fmtD(t.startDate) + ' –<br>' : ''}${fmtD(t.dueDate)}${late ? `<br><small>متأخرة ${diffDays(t0, t.dueDate)} يوم</small>` : ''}</td><td>${statusTag(TST, t.status)}</td><td style="min-width:120px">${progBar(t.status === 'done' ? 100 : +t.progress || 0)}</td><td class="acts">${remBtn('tasks', t)}${edit ? `<button class="btn sm" data-act="edit-task" data-id="${esc(t.id)}">${can ? 'تعديل' : 'تحديث'}</button>` : ''}${can ? ` <button class="btn sm del" data-act="del-task" data-id="${esc(t.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>`;
 }
 function projPlan(p, m, can) {
@@ -1077,7 +1087,7 @@ function projPlan(p, m, can) {
 }
 function riskRows(list, showProj) {
   return `<div class="scroll"><table class="stack"><thead><tr><th>النوع</th><th>العنوان</th>${showProj ? '<th>المشروع</th>' : ''}<th>الدرجة</th><th>المسؤول</th><th>خطة المعالجة</th><th>الحالة</th><th></th></tr></thead><tbody>
-  ${list.map(r => { const s = score(r), p = proj(r.projectId), can = canManage(p); return `<tr><td>${statusTag(RTYPE, r.type)}</td><td><b>${esc(r.title)}</b></td>${showProj ? `<td>${projLink(r.projectId)}</td>` : ''}<td class="n"><span class="pill c-${LV[level(s)]}">${s} = ${+r.probability || 1}×${+r.impact || 1}</span></td><td>${esc(userName(r.ownerId))}</td><td>${r.mitigation ? esc(r.mitigation) : '<span class="c-red">لا توجد</span>'}</td><td>${statusTag(RST, r.status)}</td><td class="acts">${can ? `<button class="btn sm" data-act="edit-risk" data-id="${esc(r.id)}">تعديل</button> <button class="btn sm del" data-act="del-risk" data-id="${esc(r.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
+  ${list.map(r => { const s = score(r), p = proj(r.projectId), can = canManage(p); return `<tr data-rid="${esc(r.id)}"><td>${statusTag(RTYPE, r.type)}</td><td><b>${esc(r.title)}</b></td>${showProj ? `<td>${projLink(r.projectId)}</td>` : ''}<td class="n"><span class="pill c-${LV[level(s)]}">${s} = ${+r.probability || 1}×${+r.impact || 1}</span></td><td>${esc(userName(r.ownerId))}</td><td>${r.mitigation ? esc(r.mitigation) : '<span class="c-red">لا توجد</span>'}</td><td>${statusTag(RST, r.status)}</td><td class="acts">${can ? `<button class="btn sm" data-act="edit-risk" data-id="${esc(r.id)}">تعديل</button> <button class="btn sm del" data-act="del-risk" data-id="${esc(r.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>`;
 }
 function projRisks(p, m, can) {
@@ -1088,7 +1098,7 @@ function projRisks(p, m, can) {
 function actionRows(list, showProj) {
   const t0 = todayStr();
   return `<div class="scroll"><table class="stack"><thead><tr><th>الإجراء</th>${showProj ? '<th>المشروع</th>' : ''}<th>المسؤول</th><th>الاستحقاق</th><th>المصدر</th><th>الحالة</th><th></th></tr></thead><tbody>
-  ${list.map(a => { const late = a.status !== 'done' && a.dueDate && a.dueDate < t0, p = proj(a.projectId), can = canManage(p), own = canUpdateOwn(a, 'ownerId'); return `<tr><td><b>${esc(a.title)}</b>${a.note ? `<br><small class="muted">${esc(a.note)}</small>` : ''}</td>${showProj ? `<td>${projLink(a.projectId)}</td>` : ''}<td>${esc(userName(a.ownerId))}</td><td class="n${late ? ' c-red' : ''}">${fmtD(a.dueDate)}${late ? '<br><small>متأخر</small>' : ''}</td><td>${esc(a.source || '—')}</td><td>${statusTag(AST, a.status)}</td><td class="acts">${remBtn('actions', a)}${(can || own) && a.status !== 'done' ? `<button class="btn sm" data-act="done-action" data-id="${esc(a.id)}">تم</button> ` : ''}${can || own ? `<button class="btn sm" data-act="edit-action" data-id="${esc(a.id)}">${can ? 'تعديل' : 'تحديث'}</button>` : ''}${can ? ` <button class="btn sm del" data-act="del-action" data-id="${esc(a.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
+  ${list.map(a => { const late = a.status !== 'done' && a.dueDate && a.dueDate < t0, p = proj(a.projectId), can = canManage(p), own = canUpdateOwn(a, 'ownerId'); return `<tr data-rid="${esc(a.id)}"><td><b>${esc(a.title)}</b>${a.note ? `<br><small class="muted">${esc(a.note)}</small>` : ''}</td>${showProj ? `<td>${projLink(a.projectId)}</td>` : ''}<td>${esc(userName(a.ownerId))}</td><td class="n${late ? ' c-red' : ''}">${fmtD(a.dueDate)}${late ? '<br><small>متأخر</small>' : ''}</td><td>${esc(a.source || '—')}</td><td>${statusTag(AST, a.status)}</td><td class="acts">${remBtn('actions', a)}${(can || own) && a.status !== 'done' ? `<button class="btn sm" data-act="done-action" data-id="${esc(a.id)}">تم</button> ` : ''}${can || own ? `<button class="btn sm" data-act="edit-action" data-id="${esc(a.id)}">${can ? 'تعديل' : 'تحديث'}</button>` : ''}${can ? ` <button class="btn sm del" data-act="del-action" data-id="${esc(a.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>`;
 }
 function projActions(p, m, can) {
@@ -1106,7 +1116,7 @@ function projReports(p, m, can) {
   const dl = delsOf(p.id).slice().sort((a, b) => String(a.due).localeCompare(String(b.due))), t0 = todayStr(), work = canWork(p);
   return `<section class="panel"><h2>جدول التقارير المرحلية والختامي ${can ? `<button class="btn sm" data-act="add-del" data-id="${esc(p.id)}">إضافة تقرير للجدول</button>` : ''}</h2>
   ${dl.length ? `<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>التقرير</th><th>الفترة</th><th>موعد التسليم</th><th>الحالة</th><th></th></tr></thead><tbody>
-  ${dl.map(d => { const n = d.due ? diffDays(d.due, t0) : null, late = d.status !== 'done' && n !== null && n < 0; return `<tr><td class="n">${esc(d.num || '')}</td><td><b>${esc(d.title)}</b>${d.link ? ` · <a href="${esc(d.link)}" target="_blank" rel="noopener">الملف</a>` : ''}${d.notes ? `<br><small class="muted">${esc(d.notes)}</small>` : ''}</td><td>${esc(d.period || '—')}</td><td class="n${late ? ' c-red' : ''}">${fmtD(d.due)}${d.status !== 'done' && n !== null ? `<br><small>${n < 0 ? 'متأخر ' + -n + ' يوم' : n === 0 ? 'اليوم' : 'بعد ' + n + ' يوم'}</small>` : ''}</td><td>${statusTag(DST, d.status)}</td><td class="acts">${work ? `<button class="btn sm" data-act="edit-del" data-id="${esc(d.id)}">تحديث</button>` : ''}${can ? ` <button class="btn sm del" data-act="del-del" data-id="${esc(d.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
+  ${dl.map(d => { const n = d.due ? diffDays(d.due, t0) : null, late = d.status !== 'done' && n !== null && n < 0; return `<tr data-rid="${esc(d.id)}"><td class="n">${esc(d.num || '')}</td><td><b>${esc(d.title)}</b>${d.link ? ` · <a href="${esc(d.link)}" target="_blank" rel="noopener">الملف</a>` : ''}${d.notes ? `<br><small class="muted">${esc(d.notes)}</small>` : ''}</td><td>${esc(d.period || '—')}</td><td class="n${late ? ' c-red' : ''}">${fmtD(d.due)}${d.status !== 'done' && n !== null ? `<br><small>${n < 0 ? 'متأخر ' + -n + ' يوم' : n === 0 ? 'اليوم' : 'بعد ' + n + ' يوم'}</small>` : ''}</td><td>${statusTag(DST, d.status)}</td><td class="acts">${work ? `<button class="btn sm" data-act="edit-del" data-id="${esc(d.id)}">تحديث</button>` : ''}${can ? ` <button class="btn sm del" data-act="del-del" data-id="${esc(d.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>` : empty('لا يوجد جدول تقارير')}</section>
   <section class="panel" style="margin-top:16px"><h2>تقارير الحالة الدورية ${can ? `<span class="tools"><button class="btn sm pri" data-act="new-report" data-id="${esc(p.id)}" data-type="weekly">تقرير أسبوعي</button><button class="btn sm" data-act="new-report" data-id="${esc(p.id)}" data-type="monthly">تقرير شهري</button></span>` : ''}</h2>${list.length ? reportRows(list) : empty('لم يصدر تقرير حالة بعد. يُبنى التقرير تلقائياً من بيانات المشروع ثم تكمله.')}</section>`;
 }
@@ -1162,7 +1172,7 @@ function projEvents(p, m, can) {
   <section class="panel"><h2>الورش والاستضافات واللقاءات <span class="tools"><button class="btn sm" data-act="export" data-k="events" data-id="${esc(p.id)}">تصدير Excel</button>${work ? `<button class="btn sm pri" data-act="add-ev" data-id="${esc(p.id)}">فعالية جديدة</button>` : ''}</span></h2>
   <p class="muted" style="margin-top:0;font-size:13px">«سجل الحضور» يحدد الجمعيات الحاضرة، فتُحسب نسبة حضور كل جمعية تلقائياً ويُعتمد عليها في الانتقال بين المراحل.</p>
   ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الفعالية</th><th>النوع</th><th>المرحلة</th><th>التاريخ</th><th>المقدم</th><th>الحالة</th><th>الحضور</th>${work ? '<th></th>' : ''}</tr></thead><tbody>
-  ${list.map(e => { const late = e.status === 'planned' && e.date && e.date < todayStr(); const a = +e.invited ? +e.attended / +e.invited * 100 : null; return `<tr><td><b>${esc(e.title)}</b><br><small class="muted">${esc(e.audience || '')}</small></td><td>${statusTag(EVT, e.type)}</td><td>${esc(ph(e.phaseId))}</td><td class="n${late ? ' c-red' : ''}">${fmtD(e.date)}</td><td>${esc(e.presenter || '—')}</td><td>${statusTag(EVST, e.status)}</td><td class="n">${a != null ? `<span class="${a < (CFG.attendanceMin || 80) ? 'c-red' : ''}">${pct(a)}</span><br><small class="muted">${num(e.attended)} من ${num(e.invited)}</small>` : '—'}</td>${work ? `<td class="acts"><button class="btn sm${e.status !== 'done' && e.date <= todayStr() ? ' pri' : ''}" data-act="att" data-id="${esc(e.id)}">سجل الحضور</button> <button class="btn sm" data-act="edit-ev" data-id="${esc(e.id)}">تحديث</button>${can ? ` <button class="btn sm del" data-act="del-ev" data-id="${esc(e.id)}">حذف</button>` : ''}</td>` : ''}</tr>`; }).join('')}
+  ${list.map(e => { const late = e.status === 'planned' && e.date && e.date < todayStr(); const a = +e.invited ? +e.attended / +e.invited * 100 : null; return `<tr data-rid="${esc(e.id)}"><td><b>${esc(e.title)}</b><br><small class="muted">${esc(e.audience || '')}</small></td><td>${statusTag(EVT, e.type)}</td><td>${esc(ph(e.phaseId))}</td><td class="n${late ? ' c-red' : ''}">${fmtD(e.date)}</td><td>${esc(e.presenter || '—')}</td><td>${statusTag(EVST, e.status)}</td><td class="n">${a != null ? `<span class="${a < (CFG.attendanceMin || 80) ? 'c-red' : ''}">${pct(a)}</span><br><small class="muted">${num(e.attended)} من ${num(e.invited)}</small>` : '—'}</td>${work ? `<td class="acts"><button class="btn sm${e.status !== 'done' && e.date <= todayStr() ? ' pri' : ''}" data-act="att" data-id="${esc(e.id)}">سجل الحضور</button> <button class="btn sm" data-act="edit-ev" data-id="${esc(e.id)}">تحديث</button>${can ? ` <button class="btn sm del" data-act="del-ev" data-id="${esc(e.id)}">حذف</button>` : ''}</td>` : ''}</tr>`; }).join('')}
   </tbody></table></div>` : empty('لا توجد فعاليات')}</section>`;
 }
 
@@ -2130,7 +2140,7 @@ function assocDeliveriesPanel(p, can) {
   reqs.forEach(q => { const k = q.title + '|' + q.due; (groups[k] = groups[k] || {title: q.title, due: q.due, list: []}).list.push(q); });
   const G = Object.values(groups).sort((a, b) => String(a.due).localeCompare(String(b.due)));
   return `<section class="panel" style="margin-top:16px"><h2>تسليمات الجمعيات <small class="muted" style="font-weight:400">${pend.length ? `<span class="c-amber">${pend.length} بانتظار مراجعتك</span>` : 'لا شيء بانتظار المراجعة'}</small></h2>
-  ${pend.length ? `<h3 class="ksec">بانتظار المراجعة</h3><ul class="list">${pend.map(x => `<li><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><small>${orgLink(x.org)} · مرتبط بـ: ${esc(target(x))} · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</li>`).join('')}</ul>` : ''}
+  ${pend.length ? `<h3 class="ksec">بانتظار المراجعة</h3><ul class="list">${pend.map(x => `<li data-rid="${esc(x.id)}"><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><small>${orgLink(x.org)} · مرتبط بـ: ${esc(target(x))} · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</li>`).join('')}</ul>` : ''}
   ${G.length ? `<h3 class="ksec">التسليمات المطلوبة</h3><div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الجمعيات</th><th>سلّمت</th><th>مقبول</th><th>لم تسلّم</th></tr></thead><tbody>
   ${G.map(g => { const st = k => g.list.filter(q => reqSt(q) === k); const notYet = g.list.filter(q => ['open', 'returned'].includes(reqSt(q))); const late = g.due && g.due < t0;
     return `<tr><td><b>${esc(g.title)}</b></td><td class="n">${dueTxt(g.due, !notYet.length)}</td><td class="n">${g.list.length}</td><td class="n">${st('submitted').length}</td><td class="n c-green">${st('accepted').length}</td><td>${notYet.length ? `<span class="${late ? 'c-red' : ''}">${notYet.map(q => orgLink(q.org) + (reqSt(q) === 'returned' ? ' <small>(معاد)</small>' : '')).join('، ')}</span>` : '<span class="c-green">✓ الكل</span>'}</td></tr>`; }).join('')}
@@ -2505,6 +2515,7 @@ const ACT = {
   'dq-more': d => { S.ui[d.k] = !S.ui[d.k]; render(); },
   'goto-ptab': d => { S.ui.ptab = d.tab; if (location.hash === '#project-' + d.id) render(); else location.hash = 'project-' + d.id; },
   changelog: () => showChangelog(),
+  'goto-alert': d => { closeModal(); S.ui.ptab = d.tab || 'overview'; if (d.ph) S.ui.openPh = d.ph; S.ui.hl = d.ref || (d.ph ? 'ph:' + d.ph : 'tabs'); if (location.hash === '#project-' + d.id) render(); else location.hash = 'project-' + d.id; },
   ptab: d => { const o = $('.tabs button.on'); S.ui.pillFrom = o ? {x: o.offsetLeft, y: o.offsetTop, w: o.offsetWidth, h: o.offsetHeight} : null; S.ui.ptab = d.id; render(); },
   'add-project': () => saveProject(null),
   'edit-project': d => saveProject(proj(d.id)),

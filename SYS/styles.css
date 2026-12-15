@@ -536,3 +536,11 @@ tr.crit td:first-child{box-shadow:inset -4px 0 0 var(--red)}
 /* اتجاه الصحة */
 .ht{display:flex;flex-direction:column;gap:2px}.ht small{font-size:12px;font-weight:600}
 .btn.wa{border-color:#25d366}
+/* ===== استيراد من Excel ===== */
+.imp-steps{margin:0 0 4px;padding-inline-start:20px;line-height:1.9}
+.imp-drop{display:flex;flex-direction:column;align-items:center;gap:4px;padding:22px;border:2px dashed var(--soft2);border-radius:14px;background:var(--soft);cursor:pointer;text-align:center;transition:border-color .2s,background .2s}
+.imp-drop:hover,.imp-drop.over,.imp-drop:focus-within{border-color:var(--gold);background:var(--goldsoft)}
+.imp-drop .ic.big{color:var(--golddk)}
+.imp-drop input{position:absolute;width:1px;height:1px;opacity:0}
+.imp-sum{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 10px}.imp-sum span{padding:6px 12px;border-radius:10px;background:var(--goldsoft)}.imp-sum b{color:var(--pri);font-size:18px}
+.imp-iss{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}.imp-iss summary{cursor:pointer;font-weight:600;color:var(--amber)}.imp-iss ul{margin:8px 0 0;padding-inline-start:18px;max-height:220px;overflow:auto}.imp-iss li{margin-bottom:6px}

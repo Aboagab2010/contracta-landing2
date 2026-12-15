@@ -559,7 +559,7 @@ function btnIcon(act) {
   if (/^(add-|new-)/.test(act)) return 'plus';
   if (/^(edit-|my-profile)/.test(act)) return act === 'my-profile' ? 'user' : 'edit';
   if (/^del-/.test(act)) return 'trash';
-  return {'invite-org': 'user', 'bulk-req': 'upload', submit: 'upload', 'rev-ok': 'check', 'rev-back': 'info', remind: 'msg', logout: 'out', 'import-orgs': 'upload', 'import-seed': 'upload', 'reg-link': 'link', promote: 'arrowup', scores: 'target', att: 'team', 'done-action': 'check', 'reg-accept': 'check', 'send-wa': 'msg', 'demo-reset': 'clock', 'view-report': 'report', 'view-meet': 'report'}[act] || '';
+  return {'invite-org': 'user', 'bulk-req': 'upload', submit: 'upload', 'rev-ok': 'check', 'rev-back': 'info', remind: 'msg', logout: 'out', 'import-orgs': 'upload', 'import-seed': 'upload', 'import-projects': 'upload', 'reg-link': 'link', promote: 'arrowup', scores: 'target', att: 'team', 'done-action': 'check', 'reg-accept': 'check', 'send-wa': 'msg', 'demo-reset': 'clock', 'view-report': 'report', 'view-meet': 'report'}[act] || '';
 }
 function decorate(root) {
   $$('button[data-act], a.btn', root).forEach(b => {
@@ -821,7 +821,7 @@ function projectsView() {
   const mine = visibleProjects().filter(p => p.status === 'active' && canManage(p));
   const top = isStaff() && mine.length ? `<div class="dec">${decisionPanel(mine, true, 'dqAll')}</div>` : '';
   return `<div class="head"><div><h1>المشاريع</h1><p>${visibleProjects().length} مشروع</p></div>
-  <div class="tools"><input id="flt-pq" data-filter="pq" type="search" placeholder="بحث بالاسم أو الرمز" value="${esc(S.ui.pq || '')}">${sel('pst', PST, 'كل الحالات')}${sel('prag', RAG, 'كل المؤشرات')}${canCreateProject() ? '<button class="btn pri" data-act="add-project">مشروع جديد</button>' : ''}${isPMO() && S.mode === 'firebase' && !S.data.projects.some(p => p.code === 'ACC-ASIR-01') ? '<button class="btn" data-act="import-seed">تحميل بيانات مسرعة الإسناد</button>' : ''}</div></div>
+  <div class="tools"><input id="flt-pq" data-filter="pq" type="search" placeholder="بحث بالاسم أو الرمز" value="${esc(S.ui.pq || '')}">${sel('pst', PST, 'كل الحالات')}${sel('prag', RAG, 'كل المؤشرات')}${canCreateProject() ? '<button class="btn" data-act="import-projects">استيراد من Excel</button><button class="btn pri" data-act="add-project">مشروع جديد</button>' : ''}${isPMO() && S.mode === 'firebase' && !S.data.projects.some(p => p.code === 'ACC-ASIR-01') ? '<button class="btn" data-act="import-seed">تحميل بيانات مسرعة الإسناد</button>' : ''}</div></div>
   ${top}<section class="panel">${ps.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المشروع</th><th>المؤشر</th><th>مدير المشروع</th><th>المرحلة</th><th>الإنجاز</th><th>الانتهاء</th><th>الميزانية</th>${isStaff() ? '<th>الاتجاه (8 أسابيع)</th>' : ''}</tr></thead><tbody>
   ${ps.map(p => { const m = M(p); return `<tr class="click" data-href="project-${esc(p.id)}"><td><a href="#project-${esc(p.id)}"><b>${esc(p.name)}</b></a><br><small class="muted">${esc(p.code || '')} · ${esc(PST[p.status] || '')}</small></td><td>${ragPill(m.rag)}</td><td>${esc(userName(p.managerId))}</td><td>${esc(PHASES[p.phase] || '—')}</td><td style="min-width:150px">${progBar(m.actual, p.status === 'active' ? m.planned : null)}</td><td class="n">${fmtD(p.endDate)}</td><td class="n">${money(m.spent)}<br><small class="muted">من ${money(m.budget)}</small></td>${isStaff() ? `<td>${healthCell(p)}</td>` : ''}</tr>`; }).join('')}
   </tbody></table></div>` : empty('لا توجد مشاريع مطابقة')}</section>
@@ -1342,6 +1342,142 @@ function drillDash(k) {
   if (k === 'risks') return showList('المخاطر والقضايا المفتوحة', '', ['النوع', 'العنوان', 'الدرجة', 'المسؤول', 'خطة المعالجة'], vis('risks').filter(r => r.status !== 'closed').sort((a, b) => score(b) - score(a)).map(r => [RTYPE[r.type], r.title, score(r), userName(r.ownerId), r.mitigation || 'لا توجد']));
   if (k === 'upcoming') return showList('الاستحقاقات خلال 14 يوماً', '', ['التاريخ', 'النوع', 'البند', 'المسؤول'], upcoming(null, 14).map(x => [fmtD(x.d), x.kind, x.t, x.who || '—']));
   if (k === 'progress') { const ps = visibleProjects().filter(p => p.status === 'active'); return showList('الإنجاز حسب المشروع', '', ['المشروع', 'الفعلي', 'المخطط', 'الانحراف'], ps.map(p => { const m = M(p); return [p.name, pct(m.actual), pct(m.planned), signed(m.sv)]; })); }
+}
+
+/* ---------- استيراد المشاريع من Excel ---------- */
+const IMPH = {
+  p: {name: ['اسم المشروع', 'المشروع', 'الاسم', 'name'], code: ['رمز المشروع', 'الرمز', 'code'], manager: ['مدير المشروع', 'المدير', 'manager'], sponsor: ['الجهة الراعية', 'الجهة الممولة', 'الجهة الراعية / الممولة', 'sponsor'], startDate: ['تاريخ البداية', 'البداية', 'start'], endDate: ['تاريخ النهاية', 'النهاية', 'end'], budget: ['الميزانية', 'budget'], spent: ['المصروف', 'spent'], status: ['الحالة', 'status'], priority: ['الأولوية', 'priority'], description: ['الوصف', 'الوصف والأهداف', 'description'], link: ['رابط المستندات', 'رابط مجلد المستندات', 'الرابط', 'link']},
+  ph: {project: ['رمز المشروع', 'المشروع', 'اسم المشروع'], name: ['اسم المرحلة', 'المرحلة', 'phase'], start: ['تاريخ البداية', 'البداية', 'start'], end: ['تاريخ النهاية', 'النهاية', 'end']},
+  t: {project: ['رمز المشروع', 'المشروع', 'اسم المشروع'], phase: ['المرحلة', 'اسم المرحلة', 'phase'], title: ['المهمة', 'اسم المهمة', 'العنوان', 'task'], assignee: ['المسؤول', 'المسؤول (البريد أو الاسم)', 'assignee'], startDate: ['تاريخ البداية', 'البداية', 'start'], dueDate: ['تاريخ الاستحقاق', 'الاستحقاق', 'تاريخ النهاية', 'النهاية', 'due'], status: ['الحالة', 'status'], progress: ['نسبة الإنجاز', 'الإنجاز', 'progress'], weight: ['الوزن', 'weight'], milestone: ['معلم', 'معلم؟', 'milestone'], note: ['ملاحظات', 'ملاحظة', 'note']}
+};
+const IMP_TPL = {
+  'المشاريع': [['اسم المشروع', 'رمز المشروع', 'مدير المشروع', 'الجهة الراعية', 'تاريخ البداية', 'تاريخ النهاية', 'الميزانية', 'المصروف', 'الحالة', 'الأولوية', 'الوصف', 'رابط المستندات'], ['مسرعة جمعيات منطقة جازان', 'ACC-JZN-01', 'name@example.com', 'صندوق دعم الجمعيات', '2027-01-03', '2027-06-30', 250000, 0, 'نشط', 'عالية', 'وصف مختصر للمشروع وأهدافه', '']],
+  'المراحل': [['رمز المشروع', 'اسم المرحلة', 'تاريخ البداية', 'تاريخ النهاية'], ['ACC-JZN-01', 'التهيئة والإعداد', '2027-01-03', '2027-01-20'], ['ACC-JZN-01', 'التسجيل والقبول', '2027-01-21', '2027-02-15']],
+  'المهام': [['رمز المشروع', 'المرحلة', 'المهمة', 'المسؤول', 'تاريخ البداية', 'تاريخ الاستحقاق', 'الحالة', 'نسبة الإنجاز', 'الوزن', 'معلم', 'ملاحظات'], ['ACC-JZN-01', 'التهيئة والإعداد', 'اعتماد خطة التنفيذ', 'name@example.com', '2027-01-03', '2027-01-08', 'لم تبدأ', 0, 1, 'لا', ''], ['ACC-JZN-01', 'التسجيل والقبول', 'إغلاق التسجيل واعتماد القائمة', 'اسم الشخص', '2027-02-10', '2027-02-15', 'لم تبدأ', 0, 1, 'نعم', '']],
+  'تعليمات': [['التعليمات'], ['ورقة «المشاريع» إلزامية، و«المراحل» و«المهام» اختياريتان.'], ['اربط المراحل والمهام بمشروعها عن طريق «رمز المشروع» (أو اسمه إن لم يكن له رمز).'], ['اربط المهمة بمرحلتها بكتابة اسم المرحلة كما هو في ورقة «المراحل».'], ['مدير المشروع والمسؤول: اكتب البريد المسجل في النظام ليرتبط بحسابه، أو اكتب الاسم فيظهر نصاً حتى تربطه.'], ['التواريخ بصيغة 2027-01-31 أو 31/01/2027.'], ['الحالة للمشروع: نشط، متوقف، مكتمل، ملغى. وللمهمة: لم تبدأ، قيد التنفيذ، متعثرة، مكتملة.'], ['الأولوية: عالية، متوسطة، منخفضة. «معلم»: نعم أو لا.'], ['يُتجاهل أي مشروع رمزه موجود مسبقاً في النظام.'], ['احذف صفوف الأمثلة قبل الرفع.']]
+};
+async function impTemplate() {
+  try {
+    const X = await loadXlsx(), wb = X.utils.book_new(); wb.Workbook = {Views: [{RTL: true}]};
+    Object.entries(IMP_TPL).forEach(([n, rows]) => { const ws = X.utils.aoa_to_sheet(rows); ws['!cols'] = rows[0].map((h, k) => ({wch: Math.min(70, Math.max(14, ...rows.map(r => String(r[k] ?? '').length + 2)))})); X.utils.book_append_sheet(wb, ws, n); });
+    X.writeFile(wb, 'قالب استيراد المشاريع.xlsx');
+  } catch (e) { toast('تعذّر تحميل مكتبة Excel. تحقق من الاتصال وحاول مجدداً', 'err'); }
+}
+const impNorm = s => String(s ?? '').replace(/[‏‎*:]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+function impDate(v) {
+  if (v == null || v === '') return '';
+  if (v instanceof Date && !isNaN(v)) return dstr(new Date(v.getFullYear(), v.getMonth(), v.getDate() + (v.getHours() >= 12 ? 1 : 0)));
+  if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000); return dstr(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); }
+  const s = String(v).trim().replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/); if (m) return `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`;
+  return null;
+}
+const impNum = v => { if (v == null || v === '') return 0; const n = Number(String(v).replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[,%\s]|ر\.?س/g, '')); return isNaN(n) ? 0 : n; };
+const impMap = (map, v, def) => { const s = impNorm(v); if (!s) return def; const e = Object.entries(map).find(([k, l]) => impNorm(l) === s || k === s); return e ? e[0] : def; };
+function impPerson(v) {
+  const s = String(v ?? '').trim(); if (!s) return {id: ''};
+  const u = S.data.users.find(x => impNorm(x.email) === impNorm(s) || impNorm(x.name) === impNorm(s));
+  return u ? {id: u.id, real: true} : {id: s.includes('@') ? '' : 'n:' + s, miss: s};
+}
+function impSheet(X, wb, names, fields) {
+  const n = wb.SheetNames.find(x => names.some(y => impNorm(x).includes(impNorm(y))));
+  if (!n) return null;
+  const rows = X.utils.sheet_to_json(wb.Sheets[n], {header: 1, raw: true, defval: ''}).filter(r => r.some(c => String(c).trim() !== ''));
+  if (!rows.length) return [];
+  const hi = rows.findIndex(r => r.some(c => Object.values(fields).flat().some(a => impNorm(a) === impNorm(c))));
+  if (hi < 0) return [];
+  const H = rows[hi].map(impNorm), col = {};
+  Object.entries(fields).forEach(([k, al]) => { const i = H.findIndex(h => al.some(a => impNorm(a) === h)); if (i >= 0) col[k] = i; });
+  return rows.slice(hi + 1).map((r, i) => { const o = {_row: hi + i + 2}; Object.entries(col).forEach(([k, j]) => { o[k] = r[j]; }); return o; });
+}
+function impParse(X, wb) {
+  const issues = [], warn = (sheet, row, t) => issues.push({sheet, row, t});
+  let pr = impSheet(X, wb, ['المشاريع', 'projects'], IMPH.p);
+  if (pr === null) pr = impSheet(X, {SheetNames: [wb.SheetNames[0]], Sheets: wb.Sheets}, [wb.SheetNames[0]], IMPH.p) || [];
+  const phs = impSheet(X, wb, ['المراحل', 'phases'], IMPH.ph) || [], tks = impSheet(X, wb, ['المهام', 'tasks'], IMPH.t) || [];
+  const codes = new Set(S.data.projects.map(p => impNorm(p.code)).filter(Boolean)), names = new Set(S.data.projects.map(p => impNorm(p.name)));
+  const out = [], key = new Map();
+  pr.forEach(r => {
+    const name = String(r.name ?? '').trim(); if (!name) return;
+    const code = String(r.code ?? '').trim();
+    if ((code && codes.has(impNorm(code))) || (!code && names.has(impNorm(name)))) { warn('المشاريع', r._row, `«${name}» موجود مسبقاً في النظام، فسيُتجاهل`); return; }
+    const s = impDate(r.startDate), e = impDate(r.endDate);
+    if (!s || !e) { warn('المشاريع', r._row, `«${name}»: تاريخ البداية أو النهاية ${s === null || e === null ? 'بصيغة غير مفهومة' : 'ناقص'}، فسيُتجاهل`); return; }
+    if (e < s) { warn('المشاريع', r._row, `«${name}»: تاريخ النهاية قبل البداية، فسيُتجاهل`); return; }
+    const mg = impPerson(r.manager);
+    if (r.manager && !mg.real) warn('المشاريع', r._row, `«${name}»: لم أجد «${r.manager}» بين المستخدمين، فستكون أنت مدير المشروع مبدئياً`);
+    const p = {name, code, managerId: mg.real ? mg.id : S.me.id, sponsor: String(r.sponsor ?? '').trim(), startDate: s, endDate: e, budget: impNum(r.budget), spent: impNum(r.spent), status: impMap(PST, r.status, 'active'), priority: impMap(PRI, r.priority, 'medium'), phase: 'init', description: String(r.description ?? '').trim(), link: String(r.link ?? '').trim(), phases: [], tasks: [], memberIds: []};
+    out.push(p); key.set(impNorm(code), p); key.set(impNorm(name), p);
+  });
+  const find = v => key.get(impNorm(v)) || (out.length === 1 && !String(v ?? '').trim() ? out[0] : null);
+  phs.forEach(r => {
+    const nm = String(r.name ?? '').trim(); if (!nm) return;
+    const p = find(r.project); if (!p) { warn('المراحل', r._row, `المرحلة «${nm}»: لم أجد مشروعها «${r.project || '—'}» في ورقة المشاريع`); return; }
+    const s = impDate(r.start), e = impDate(r.end);
+    if (!s || !e) { warn('المراحل', r._row, `المرحلة «${nm}»: تاريخ ناقص أو غير مفهوم، فستُتجاهل`); return; }
+    p.phases.push({id: uid(), name: nm, start: s, end: e < s ? s : e});
+  });
+  tks.forEach(r => {
+    const title = String(r.title ?? '').trim(); if (!title) return;
+    const p = find(r.project); if (!p) { warn('المهام', r._row, `المهمة «${title}»: لم أجد مشروعها «${r.project || '—'}»`); return; }
+    const ph = String(r.phase ?? '').trim(), phx = ph ? p.phases.find(x => impNorm(x.name) === impNorm(ph)) : null;
+    if (ph && !phx) warn('المهام', r._row, `المهمة «${title}»: المرحلة «${ph}» غير موجودة في ورقة المراحل، فستُضاف بدون مرحلة`);
+    const s = impDate(r.startDate), d = impDate(r.dueDate);
+    if (s === null || d === null) warn('المهام', r._row, `المهمة «${title}»: تاريخ بصيغة غير مفهومة، فسيُترك فارغاً`);
+    const as = impPerson(r.assignee);
+    if (as.miss) warn('المهام', r._row, `المهمة «${title}»: «${as.miss}» ليس مستخدماً في النظام، ${as.id ? 'فسيظهر اسمه نصاً' : 'فستبقى بلا مسؤول'}`);
+    if (as.real && as.id !== p.managerId && !p.memberIds.includes(as.id)) p.memberIds.push(as.id);
+    const st = impMap(TST, r.status, 'todo'), pg = st === 'done' ? 100 : clamp(impNum(r.progress) <= 1 && String(r.progress).includes('.') ? impNum(r.progress) * 100 : impNum(r.progress), 0, 100);
+    p.tasks.push({title, phaseId: phx ? phx.id : '', assigneeId: as.id, startDate: s || '', dueDate: d || s || '', status: st, progress: pg, weight: impNum(r.weight) || 1, milestone: /^(نعم|y|yes|1|true|✓|x)$/i.test(String(r.milestone ?? '').trim()), note: String(r.note ?? '').trim(), completedAt: st === 'done' ? (d || todayStr()) : null});
+  });
+  return {projects: out, issues};
+}
+const projCount = n => n === 1 ? 'المشروع' : n === 2 ? 'المشروعين' : n <= 10 ? n + ' مشاريع' : n + ' مشروعاً';
+async function importProjects() {
+  openModal(`<h3>استيراد مشاريع من Excel</h3>
+  <ol class="imp-steps"><li>نزّل القالب وعبّئ ورقة «المشاريع»، ويمكنك إضافة «المراحل» و«المهام» لكل مشروع.</li><li>ارفع الملف، وراجع المعاينة قبل الإضافة.</li></ol>
+  <div class="tools" style="margin:6px 0 14px"><button class="btn" id="imp-tpl" type="button">${icon('download')}تنزيل القالب</button></div>
+  <label class="imp-drop" id="imp-drop">${icon('upload', 'big')}<b>اختر ملف Excel أو اسحبه هنا</b><small class="muted">‎.xlsx أو ‎.xls أو ‎.csv</small><input type="file" id="imp-f" accept=".xlsx,.xls,.csv"></label>
+  <div id="imp-prev" aria-live="polite"></div>
+  <div class="mact"><button class="btn pri" id="imp-go" disabled>إضافة المشاريع</button><button class="btn" data-close>إلغاء</button></div>`, null, true);
+  let parsed = null;
+  $('#imp-tpl').onclick = impTemplate;
+  const drop = $('#imp-drop');
+  ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) read(e.dataTransfer.files[0]); });
+  $('#imp-f').onchange = e => { if (e.target.files[0]) read(e.target.files[0]); };
+  async function read(f) {
+    const pv = $('#imp-prev'); pv.innerHTML = '<p class="muted">جارٍ قراءة الملف…</p>'; $('#imp-go').disabled = true; parsed = null;
+    try {
+      const X = await loadXlsx(), wb = X.read(await f.arrayBuffer(), {type: 'array', cellDates: true});
+      parsed = impParse(X, wb);
+    } catch (e) { console.error(e); pv.innerHTML = `<p class="c-red">تعذّرت قراءة الملف. تأكد أنه ملف Excel سليم.</p>`; return; }
+    const ps = parsed.projects, nT = ps.reduce((a, p) => a + p.tasks.length, 0), nP = ps.reduce((a, p) => a + p.phases.length, 0);
+    pv.innerHTML = `<div class="imp-sum"><span><b>${ps.length}</b> مشروع</span><span><b>${nP}</b> مرحلة</span><span><b>${nT}</b> مهمة</span></div>
+    ${ps.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المشروع</th><th>المدير</th><th>الفترة</th><th>المراحل</th><th>المهام</th><th>الحالة</th></tr></thead><tbody>${ps.map(p => `<tr><td><b>${esc(p.name)}</b>${p.code ? `<br><small class="muted">${esc(p.code)}</small>` : ''}</td><td>${esc(userName(p.managerId))}</td><td class="n">${fmtD(p.startDate)} –<br>${fmtD(p.endDate)}</td><td class="n">${p.phases.length}</td><td class="n">${p.tasks.length}</td><td>${esc(PST[p.status])}</td></tr>`).join('')}</tbody></table></div>` : '<p class="c-red">لم أجد مشاريع جديدة صالحة للإضافة في الملف.</p>'}
+    ${parsed.issues.length ? `<details class="imp-iss"${ps.length ? '' : ' open'}><summary>${icon('info', 'sm')}ملاحظات على الملف (${parsed.issues.length})</summary><ul>${parsed.issues.map(x => `<li><small class="muted">ورقة ${esc(x.sheet)} · صف ${x.row}</small> ${esc(x.t)}</li>`).join('')}</ul></details>` : ''}`;
+    const go = $('#imp-go'); go.disabled = !ps.length; go.textContent = ps.length ? `إضافة ${projCount(ps.length)}` : 'إضافة المشاريع';
+  }
+  $('#imp-go').onclick = async () => {
+    if (!parsed || !parsed.projects.length) return;
+    const ps = parsed.projects; let first = null, done = 0;
+    closeModal();
+    const ok = await run(async () => {
+      for (const p of ps) {
+        const {tasks, ...rec} = p;
+        const id = await B().add('projects', {...rec, regOpen: false, createdAt: nowISO(), createdBy: S.me.id});
+        first = first || id;
+        const acc = projAccess(rec);
+        for (const t of tasks) await B().add('tasks', {...t, projectId: id, access: acc, createdAt: nowISO(), createdBy: S.me.id});
+        try { await publishPublic({...rec, id}); } catch (e) { console.warn('public', e); }
+        done++;
+      }
+    }, `أُضيف ${projCount(ps.length)} ${ps.length === 1 ? 'بمراحله ومهامه' : 'بمراحلها ومهامها'}`);
+    if (!ok && done) toast(`أُضيف ${done} من ${ps.length} قبل حدوث الخطأ`, 'err');
+    if (ok && first) go(ps.length === 1 ? 'project-' + first : 'projects');
+  };
 }
 
 /* ---------- التصدير والطباعة ---------- */
@@ -2342,6 +2478,7 @@ const ACT = {
   'add-del': d => saveDel(null, d.id), 'edit-del': d => saveDel(findIn('deliverables', d.id)), 'del-del': d => delChild('deliverables', d.id, 'title'),
   'add-lf': d => saveLf(null, d.id), 'edit-lf': d => saveLf(findIn('logframe', d.id)), 'del-lf': d => delChild('logframe', d.id, 'level'),
   'import-seed': () => importSeed(),
+  'import-projects': () => importProjects(),
   submit: d => submitDelivery(d.col, d.id),
   'invite-org': d => inviteOrg(d.id),
   'bulk-req': d => bulkRequest(d.id),

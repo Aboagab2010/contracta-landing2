@@ -49,10 +49,13 @@ const DST = {todo:'لم يبدأ', doing:'قيد الإعداد', done:'مُسل
 const PRIORITY_FIELDS = CFG.priorityFields || ['الصحة', 'التقنية', 'الثقافة', 'السياحة', 'البيئة', 'الترفيه', 'الرياضة'];
 const FIELDS = [...PRIORITY_FIELDS, 'الخدمات الاجتماعية', 'التعليم والتدريب', 'الأسرة والطفولة', 'الإسكان والتنمية', 'الدعوة والإرشاد', 'أخرى'];
 const LV = {high:'red', medium:'amber', low:'green'};
-const CHILD = ['meetings', 'tasks', 'risks', 'actions', 'reports', 'wps', 'indicators', 'events', 'orgs', 'deliverables', 'logframe', 'snapshots'];
+const CHILD = ['meetings', 'tasks', 'risks', 'actions', 'reports', 'wps', 'indicators', 'events', 'orgs', 'deliverables', 'logframe', 'snapshots', 'requests', 'submissions'];
+const PARTNER_COLS = ['tasks', 'actions', 'requests', 'submissions'];
+const REQST = {open: 'مطلوب', submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
+const SUBST = {submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
 const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations'];
 const MTYPE = {team:'اجتماع الفريق', steering:'لجنة التوجيه', partner:'مع الجهة الشريكة', other:'أخرى'};
-const COLL = {projects:'مشروع', tasks:'مهمة', risks:'خطر / قضية', actions:'إجراء', reports:'تقرير حالة', wps:'حزمة عمل', indicators:'مؤشر', events:'فعالية', orgs:'جمعية', deliverables:'تقرير مجدول', logframe:'الإطار المنطقي', meetings:'اجتماع', users:'مستخدم'};
+const COLL = {requests:'تسليم مطلوب', submissions:'تسليم', projects:'مشروع', tasks:'مهمة', risks:'خطر / قضية', actions:'إجراء', reports:'تقرير حالة', wps:'حزمة عمل', indicators:'مؤشر', events:'فعالية', orgs:'جمعية', deliverables:'تقرير مجدول', logframe:'الإطار المنطقي', meetings:'اجتماع', users:'مستخدم'};
 const KEYL = {status:'الحالة', progress:'الإنجاز', title:'العنوان', name:'الاسم', dueDate:'الاستحقاق', startDate:'البداية', endDate:'النهاية', assigneeId:'المسؤول', ownerId:'المسؤول', managerId:'مدير المشروع', memberIds:'الفريق', stage:'المرحلة', note:'ملاحظات', notes:'ملاحظات', phaseId:'المرحلة', role:'الدور', achieved:'المحقق', target:'المستهدف', attended:'الحضور', invited:'المدعوون', attendees:'الحاضرون', date:'التاريخ', due:'موعد التسليم', mitigation:'خطة المعالجة', probability:'الاحتمال', impact:'الأثر', knowPre:'المعرفي القبلي', knowPost:'المعرفي البعدي', readyPre:'الجاهزية القبلي', readyPost:'الجاهزية البعدي', unitDone:'الوحدة', sessionDone:'الجلسة', offerSubmitted:'العرض', awarded:'الترسية', budget:'الميزانية', spent:'المصروف', phases:'المراحل', milestone:'معلم', weight:'الوزن', link:'الرابط', regOpen:'التسجيل العام', phone:'الجوال'};
 const opts = o => Object.entries(o);
 
@@ -70,14 +73,18 @@ const isPMO = () => role() === 'pmo';
 const isStaff = () => ['pmo', 'pm', 'exec'].includes(role());
 const canCreateProject = () => isPMO();
 const canManage = p => !!p && (isPMO() || (role() === 'pm' && p.managerId === S.me.id));
-const canUpdateOwn = (item, key) => !!item && item[key] === S.me.id && role() !== 'exec';
+const canUpdateOwn = (item, key) => !!item && role() !== 'exec' && (item[key] === S.me.id || (role() === 'partner' && !!item.org && item.org === (S.me.org || '').trim()));
 const canWork = p => !!p && (canManage(p) || (role() === 'member' && (p.memberIds || []).includes(S.me.id)));
 const projAccess = p => [...new Set([p.managerId, ...(p.memberIds || [])].filter(Boolean))];
 
 /* ---------- البيانات المرئية ---------- */
 const visibleProjects = () => isStaff() ? S.data.projects : S.data.projects.filter(p => (p.memberIds || []).includes(S.me.id));
 const visibleIds = () => new Set(visibleProjects().map(p => p.id));
-const vis = col => { const ids = visibleIds(); return S.data[col].filter(x => ids.has(x.projectId)); };
+const isPartner = () => role() === 'partner';
+const myOrg = () => (S.me && S.me.org || '').trim();
+const vis = col => { const ids = visibleIds(); const l = S.data[col].filter(x => ids.has(x.projectId)); return isPartner() ? (PARTNER_COLS.includes(col) ? l.filter(x => x.org && x.org === myOrg()) : []) : l; };
+const partnerOrgs = () => [...new Set([...S.data.users.filter(u => u.role === 'partner' && u.org).map(u => u.org.trim()), ...S.data.tasks.map(t => t.org), ...S.data.actions.map(a => a.org), ...S.data.requests.map(r => r.org)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
+const canPartnerEdit = x => isPartner() && !!x && !!x.org && x.org === myOrg();
 const proj = id => S.data.projects.find(p => p.id === id);
 const user = id => S.data.users.find(u => u.id === id);
 const userName = id => !id ? '—' : String(id).startsWith('n:') ? String(id).slice(2) : (user(id) || {}).name || '—';
@@ -191,6 +198,8 @@ function alerts(pid) {
     if (n < 0) out.push({lv: 'high', kind: 'تقرير', pid: d.projectId, text: `تجاوز «${d.title}» موعد التسليم (${fmtD(d.due)}) بـ ${-n} يوم`});
     else if (n <= 7) out.push({lv: n <= 2 ? 'high' : 'medium', kind: 'تقرير', pid: d.projectId, text: `يُسلَّم «${d.title}» ${n === 0 ? 'اليوم' : 'خلال ' + n + ' يوم'} (${DST[d.status]})`});
   });
+  S.data.submissions.filter(x => ids.has(x.projectId) && x.status === 'submitted').forEach(x => out.push({lv: 'medium', kind: 'تسليم', pid: x.projectId, text: `تسليم بانتظار المراجعة من ${x.org}: «${x.title}»`}));
+  S.data.requests.filter(q => ids.has(q.projectId) && (q.status || 'open') !== 'accepted' && q.due && q.due < t0).forEach(q => out.push({lv: 'medium', kind: 'تسليم', pid: q.projectId, text: `تأخر تسليم «${q.title}» من ${q.org} (${diffDays(t0, q.due)} يوم)`}));
   S.data.events.filter(e => ids.has(e.projectId) && e.date).forEach(e => {
     const n = diffDays(e.date, t0);
     if (e.status === 'planned' && n < 0) out.push({lv: 'medium', kind: 'فعالية', pid: e.projectId, text: `مضى موعد «${e.title}» (${fmtD(e.date)}) ولم تُسجَّل منفذة`});
@@ -250,7 +259,7 @@ function logEntry(col, id, kind, before, after) {
 }
 
 /* ---------- الخلفية: الوضع التجريبي ---------- */
-const DKEY = 'pmo-demo-v3';
+const DKEY = 'pmo-demo-v4';
 const Demo = {
   async init() {
     let d = null, me = null;
@@ -328,7 +337,12 @@ const FB = {
       listen('registrations', F.collection(db, 'registrations'));
     }
     if (isStaff()) ['projects', ...CHILD].forEach(c => listen(c, F.collection(db, c)));
-    else {
+    else if (r === 'partner') {
+      listen('projects', F.query(F.collection(db, 'projects'), F.where('memberIds', 'array-contains', me)));
+      CHILD.filter(c => !PARTNER_COLS.includes(c)).forEach(c => S.loaded.add(c));
+      if (myOrg()) PARTNER_COLS.forEach(c => listen(c, F.query(F.collection(db, c), F.where('org', '==', myOrg()))));
+      else PARTNER_COLS.forEach(c => S.loaded.add(c));
+    } else {
       listen('projects', F.query(F.collection(db, 'projects'), F.where('memberIds', 'array-contains', me)));
       CHILD.forEach(c => listen(c, F.query(F.collection(db, c), F.where('access', 'array-contains', me))));
     }
@@ -491,7 +505,7 @@ function btnIcon(act) {
   if (/^(add-|new-)/.test(act)) return 'plus';
   if (/^(edit-|my-profile)/.test(act)) return act === 'my-profile' ? 'user' : 'edit';
   if (/^del-/.test(act)) return 'trash';
-  return {remind: 'msg', logout: 'out', 'import-orgs': 'upload', 'import-seed': 'upload', 'reg-link': 'link', promote: 'arrowup', scores: 'target', att: 'team', 'done-action': 'check', 'reg-accept': 'check', 'send-wa': 'msg', 'demo-reset': 'clock', 'view-report': 'report', 'view-meet': 'report'}[act] || '';
+  return {submit: 'upload', 'rev-ok': 'check', 'rev-back': 'info', remind: 'msg', logout: 'out', 'import-orgs': 'upload', 'import-seed': 'upload', 'reg-link': 'link', promote: 'arrowup', scores: 'target', att: 'team', 'done-action': 'check', 'reg-accept': 'check', 'send-wa': 'msg', 'demo-reset': 'clock', 'view-report': 'report', 'view-meet': 'report'}[act] || '';
 }
 function decorate(root) {
   $$('button[data-act], a.btn', root).forEach(b => {
@@ -536,8 +550,11 @@ const NAV = [
   ['dashboard', 'لوحة المؤشرات'], ['executive', 'الملخص التنفيذي'], ['calendar', 'التقويم'], ['projects', 'المشاريع'], ['tasks', 'المهام والمعالم'],
   ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['alerts', 'التنبيهات'], ['reports', 'تقارير الحالة'], ['users', 'المستخدمون', () => isPMO()]
 ];
+const PNAV = [['portal', 'بوابتي'], ['ptasks', 'المهام المطلوبة'], ['deliveries', 'التسليمات'], ['calendar', 'التقويم']];
+Object.assign(NAVI, {portal: 'grid', ptasks: 'tasks', deliveries: 'upload'});
 function route() {
-  const h = decodeURIComponent(location.hash.slice(1)) || 'dashboard';
+  const h = decodeURIComponent(location.hash.slice(1)) || (isPartner() ? 'portal' : 'dashboard');
+  if (isPartner()) return {v: PNAV.some(n => n[0] === h) ? h : 'portal'};
   if (h.startsWith('project-')) return {v: 'project', id: h.slice(8)};
   if (h.startsWith('org-')) return {v: 'org', id: h.slice(4)};
   if (h.startsWith('register-')) return {v: 'register', id: h.slice(9)};
@@ -546,12 +563,13 @@ function route() {
 const go = v => { if (location.hash.slice(1) !== v) location.hash = v; };
 
 function shell(r, content) {
-  const nAlerts = alerts().filter(a => a.lv === 'high').length;
+  const nAlerts = isPartner() ? 0 : alerts().filter(a => a.lv === 'high').length;
   const cur = r.v === 'project' || r.v === 'org' ? 'projects' : r.v;
-  const links = NAV.filter(n => !n[2] || n[2]()).map(([k, l]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(NAVI[k])}<span>${l}</span>${k === 'alerts' && nAlerts ? `<span class="cnt" aria-label="${nAlerts} تنبيهات عالية">${nAlerts}</span>` : ''}</a>`).join('');
+  const nRet = isPartner() ? vis('submissions').filter(x => x.status === 'returned').length : 0;
+  const links = (isPartner() ? PNAV : NAV).filter(n => !n[2] || n[2]()).map(([k, l]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(NAVI[k])}<span>${l}</span>${k === 'alerts' && nAlerts ? `<span class="cnt" aria-label="${nAlerts} تنبيهات عالية">${nAlerts}</span>` : ''}${k === 'deliveries' && nRet ? `<span class="cnt" aria-label="${nRet} تسليمات معادة">${nRet}</span>` : ''}</a>`).join('');
 
   const demo = S.mode === 'demo' ? `<div class="demo noprint"><b>وضع تجريبي</b><span>البيانات نموذجية ومحفوظة في هذا المتصفح فقط. لتشغيله فعلياً أضف إعدادات Firebase في config.js.</span><button class="btn sm" data-act="demo-reset">إعادة البيانات النموذجية</button></div>` : '';
-  return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${CFG.logo ? `<div class="logocard"><img src="${esc(CFG.logo)}" alt="${esc(CFG.orgName || '')}"></div>` : ''}<b>${esc(CFG.appName || 'مكتب إدارة المشاريع')}</b><small>${esc(CFG.orgName || '')}</small></div>
+  return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${CFG.logo ? `<div class="logocard"><img src="${esc(CFG.logo)}" alt="${esc(CFG.orgName || '')}"></div>` : ''}<b>${isPartner() ? 'بوابة الجهات الشريكة' : esc(CFG.appName || 'مكتب إدارة المشاريع')}</b><small>${esc(isPartner() ? myOrg() : CFG.orgName || '')}</small></div>
   <nav id="sidenav" aria-label="القائمة الرئيسية">${links}</nav>
   <div class="me"><div><b>${esc(S.me.name)}</b><small>${esc(ROLES[role()] || '')}${S.me.org ? ' · ' + esc(S.me.org) : ''}</small></div><button data-act="my-profile">ملفي</button><button data-act="logout">${S.mode === 'demo' ? 'تبديل المستخدم' : 'تسجيل الخروج'}</button></div></aside>
   <main id="main" tabindex="-1"><div class="topbar noprint"><button class="search" data-act="palette" aria-keyshortcuts="Control+K">${icon('search')}<span>ابحث أو أضف بسرعة…</span><kbd>Ctrl K</kbd></button></div>${demo}<div class="view${S.ui.anim ? ' enter' : ''}">${content}</div></main></div>`;
@@ -570,10 +588,10 @@ function render() {
   if (r.v === 'register') { app.innerHTML = registerView(r.id); return; }
   if (!S.me) { app.innerHTML = loginView(); return; }
   if (!['pmo', 'pm', 'exec', 'member', 'partner'].includes(role())) { app.innerHTML = pendingView(); return; }
-  const V = {dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView()};
+  const V = isPartner() ? {portal: portalView, ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView} : {dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView()};
   const key = r.v + (r.id || '') + (r.v === 'project' ? S.ui.ptab : '');
   S.ui.anim = key !== S.ui.lastKey; S.ui.lastKey = key;
-  app.innerHTML = shell(r, (V[r.v] || dashboardView)());
+  app.innerHTML = shell(r, (V[r.v] || (isPartner() ? portalView : dashboardView))());
   decorate(app);
   const gt = $('.g-today');
   if (gt && S.ui.gScroll !== key + (S.ui.gz || '')) { S.ui.gScroll = key + (S.ui.gz || ''); const w = gt.closest('.g-wrap'); w.scrollLeft = 0; const off = gt.getBoundingClientRect().left - w.getBoundingClientRect().left - w.clientWidth / 2; w.scrollLeft += off; }
@@ -726,7 +744,7 @@ function projectsView() {
   </tbody></table></div>` : empty('لا توجد مشاريع مطابقة')}</section>`;
 }
 
-const PTABS = [['overview', 'نظرة عامة'], ['plan', 'الخطة والمراحل'], ['orgs', 'الجمعيات المستفيدة'], ['events', 'الورش والاستضافات'], ['kpis', 'المؤشرات'], ['actions', 'الإجراءات'], ['meetings', 'الاجتماعات'], ['risks', 'المخاطر والقضايا'], ['reports', 'التقارير'], ['wps', 'حزم العمل'], ['logframe', 'الإطار المنطقي'], ['team', 'الفريق'], ['log', 'سجل التغييرات']];
+const PTABS = [['overview', 'نظرة عامة'], ['plan', 'الخطة والمراحل'], ['orgs', 'الجمعيات المستفيدة'], ['events', 'الورش والاستضافات'], ['kpis', 'المؤشرات'], ['actions', 'الإجراءات'], ['meetings', 'الاجتماعات'], ['partners', 'الجهات الشريكة'], ['risks', 'المخاطر والقضايا'], ['reports', 'التقارير'], ['wps', 'حزم العمل'], ['logframe', 'الإطار المنطقي'], ['team', 'الفريق'], ['log', 'سجل التغييرات']];
 
 function projectView(id) {
   const p = visibleProjects().find(x => x.id === id);
@@ -734,7 +752,7 @@ function projectView(id) {
   const m = M(p), can = canManage(p);
   const tabs = PTABS.filter(([k]) => k === 'log' ? isStaff() : !['orgs', 'events', 'kpis', 'wps', 'logframe'].includes(k) || S.data[{orgs: 'orgs', events: 'events', kpis: 'indicators', wps: 'wps', logframe: 'logframe'}[k]].some(x => x.projectId === p.id) || canWork(p));
   const tab = tabs.some(t => t[0] === S.ui.ptab) ? S.ui.ptab : 'overview';
-  const T = {overview: projOverview, plan: projPlan, wps: projWps, orgs: projOrgs, events: projEvents, kpis: projKpis, logframe: projLogframe, risks: projRisks, actions: projActions, reports: projReports, team: projTeam, meetings: projMeetings, log: projLog};
+  const T = {overview: projOverview, plan: projPlan, wps: projWps, orgs: projOrgs, events: projEvents, kpis: projKpis, logframe: projLogframe, risks: projRisks, actions: projActions, reports: projReports, team: projTeam, meetings: projMeetings, log: projLog, partners: projPartners};
   const cur = (p.phases || []).find(ph => phaseInfo(p, ph).current);
   const indOk = indsOf(p.id).filter(i => +i.target > 0);
   const tiles = [
@@ -1451,9 +1469,16 @@ async function setTaskStatus(id, st) {
 const CALK = {event: ['الورش والفعاليات', 'ev'], report: ['التقارير', 'rp'], milestone: ['المعالم', 'ms'], action: ['الإجراءات', 'ac'], meeting: ['الاجتماعات', 'mt'], phase: ['بداية المراحل', 'ph']};
 function calItems() {
   const ids = visibleIds(), out = [];
+  if (isPartner()) {
+    vis('requests').filter(q => q.due && q.status !== 'accepted').forEach(q => out.push({d: q.due, k: 'report', t: 'تسليم: ' + q.title, sub: REQST[q.status || 'open'], href: 'deliveries', tab: ''}));
+    vis('tasks').filter(t => t.dueDate && t.status !== 'done').forEach(t => out.push({d: t.dueDate, k: 'milestone', t: t.title, sub: TST[t.status], href: 'ptasks', tab: ''}));
+    vis('actions').filter(a => a.dueDate && a.status !== 'done').forEach(a => out.push({d: a.dueDate, k: 'action', t: a.title, sub: AST[a.status], href: 'ptasks', tab: ''}));
+    return out;
+  }
   S.data.events.filter(e => ids.has(e.projectId) && e.date).forEach(e => out.push({d: e.date, k: 'event', t: e.title, sub: EVT[e.type] + ' · ' + EVST[e.status], href: 'project-' + e.projectId, tab: 'events', done: e.status === 'done'}));
   S.data.deliverables.filter(d => ids.has(d.projectId) && d.due).forEach(d => out.push({d: d.due, k: 'report', t: d.title, sub: DST[d.status], href: 'project-' + d.projectId, tab: 'reports', done: d.status === 'done'}));
   S.data.tasks.filter(t => ids.has(t.projectId) && t.milestone && t.dueDate).forEach(t => out.push({d: t.dueDate, k: 'milestone', t: t.title, sub: userName(t.assigneeId), href: 'project-' + t.projectId, tab: 'plan', done: t.status === 'done'}));
+  vis('requests').filter(q => q.due && q.status !== 'accepted').forEach(q => out.push({d: q.due, k: 'report', t: 'تسليم: ' + q.title, sub: q.org + ' · ' + REQST[q.status || 'open'], href: isPartner() ? 'deliveries' : 'project-' + q.projectId, tab: 'partners'}));
   S.data.actions.filter(a => ids.has(a.projectId) && a.dueDate && a.status !== 'done').forEach(a => out.push({d: a.dueDate, k: 'action', t: a.title, sub: userName(a.ownerId), href: 'project-' + a.projectId, tab: 'actions'}));
   S.data.meetings.filter(m => ids.has(m.projectId) && m.date).forEach(m => out.push({d: m.date, k: 'meeting', t: m.title, sub: MTYPE[m.type] || '', href: 'project-' + m.projectId, tab: 'meetings'}));
   visibleProjects().forEach(p => (p.phases || []).forEach(ph => out.push({d: ph.start, k: 'phase', t: 'بداية: ' + ph.name, sub: p.name, href: 'project-' + p.id, tab: 'plan'})));
@@ -1482,6 +1507,14 @@ function calendarView() {
 /* ---------- البحث السريع Ctrl+K ---------- */
 function paletteItems() {
   const out = [];
+  if (isPartner()) {
+    PNAV.forEach(([k, l]) => out.push({t: l, s: 'صفحة', go: () => go(k)}));
+    out.push({t: 'رفع تسليم', s: 'إضافة', go: () => submitDelivery()});
+    vis('tasks').forEach(t => out.push({t: t.title, s: 'مهمة · ' + TST[t.status], go: () => saveTask(t)}));
+    vis('actions').forEach(a => out.push({t: a.title, s: 'إجراء · ' + AST[a.status], go: () => saveAction(a)}));
+    vis('requests').forEach(q => out.push({t: q.title, s: 'تسليم مطلوب · ' + REQST[reqSt(q)], go: () => submitDelivery('requests', q.id)}));
+    return out;
+  }
   NAV.filter(n => !n[2] || n[2]()).forEach(([k, l]) => out.push({t: l, s: 'صفحة', go: () => go(k)}));
   const firstP = visibleProjects().find(canManage), firstW = visibleProjects().find(canWork);
   if (firstP) {
@@ -1518,6 +1551,133 @@ function openPalette() {
   q.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, res.length - 1); draw(); e.preventDefault(); } else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); draw(); e.preventDefault(); } else if (e.key === 'Enter') { pick(sel); e.preventDefault(); } });
   ul.addEventListener('click', e => { const li = e.target.closest('li[data-k]'); if (li) pick(+li.dataset.k); });
   draw(); q.focus();
+}
+
+
+/* ---------- بوابة الجهات الشريكة ---------- */
+const subsOf = (col, id) => S.data.submissions.filter(x => x.targetCol === col && x.targetId === id).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+const subTag = st => `<span class="pill c-${{submitted: 'amber', accepted: 'green', returned: 'red'}[st] || 'hold'}">${esc(SUBST[st] || REQST[st] || REQST.open)}</span>`;
+const reqSt = q => q.status || 'open';
+function dueTxt(d, done) {
+  if (!d) return '—';
+  const n = diffDays(d, todayStr());
+  return `${fmtD(d)}${done ? '' : `<br><small class="${n < 0 ? 'c-red' : n <= 3 ? 'c-amber' : 'muted'}">${n < 0 ? 'متأخر ' + -n + ' يوم' : n === 0 ? 'اليوم' : 'بعد ' + n + ' يوم'}</small>`}`;
+}
+function partnerItems() {
+  const t0 = todayStr(), out = [];
+  vis('requests').filter(q => reqSt(q) !== 'accepted').forEach(q => out.push({kind: 'تسليم مطلوب', col: 'requests', x: q, title: q.title, due: q.due, st: REQST[reqSt(q)], open: reqSt(q) !== 'submitted'}));
+  vis('tasks').filter(t => t.status !== 'done').forEach(t => out.push({kind: 'مهمة', col: 'tasks', x: t, title: t.title, due: t.dueDate, st: TST[t.status], open: true}));
+  vis('actions').filter(a => a.status !== 'done').forEach(a => out.push({kind: 'إجراء', col: 'actions', x: a, title: a.title, due: a.dueDate, st: AST[a.status], open: true}));
+  return out.sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')));
+}
+function itemActs(it) {
+  const x = it.x;
+  if (it.col === 'requests') return `<button class="btn sm pri" data-act="submit" data-col="requests" data-id="${esc(x.id)}">رفع التسليم</button>`;
+  return `${it.col === 'tasks' ? `<button class="btn sm" data-act="edit-task" data-id="${esc(x.id)}">تحديث الحالة</button>` : `<button class="btn sm" data-act="edit-action" data-id="${esc(x.id)}">تحديث</button>`} <button class="btn sm" data-act="submit" data-col="${it.col}" data-id="${esc(x.id)}">رفع تسليم</button>`;
+}
+function noOrg() {
+  return `<div class="head"><div><h1>بوابة الجهات الشريكة</h1></div></div><section class="panel">${empty('لم تُربط بجهتك بعد. يحدد مدير مكتب المشاريع اسم الجهة في ملفك، ثم تظهر هنا المهام والتسليمات المطلوبة منكم.')}</section>`;
+}
+function portalView() {
+  if (!myOrg()) return noOrg();
+  const t0 = todayStr(), items = partnerItems(), late = items.filter(i => i.due && i.due < t0 && i.open);
+  const reqs = vis('requests'), subs = vis('submissions').sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+  const ps = [...new Set([...items.map(i => i.x.projectId), ...reqs.map(q => q.projectId)])].map(proj).filter(Boolean);
+  const pm = ps.map(p => user(p.managerId) || {name: userName(p.managerId)});
+  return `<div class="head"><div><h1>بوابة ${esc(myOrg())}</h1><p>${ps.map(p => esc(p.name)).join('، ') || 'لا توجد مشاريع مرتبطة بعد'} · ${fmtD(t0)}</p></div><div class="tools"><button class="btn pri" data-act="submit">رفع تسليم</button></div></div>
+  <div class="kpis">
+    <div class="kpi"><small>${icon('tasks', 'sm')}مطلوب منكم</small><b>${items.filter(i => i.open).length}</b><span>مهام وإجراءات وتسليمات مفتوحة</span></div>
+    <div class="kpi${late.length ? ' warn' : ''}"><small>${icon('clock', 'sm')}متأخرة</small><b>${late.length}</b><span>تجاوزت موعدها</span></div>
+    <div class="kpi"><small>${icon('upload', 'sm')}بانتظار المراجعة</small><b>${subs.filter(x => x.status === 'submitted').length}</b><span>تسليمات أرسلتموها</span></div>
+    <div class="kpi${subs.some(x => x.status === 'returned') ? ' warn' : ''}"><small>${icon('info', 'sm')}معادة للتعديل</small><b>${subs.filter(x => x.status === 'returned').length}</b><span>تحتاج إعادة رفع</span></div>
+    <div class="kpi"><small>${icon('check', 'sm')}مقبولة</small><b>${subs.filter(x => x.status === 'accepted').length}</b><span>من ${subs.length} تسليم</span></div>
+  </div>
+  <div class="grid g2">
+  <section class="panel" style="grid-column:1/-1"><h2>المطلوب منكم حسب الموعد</h2>${items.length ? `<ul class="list">${items.slice(0, 12).map(i => { const n = i.due ? diffDays(i.due, t0) : 99; return `<li>${lvDot(n < 0 ? 'high' : n <= 3 ? 'medium' : 'low')}<div style="flex:1"><b>${esc(i.title)}</b><small>${esc(i.kind)} · ${esc(i.st)} · ${i.due ? fmtD(i.due) + (n < 0 ? ` · <span class="c-red">متأخر ${-n} يوم</span>` : n === 0 ? ' · اليوم' : ` · بعد ${n} يوم`) : 'بلا موعد'}</small></div><div class="tools">${itemActs(i)}</div></li>`; }).join('')}</ul>` : empty('لا يوجد مطلوب منكم حالياً')}</section>
+  <section class="panel"><h2>آخر التسليمات <a href="#deliveries">الكل</a></h2>${subs.length ? `<ul class="list">${subs.slice(0, 6).map(x => `<li><div style="flex:1"><b>${esc(x.title)}</b><small>${fmtD(localDate(x.submittedAt))}${x.reviewNote ? ' · ملاحظة المراجع: ' + esc(x.reviewNote) : ''}</small></div>${subTag(x.status)}</li>`).join('')}</ul>` : empty('لم ترفعوا أي تسليم بعد')}</section>
+  <section class="panel"><h2>للتواصل</h2>${pm.length ? `<dl class="info">${pm.map((u, k) => `<div><dt>مدير المشروع · ${esc(ps[k].name)}</dt><dd>${esc(u.name)}${u.email ? `<br><small dir="ltr">${esc(u.email)}</small>` : ''}${u.phone ? `<br><small dir="ltr">${esc(u.phone)}</small>` : ''}</dd></div>`).join('')}</dl>` : empty('—')}<p class="muted" style="font-size:13px">ارفعوا الملفات على Google Drive أو OneDrive، واجعلوا الرابط متاحاً للعرض، ثم الصقوه في نموذج «رفع تسليم».</p></section></div>`;
+}
+function ptasksView() {
+  if (!myOrg()) return noOrg();
+  const t0 = todayStr(), show = S.ui.pshow || 'open';
+  let ts = vis('tasks'), as = vis('actions');
+  if (show === 'open') { ts = ts.filter(t => t.status !== 'done'); as = as.filter(a => a.status !== 'done'); }
+  const row = (col, x, st, due) => `<tr><td><b>${esc(x.title)}</b>${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ''}</td><td>${col === 'tasks' ? 'مهمة' : 'إجراء'}</td><td>${esc((proj(x.projectId) || {}).name || '')}</td><td class="n">${dueTxt(due, x.status === 'done')}</td><td>${statusTag(col === 'tasks' ? TST : AST, x.status)}</td><td>${col === 'tasks' ? progBar(x.status === 'done' ? 100 : +x.progress || 0) : ''}</td><td class="acts">${x.status !== 'done' ? itemActs({col, x}) : ''}</td></tr>`;
+  const rows = [...ts.map(t => [t.dueDate, row('tasks', t, t.status, t.dueDate)]), ...as.map(a => [a.dueDate, row('actions', a, a.status, a.dueDate)])].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(x => x[1]);
+  return `<div class="head"><div><h1>المهام المطلوبة من ${esc(myOrg())}</h1><p>حدّثوا حالة كل مهمة ونسبة إنجازها، وارفعوا ما يثبت التنفيذ</p></div><div class="tools"><div class="seg"><button class="${show === 'open' ? 'on' : ''}" data-act="pshow" data-id="open">المفتوحة</button><button class="${show === 'all' ? 'on' : ''}" data-act="pshow" data-id="all">الكل</button></div></div></div>
+  <section class="panel">${rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>البند</th><th>النوع</th><th>المشروع</th><th>الموعد</th><th>الحالة</th><th>الإنجاز</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : empty('لا توجد مهام مسندة إلى جهتكم')}</section>`;
+}
+function deliveriesView() {
+  if (!myOrg()) return noOrg();
+  const reqs = vis('requests').sort((a, b) => String(a.due).localeCompare(String(b.due)));
+  const subs = vis('submissions').sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+  const target = x => { const c = {requests: S.data.requests, tasks: S.data.tasks, actions: S.data.actions}[x.targetCol]; const t = c && c.find(y => y.id === x.targetId); return t ? t.title : '—'; };
+  return `<div class="head"><div><h1>التسليمات</h1><p>التسليمات المطلوبة من ${esc(myOrg())} وحالة مراجعتها</p></div><div class="tools"><button class="btn pri" data-act="submit">رفع تسليم</button></div></div>
+  <section class="panel"><h2>التسليمات المطلوبة</h2>${reqs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الحالة</th><th>آخر ملاحظة</th><th></th></tr></thead><tbody>
+  ${reqs.map(q => { const last = subsOf('requests', q.id)[0]; return `<tr><td><b>${esc(q.title)}</b>${q.details ? `<br><small class="muted">${esc(q.details)}</small>` : ''}</td><td class="n">${dueTxt(q.due, reqSt(q) === 'accepted')}</td><td>${subTag(reqSt(q))}</td><td>${last && last.reviewNote ? esc(last.reviewNote) : '—'}</td><td class="acts">${reqSt(q) !== 'accepted' ? `<button class="btn sm${reqSt(q) === 'submitted' ? '' : ' pri'}" data-act="submit" data-col="requests" data-id="${esc(q.id)}">${reqSt(q) === 'open' ? 'رفع التسليم' : 'رفع نسخة جديدة'}</button>` : ''}</td></tr>`; }).join('')}
+  </tbody></table></div>` : empty('لا توجد تسليمات مطلوبة حالياً')}</section>
+  <section class="panel" style="margin-top:16px"><h2>سجل ما رفعتموه (${subs.length})</h2>${subs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>التسليم</th><th>مرتبط بـ</th><th>أُرسل في</th><th>الحالة</th><th>ملاحظة المراجع</th></tr></thead><tbody>
+  ${subs.map(x => `<tr><td><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a>${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ''}</td><td>${esc(target(x))}</td><td class="n">${fmtD(localDate(x.submittedAt))}<br><small class="muted">${esc(x.submittedByName || '')}</small></td><td>${subTag(x.status)}</td><td>${esc(x.reviewNote || '—')}</td></tr>`).join('')}
+  </tbody></table></div>` : empty('لم ترفعوا أي تسليم بعد')}</section>`;
+}
+async function submitDelivery(col, id) {
+  const opts = [...vis('requests').filter(q => reqSt(q) !== 'accepted').map(q => ['requests:' + q.id, 'تسليم مطلوب: ' + q.title]), ...vis('tasks').filter(t => t.status !== 'done').map(t => ['tasks:' + t.id, 'مهمة: ' + t.title]), ...vis('actions').filter(a => a.status !== 'done').map(a => ['actions:' + a.id, 'إجراء: ' + a.title])];
+  if (!opts.length) { toast('لا توجد بنود مفتوحة لربط التسليم بها', 'err'); return; }
+  const cur = col && id ? col + ':' + id : opts[0][0], curT = (opts.find(o => o[0] === cur) || opts[0])[1].replace(/^[^:]+:\s*/, '');
+  const v = await formModal({title: 'رفع تسليم', submit: 'إرسال للمراجعة', values: {target: cur, title: curT}, fields: [
+    {k: 'target', label: 'مرتبط بـ', type: 'select', req: true, options: opts, wide: true},
+    {k: 'title', label: 'عنوان التسليم', req: true, wide: true},
+    {k: 'link', label: 'رابط الملف', type: 'url', req: true, wide: true, hint: 'ارفع الملف على Google Drive أو OneDrive، وفعّل المشاركة «لأي شخص لديه الرابط»، ثم الصق الرابط هنا'},
+    {k: 'note', label: 'ملاحظات للمراجع', type: 'textarea', wide: true}]});
+  if (!v) return;
+  if (!/^https?:\/\//i.test(v.link)) { toast('الرابط يجب أن يبدأ بـ https://', 'err'); return; }
+  const [tc, tid] = v.target.split(':'), tgt = findIn(tc, tid); if (!tgt) return;
+  const p = proj(tgt.projectId);
+  await run(async () => {
+    await B().add('submissions', {projectId: tgt.projectId, org: tgt.org, targetCol: tc, targetId: tid, title: v.title, link: v.link, note: v.note, status: 'submitted', submittedBy: S.me.id, submittedByName: S.me.name, submittedAt: nowISO(), access: p ? projAccess(p) : []});
+    if (tc === 'requests') await B().update('requests', tid, {status: 'submitted', updatedAt: nowISO(), updatedBy: S.me.id});
+  }, 'أُرسل التسليم للمراجعة');
+}
+
+/* ---------- الجهات الشريكة من جهة فريق المشروع ---------- */
+function projPartners(p, m, can) {
+  const orgs = [...new Set([...partnerOrgs().filter(o => S.data.users.some(u => u.role === 'partner' && (u.org || '').trim() === o && projAccess(p).includes(u.id)) || [...S.data.tasks, ...S.data.actions, ...S.data.requests].some(x => x.projectId === p.id && x.org === o))])];
+  const t0 = todayStr();
+  if (!orgs.length) return `<section class="panel"><h2>الجهات الشريكة</h2>${empty('لا توجد جهات شريكة مرتبطة بالمشروع. أضف مستخدماً بدور «جهة شريكة» واكتب اسم جهته، ثم أضفه لفريق المشروع.')}</section>`;
+  return orgs.map(o => {
+    const ts = S.data.tasks.filter(x => x.projectId === p.id && x.org === o), as = S.data.actions.filter(x => x.projectId === p.id && x.org === o);
+    const reqs = S.data.requests.filter(x => x.projectId === p.id && x.org === o).sort((a, b) => String(a.due).localeCompare(String(b.due)));
+    const subs = S.data.submissions.filter(x => x.projectId === p.id && x.org === o).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+    const pend = subs.filter(x => x.status === 'submitted'), users = S.data.users.filter(u => u.role === 'partner' && (u.org || '').trim() === o);
+    const lateN = [...ts.filter(x => x.status !== 'done' && x.dueDate < t0), ...as.filter(x => x.status !== 'done' && x.dueDate < t0), ...reqs.filter(x => reqSt(x) !== 'accepted' && x.due < t0)].length;
+    const target = x => { const c = {requests: S.data.requests, tasks: S.data.tasks, actions: S.data.actions}[x.targetCol]; const t = c && c.find(y => y.id === x.targetId); return t ? t.title : '—'; };
+    return `<section class="panel porg"><h2><span>${icon('team')} ${esc(o)} <small class="muted" style="font-weight:400">${users.map(u => esc(u.name)).join('، ') || 'لا يوجد مستخدم مرتبط'}</small></span>${can ? `<button class="btn sm pri" data-act="add-req" data-id="${esc(p.id)}" data-org="${esc(o)}">طلب تسليم جديد</button>` : ''}</h2>
+    <div class="kpis"><div class="kpi"><small>مهام وإجراءات مفتوحة</small><b>${ts.filter(x => x.status !== 'done').length + as.filter(x => x.status !== 'done').length}</b><span>من ${ts.length + as.length}</span></div><div class="kpi${lateN ? ' warn' : ''}"><small>متأخرة</small><b>${lateN}</b><span>مهام وتسليمات</span></div><div class="kpi${pend.length ? ' warn' : ''}"><small>بانتظار مراجعتك</small><b>${pend.length}</b><span>تسليم</span></div><div class="kpi"><small>تسليمات مقبولة</small><b>${subs.filter(x => x.status === 'accepted').length}</b><span>من ${reqs.length} مطلوب</span></div></div>
+    ${pend.length ? `<h3 class="ksec">بانتظار المراجعة</h3><ul class="list">${pend.map(x => `<li><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><small>مرتبط بـ: ${esc(target(x))} · ${esc(x.submittedByName || '')} · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</li>`).join('')}</ul>` : ''}
+    <h3 class="ksec">التسليمات المطلوبة (${reqs.length})</h3>${reqs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الحالة</th><th>عدد مرات الرفع</th>${can ? '<th></th>' : ''}</tr></thead><tbody>${reqs.map(q => `<tr><td><b>${esc(q.title)}</b>${q.details ? `<br><small class="muted">${esc(q.details)}</small>` : ''}</td><td class="n">${dueTxt(q.due, reqSt(q) === 'accepted')}</td><td>${subTag(reqSt(q))}</td><td class="n">${subsOf('requests', q.id).length}</td>${can ? `<td class="acts">${remBtnReq(q)}<button class="btn sm" data-act="edit-req" data-id="${esc(q.id)}">تعديل</button> <button class="btn sm del" data-act="del-req" data-id="${esc(q.id)}">حذف</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : empty('لم تُطلب تسليمات من هذه الجهة بعد')}
+    <h3 class="ksec">المهام والإجراءات المسندة (${ts.length + as.length})</h3>${ts.length + as.length ? `<ul class="list">${[...ts.map(x => ['مهمة', x, TST]), ...as.map(x => ['إجراء', x, AST])].sort((a, b) => String(a[1].dueDate).localeCompare(String(b[1].dueDate))).map(([k, x, M2]) => `<li>${lvDot(x.status !== 'done' && x.dueDate < t0 ? 'high' : x.status === 'done' ? 'low' : 'medium')}<div><b>${esc(x.title)}</b><small>${k} · ${esc(M2[x.status] || '')} · ${fmtD(x.dueDate)}</small></div></li>`).join('')}</ul>` : empty('اختر «الجهة المسؤولة» عند تعديل أي مهمة أو إجراء ليظهر هنا وفي بوابة الجهة')}
+    ${subs.filter(x => x.status !== 'submitted').length ? `<details style="margin-top:12px"><summary class="muted">سجل التسليمات المراجَعة (${subs.filter(x => x.status !== 'submitted').length})</summary><ul class="list" style="margin-top:8px">${subs.filter(x => x.status !== 'submitted').map(x => `<li><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a><small>${fmtD(localDate(x.submittedAt))}${x.reviewNote ? ' · ' + esc(x.reviewNote) : ''}</small></div>${subTag(x.status)}</li>`).join('')}</ul></details>` : ''}</section>`;
+  }).join('');
+}
+const remBtnReq = q => '';
+async function saveRequest(q, pid, org) {
+  const p = proj(q ? q.projectId : pid); if (!p) return;
+  const v = await formModal({title: q ? 'تعديل التسليم المطلوب' : 'طلب تسليم جديد', values: q || {org: org || '', due: addDays(todayStr(), 7)}, fields: [
+    {k: 'org', label: 'الجهة', type: 'select', req: true, options: partnerOrgs().map(o => [o, o])},
+    {k: 'due', label: 'موعد التسليم', type: 'date', req: true},
+    {k: 'title', label: 'المطلوب', req: true, wide: true},
+    {k: 'details', label: 'التفاصيل والمواصفات', type: 'textarea', wide: true}]});
+  if (!v) return;
+  q ? childUpd('requests', q.id, v, 'حُفظ') : childAdd('requests', p, {...v, status: 'open'}, 'أُرسل الطلب إلى بوابة الجهة');
+}
+async function review(id, ok) {
+  const x = findIn('submissions', id); if (!x) return;
+  let note = '';
+  if (!ok) { const v = await formModal({title: 'إعادة التسليم للتعديل', submit: 'إعادة', fields: [{k: 'note', label: 'ما المطلوب تعديله؟', type: 'textarea', req: true, wide: true}]}); if (!v) return; note = v.note; }
+  await run(async () => {
+    await B().update('submissions', id, {status: ok ? 'accepted' : 'returned', reviewNote: note, reviewedBy: S.me.id, reviewedAt: nowISO()});
+    if (x.targetCol === 'requests') await B().update('requests', x.targetId, {status: ok ? 'accepted' : 'returned', updatedAt: nowISO(), updatedBy: S.me.id});
+  }, ok ? 'قُبل التسليم' : 'أُعيد التسليم للجهة مع الملاحظة');
 }
 
 /* ---------- صفحات المحفظة ---------- */
@@ -1669,6 +1829,7 @@ async function saveTask(t, pid, phId) {
     {k: 'title', label: 'المهمة', req: true, wide: true},
     {k: 'phaseId', label: 'المرحلة', type: 'select', empty: 'بدون مرحلة', options: (p.phases || []).map(ph => [ph.id, ph.name])},
     {k: 'assigneeId', label: 'المسؤول', type: 'select', empty: 'غير محدد', options: team},
+    {k: 'org', label: 'الجهة الشريكة المسؤولة', type: 'select', empty: 'فريق المشروع', options: partnerOrgs().map(o => [o, o]), hint: 'تظهر المهمة في بوابة هذه الجهة، وتستطيع تحديثها'},
     {k: 'weight', label: 'الوزن النسبي', type: 'select', options: [['1', '1 (عادي)'], ['2', '2'], ['3', '3'], ['5', '5 (كبير)']]},
     {k: 'startDate', label: 'البداية', type: 'date'},
     {k: 'dueDate', label: 'الاستحقاق', type: 'date', req: true},
@@ -1684,6 +1845,7 @@ async function saveTask(t, pid, phId) {
   const v = await formModal({title: t ? (full ? 'تعديل المهمة' : `تحديث: ${t.title}`) : 'مهمة جديدة', fields, values: t ? {...t, weight: String(t.weight || 1)} : {status: 'todo', progress: 0, weight: '1', startDate: todayStr(), phaseId: phId || ''}});
   if (!v) return;
   if (v.weight) v.weight = Number(v.weight);
+  if (full && !v.org && v.assigneeId) { const au = user(v.assigneeId); if (au && au.role === 'partner' && au.org) v.org = au.org.trim(); }
   if (v.status === 'done') v.progress = 100;
   else if (v.progress >= 100) v.progress = 95;
   if (v.status === 'todo' && v.progress > 0) v.status = 'doing';
@@ -1719,6 +1881,7 @@ async function saveAction(a, pid) {
   const fields = full ? [
     {k: 'title', label: 'الإجراء المطلوب', req: true, wide: true},
     {k: 'ownerId', label: 'المسؤول', type: 'select', empty: 'غير محدد', options: teamOpts(p, a && a.ownerId)},
+    {k: 'org', label: 'الجهة الشريكة المسؤولة', type: 'select', empty: 'فريق المشروع', options: partnerOrgs().map(o => [o, o])},
     {k: 'dueDate', label: 'الاستحقاق', type: 'date', req: true},
     {k: 'source', label: 'المصدر', hint: 'مثل: اجتماع الحالة الأسبوعي، لجنة التوجيه'},
     {k: 'status', label: 'الحالة', type: 'select', options: opts(AST)},
@@ -1831,6 +1994,10 @@ const ACT = {
   'add-del': d => saveDel(null, d.id), 'edit-del': d => saveDel(findIn('deliverables', d.id)), 'del-del': d => delChild('deliverables', d.id, 'title'),
   'add-lf': d => saveLf(null, d.id), 'edit-lf': d => saveLf(findIn('logframe', d.id)), 'del-lf': d => delChild('logframe', d.id, 'level'),
   'import-seed': () => importSeed(),
+  submit: d => submitDelivery(d.col, d.id),
+  pshow: d => { S.ui.pshow = d.id; render(); },
+  'add-req': d => saveRequest(null, d.id, d.org), 'edit-req': d => saveRequest(findIn('requests', d.id)), 'del-req': d => delChild('requests', d.id, 'title'),
+  'rev-ok': d => review(d.id, true), 'rev-back': d => review(d.id, false),
   palette: () => openPalette(),
   navtog: () => { S.ui.navOpen = !S.ui.navOpen; render(); if (S.ui.navOpen) { const a = $('#sidenav a'); if (a) a.focus(); } },
   skip: () => { const m = $('#main'); if (m) m.focus(); },

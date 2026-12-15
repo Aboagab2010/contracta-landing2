@@ -212,7 +212,16 @@ window.PMO_SEED = function () {
 
   const acc = ['u2', 'u3', 'u4', 'u5', 'u6', 'u7'];
   users.forEach(u => { u.phone = ''; });
-  const all = {users, projects, tasks, risks, actions, reports: [], wps, indicators, events, orgs: [], deliverables, logframe, meetings, snapshots: [], registrations: [], logs: []};
+  // ما يخص جمعية أفق: يظهر في بوابتها
+  const AFAQ = 'جمعية أفق';
+  tasks.forEach(t => { t.org = ''; }); actions.forEach(a => { a.org = ''; });
+  tasks.find(t => t.id === 't7').org = AFAQ;
+  actions.find(a => a.id === 'a8').org = AFAQ;
+  const requests = [
+    ['الرد الرسمي المكتوب على خطتي التنفيذ والنشر، وبيانات ضابط الاتصال', '2026-12-17', 'متابعة لما أُرسل يوم 9 ديسمبر (محضر 12 ديسمبر)'],
+    ['شواهد نشر الإعلان: روابط المنشورات وتاريخ نشر كل منها', '2026-12-22', 'لتوثيق حملة الاستقطاب في التقرير المرحلي الأول']
+  ].map(([title, due, details], i) => ({id: 'q' + (i + 1), projectId: P, org: AFAQ, title, due, details, status: 'open'}));
+  const all = {users, projects, tasks, risks, actions, reports: [], wps, indicators, events, orgs: [], deliverables, logframe, meetings, snapshots: [], registrations: [], logs: [], requests, submissions: []};
   Object.keys(all).forEach(k => { if (!['users', 'projects', 'registrations', 'logs'].includes(k)) all[k].forEach(x => { x.access = acc; }); });
   return all;
 };

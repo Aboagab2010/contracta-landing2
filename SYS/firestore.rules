@@ -26,7 +26,11 @@ service cloud.firestore {
       return role() == 'member' && exists(/databases/$(database)/documents/projects/$(pid)) && request.auth.uid in projectOf(pid).memberIds;
     }
     function changedOnly(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
-    function canRead() { return isStaff() || (isActive() && request.auth.uid in resource.data.access); }
+    function myOrg() { return hasProfile() && profile().org is string ? profile().org.trim() : ''; }
+    function isPartnerOf(org) { return role() == 'partner' && org is string && org != '' && org == myOrg(); }
+    // الجهات الشريكة لا تقرأ إلا ما يخص جهتها، وأعضاء الفريق يقرؤون مشاريعهم
+    function canRead() { return isStaff() || (role() == 'member' && request.auth.uid in resource.data.access); }
+    function canReadOrg() { return canRead() || (role() == 'partner' && resource.data.org == myOrg()); }
     function sameProject() { return request.resource.data.projectId == resource.data.projectId; }
 
     // المستخدمون: يسجّل الشخص نفسه "بانتظار التفعيل"، ومدير المكتب يحدد الأدوار
@@ -48,12 +52,12 @@ service cloud.firestore {
 
     // المهام: يديرها مدير المشروع، ويحدّث المسؤول عن المهمة حالتها ونسبتها وملاحظاتها فقط
     match /tasks/{id} {
-      allow read: if canRead();
+      allow read: if canReadOrg();
       allow create: if canManage(request.resource.data.projectId);
       allow delete: if canManage(resource.data.projectId);
       allow update: if (canManage(resource.data.projectId) && sameProject())
-        || (isActive() && role() != 'exec' && resource.data.assigneeId == request.auth.uid
-            && changedOnly(['status', 'progress', 'note', 'completedAt', 'updatedAt', 'updatedBy']));
+        || ((role() == 'member' && resource.data.assigneeId == request.auth.uid) || isPartnerOf(resource.data.get('org', '')))
+            && changedOnly(['status', 'progress', 'note', 'completedAt', 'updatedAt', 'updatedBy']);
     }
 
     // المخاطر والقضايا: يديرها مدير المشروع
@@ -66,12 +70,33 @@ service cloud.firestore {
 
     // الإجراءات: يديرها مدير المشروع، ويحدّث المسؤول حالتها وملاحظاتها
     match /actions/{id} {
-      allow read: if canRead();
+      allow read: if canReadOrg();
       allow create: if canManage(request.resource.data.projectId);
       allow delete: if canManage(resource.data.projectId);
       allow update: if (canManage(resource.data.projectId) && sameProject())
-        || (isActive() && role() != 'exec' && resource.data.ownerId == request.auth.uid
-            && changedOnly(['status', 'note', 'completedAt', 'updatedAt', 'updatedBy']));
+        || ((role() == 'member' && resource.data.ownerId == request.auth.uid) || isPartnerOf(resource.data.get('org', '')))
+            && changedOnly(['status', 'note', 'completedAt', 'updatedAt', 'updatedBy']);
+    }
+
+    // التسليمات المطلوبة من الجهات الشريكة
+    match /requests/{id} {
+      allow read: if canReadOrg();
+      allow create: if canManage(request.resource.data.projectId);
+      allow delete: if canManage(resource.data.projectId);
+      allow update: if (canManage(resource.data.projectId) && sameProject())
+        || (isPartnerOf(resource.data.get('org', '')) && request.resource.data.status == 'submitted'
+            && changedOnly(['status', 'updatedAt', 'updatedBy']));
+    }
+
+    // التسليمات المرفوعة: ترفعها الجهة الشريكة باسمها، ويراجعها مدير المشروع
+    match /submissions/{id} {
+      allow read: if canReadOrg();
+      allow create: if (isPartnerOf(request.resource.data.get('org', '')) || canManage(request.resource.data.projectId))
+        && request.resource.data.submittedBy == request.auth.uid && request.resource.data.status == 'submitted'
+        && request.resource.data.link is string && request.resource.data.link.matches('https?://.+');
+      allow update: if canManage(resource.data.projectId) && sameProject()
+        && changedOnly(['status', 'reviewNote', 'reviewedBy', 'reviewedAt']);
+      allow delete: if canManage(resource.data.projectId);
     }
 
     // تقارير الحالة وحزم العمل والإطار المنطقي: يديرها مدير المشروع

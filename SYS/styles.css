@@ -583,3 +583,11 @@ tr.crit td:first-child{box-shadow:inset -4px 0 0 var(--red)}
 @keyframes flashBg{0%,35%{background:var(--goldsoft)}100%{background:transparent}}
 @keyframes flashHl{0%,35%{background:var(--goldsoft);box-shadow:0 0 0 3px var(--gold)}100%{background:transparent;box-shadow:none}}
 .list a[data-act="goto-alert"]{cursor:pointer}
+
+/* ترتيب منطقة الشعار والاسم (1.2.4) */
+.side .brand{display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:4px 4px 16px;border-bottom:1px solid #ffffff2e}
+.side .logo-plain:not(.big){border-bottom:0;padding:6px 6px 0;max-width:230px;margin-inline:auto;width:100%}
+.bname{display:flex;flex-direction:column;align-self:flex-start;width:max-content;max-width:100%;gap:3px}
+.bname b{margin:0!important;font-size:17px;line-height:1.35;white-space:nowrap}
+.bname small.en{display:block;white-space:nowrap;opacity:.82;letter-spacing:0;line-height:1.2;text-align:start;font-size:12px}
+@media(max-width:900px){.side .brand{flex-direction:row;align-items:center;border-bottom:0;padding:0;gap:10px}.side .logo-plain:not(.big){width:120px;margin:0;padding:0}.bname b{font-size:14px}}

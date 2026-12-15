@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.2.2';
 const CHANGELOG = [
+  {v: '1.2.2', d: '2026-12-15', items: ['إصلاح: مدير المشروع لا يرى مهام مشروعه بعد تغيير مدير المشروع', 'إصلاح تلقائي لصلاحيات بنود المشاريع عند دخول مدير المكتب', 'إصلاح: الأرقام صغيرة في بطاقات لوحة المؤشرات عند أول تحميل']},
   {v: '1.2.1', d: '2026-12-15', items: ['مدير المشروع يرى المشاريع التي يديرها أو هو عضو فيها فقط، ومدير المكتب والإدارة العليا يريان كل المشاريع']},
   {v: '1.2.0', d: '2026-12-15', items: ['شعار بلا خلفية بيضاء في القائمة الجانبية وصفحة الدخول', 'اسم المنصة: منصة إدارة المشاريع | Project Management Platform', 'رقم الإصدار وسجل التحديثات (هذه النافذة)', 'أيقونات وأرقام أكبر في الصف العلوي من لوحة المؤشرات', 'تحميل التحديثات الجديدة تلقائياً دون الحاجة إلى Ctrl+Shift+R']},
   {v: '1.1.0', d: '', items: ['بوابة خاصة للجهات الشريكة والجمعيات المستفيدة مع رفع التسليمات', 'إنشاء حساب للجمعية تلقائياً عند قبول تسجيلها', 'قسم مجمّع لتسليمات الجمعيات وتسميات عربية في سجل التغييرات', 'أيقونات خطية وحركات للبطاقات والتبويبات', 'أدوات القرار: قائمة القرارات، مصفوفة المحفظة، عبء الفريق، المهام المعطِّلة، محاكي ماذا لو، الـ14 يوماً، مسودة التقرير، اتجاه الصحة', 'استيراد المشاريع ومراحلها ومهامها من Excel', 'صورة مصغرة عند مشاركة رابط المنصة']},
@@ -299,6 +300,7 @@ const Demo = {
     S.data.users.push({id: uid(), name: inv.name, email, phone: inv.phone || '', role: inv.role, org: inv.org, orgRef: inv.orgRef, projectId: inv.projectId, createdAt: nowISO()}); this.save(); return true;
   },
   async publicInfo(pid) { const p = proj(pid); return p ? {title: p.name, open: !!p.regOpen} : null; },
+  async batchEach(ops) { await this.batch(ops); return {fail: 0}; },
   async batch(ops) { ops.forEach(({col, id, patch}) => { const o = S.data[col].find(x => x.id === id); if (o) Object.assign(o, clean(patch)); }); this.save(); render(); },
   async loginAs(id) { S.ui = {ptab: 'overview'}; S.me = S.data.users.find(u => u.id === id) || null; try { localStorage.setItem(DKEY + '-me', id); } catch (e) {} go('dashboard'); render(); },
   async logout() { S.me = null; try { localStorage.removeItem(DKEY + '-me'); } catch (e) {} render(); },
@@ -413,6 +415,12 @@ const FB = {
     return created;
   },
   async publicInfo(pid) { const s = await this.F.getDoc(this.F.doc(this.db, 'public', pid)); return s.exists() ? s.data() : null; },
+  async batchEach(ops) {
+    let fail = 0; const by = {};
+    ops.forEach(o => (by[o.col] = by[o.col] || []).push(o));
+    for (const list of Object.values(by)) { try { await this.batch(list); } catch (e) { fail += list.length; console.warn('batch', list[0].col, e); } }
+    return {fail};
+  },
   async batch(ops) {
     for (let i = 0; i < ops.length; i += 400) {
       const b = this.F.writeBatch(this.db);
@@ -674,7 +682,7 @@ function render() {
   bindWhatIf(app);
   const gt = $('.g-today');
   if (gt && S.ui.gScroll !== key + (S.ui.gz || '')) { S.ui.gScroll = key + (S.ui.gz || ''); const w = gt.closest('.g-wrap'); w.scrollLeft = 0; const off = gt.getBoundingClientRect().left - w.getBoundingClientRect().left - w.clientWidth / 2; w.scrollLeft += off; }
-  setTimeout(() => { ensureSnapshots(); syncPublic(); }, 0);
+  setTimeout(() => { ensureSnapshots(); syncPublic(); syncAccess(); }, 0);
   if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch (e) {} } }
 }
 
@@ -1304,6 +1312,16 @@ async function importSeed() {
 
 /* ---------- اللقطات الأسبوعية واتجاه المؤشرات ---------- */
 let snapBusy = false;
+/* إصلاح صلاحيات بيانات المشاريع: يضمن أن كل بند يحمل فريق مشروعه الحالي (يعمل لمدير المكتب فقط) */
+let accBusy = false; const accDone = new Set();
+function syncAccess() {
+  if (accBusy || S.mode !== 'firebase' || !isPMO() || !CHILD.every(c => S.loaded.has(c)) || !S.loaded.has('projects')) return;
+  const ops = [];
+  S.data.projects.forEach(p => { const want = projAccess(p).sort().join(); CHILD.forEach(col => S.data[col].filter(x => x.projectId === p.id && (x.access || []).slice().sort().join() !== want && !accDone.has(col + x.id)).forEach(x => ops.push({col, id: x.id, patch: {access: projAccess(p)}}))); });
+  if (!ops.length) return;
+  accBusy = true; ops.forEach(o => accDone.add(o.col + o.id));
+  B().batchEach(ops).then(n => { if (n.fail) console.warn('access sync: تعذّر تحديث', n.fail); }).finally(() => { accBusy = false; });
+}
 function ensureSnapshots() {
   if (snapBusy || !S.me || !S.loaded.has('snapshots') || !S.loaded.has('indicators') || !S.loaded.has('tasks')) return;
   const t0 = todayStr();
@@ -2305,7 +2323,7 @@ async function saveProject(p) {
     if (oldA !== newA.join()) {
       const ops = [];
       CHILD.forEach(col => S.data[col].filter(x => x.projectId === p.id).forEach(x => ops.push({col, id: x.id, patch: {access: newA}})));
-      if (ops.length) await B().batch(ops);
+      if (ops.length) { const r = await B().batchEach(ops); if (r.fail) toast(`تعذّر تحديث صلاحية ${r.fail} من بنود المشروع`, 'err'); }
     }
   }, 'حُفظت التعديلات');
 }

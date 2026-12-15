@@ -108,7 +108,7 @@ service cloud.firestore {
         && request.resource.data.submittedBy == request.auth.uid && request.resource.data.status == 'submitted'
         && request.resource.data.link is string && request.resource.data.link.matches('https?://.+');
       allow update: if canManage(resource.data.projectId) && sameProject()
-        && changedOnly(['status', 'reviewNote', 'reviewedBy', 'reviewedAt']);
+        && changedOnly(['status', 'reviewNote', 'reviewedBy', 'reviewedAt', 'access']);
       allow delete: if canManage(resource.data.projectId);
     }
 
@@ -120,7 +120,8 @@ service cloud.firestore {
         || (col in ['orgs', 'events', 'indicators'] && (canManage(request.resource.data.projectId) || isTeam(request.resource.data.projectId)));
       allow update: if sameProject() && (
         (col in ['reports', 'wps', 'logframe', 'meetings'] && canManage(resource.data.projectId))
-        || (col in ['orgs', 'events', 'indicators'] && (canManage(resource.data.projectId) || isTeam(resource.data.projectId))));
+        || (col in ['orgs', 'events', 'indicators'] && (canManage(resource.data.projectId) || isTeam(resource.data.projectId)))
+        || (col in ['snapshots', 'deliverables'] && canManage(resource.data.projectId) && changedOnly(['access'])));
       allow delete: if col in ['reports', 'wps', 'logframe', 'orgs', 'events', 'indicators', 'deliverables', 'meetings', 'snapshots'] && canManage(resource.data.projectId);
     }
 

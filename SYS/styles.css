@@ -576,3 +576,5 @@ tr.crit td:first-child{box-shadow:inset -4px 0 0 var(--red)}
 .kpi.has-ic>.kico{align-self:flex-start}
 .kpi.ring-k>span>b{color:var(--ink)}.kpi.ring-k>span>small{color:var(--muted)}
 .kpis.dk .kpi.ring-k .ring{align-self:flex-start}
+/* إصلاح: أرقام العدّاد في بطاقات لوحة المؤشرات تأخذ حجم الرقم الكبير */
+.kpis .kpi b span,.kpis .kpi b i{font-size:inherit!important;color:inherit;margin:0}

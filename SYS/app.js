@@ -56,7 +56,7 @@ const SUBST = {submitted: 'بانتظار المراجعة', accepted: 'مقبو
 const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations'];
 const MTYPE = {team:'اجتماع الفريق', steering:'لجنة التوجيه', partner:'مع الجهة الشريكة', other:'أخرى'};
 const COLL = {requests:'تسليم مطلوب', submissions:'تسليم', projects:'مشروع', tasks:'مهمة', risks:'خطر / قضية', actions:'إجراء', reports:'تقرير حالة', wps:'حزمة عمل', indicators:'مؤشر', events:'فعالية', orgs:'جمعية', deliverables:'تقرير مجدول', logframe:'الإطار المنطقي', meetings:'اجتماع', users:'مستخدم'};
-const KEYL = {status:'الحالة', progress:'الإنجاز', title:'العنوان', name:'الاسم', dueDate:'الاستحقاق', startDate:'البداية', endDate:'النهاية', assigneeId:'المسؤول', ownerId:'المسؤول', managerId:'مدير المشروع', memberIds:'الفريق', stage:'المرحلة', note:'ملاحظات', notes:'ملاحظات', phaseId:'المرحلة', role:'الدور', achieved:'المحقق', target:'المستهدف', attended:'الحضور', invited:'المدعوون', attendees:'الحاضرون', date:'التاريخ', due:'موعد التسليم', mitigation:'خطة المعالجة', probability:'الاحتمال', impact:'الأثر', knowPre:'المعرفي القبلي', knowPost:'المعرفي البعدي', readyPre:'الجاهزية القبلي', readyPost:'الجاهزية البعدي', unitDone:'الوحدة', sessionDone:'الجلسة', offerSubmitted:'العرض', awarded:'الترسية', budget:'الميزانية', spent:'المصروف', phases:'المراحل', milestone:'معلم', weight:'الوزن', link:'الرابط', regOpen:'التسجيل العام', phone:'الجوال'};
+const KEYL = {status:'الحالة', progress:'الإنجاز', title:'العنوان', name:'الاسم', dueDate:'الاستحقاق', startDate:'البداية', endDate:'النهاية', assigneeId:'المسؤول', ownerId:'المسؤول', managerId:'مدير المشروع', memberIds:'الفريق', stage:'المرحلة', note:'ملاحظات', notes:'ملاحظات', phaseId:'المرحلة', role:'الدور', achieved:'المحقق', target:'المستهدف', attended:'الحضور', invited:'المدعوون', attendees:'الحاضرون', date:'التاريخ', due:'موعد التسليم', mitigation:'خطة المعالجة', probability:'الاحتمال', impact:'الأثر', knowPre:'المعرفي القبلي', knowPost:'المعرفي البعدي', readyPre:'الجاهزية القبلي', readyPost:'الجاهزية البعدي', unitDone:'الوحدة', sessionDone:'الجلسة', offerSubmitted:'العرض', awarded:'الترسية', budget:'الميزانية', spent:'المصروف', phases:'المراحل', milestone:'معلم', weight:'الوزن', link:'الرابط', regOpen:'التسجيل العام', phone:'الجوال', foundationDone:'أتمت التأسيس', accountEmail:'بريد حساب الجمعية', invitedAt:'تاريخ الدعوة', attN:'فعاليات مدعوة إليها', attA:'فعاليات حضرتها', org:'الجهة', details:'التفاصيل', link:'الرابط', reviewNote:'ملاحظة المراجعة', field:'المجال', city:'المحافظة', contactName:'الممثل', email:'البريد', regNo:'رقم الترخيص', opportunity:'المنافسة', docsLink:'رابط المستندات', type:'النوع', presenter:'المقدم', source:'المصدر', code:'الرمز', description:'الوصف', sponsor:'الجهة الراعية', priority:'الأولوية'};
 const opts = o => Object.entries(o);
 
 /* ---------- الحالة ---------- */
@@ -245,7 +245,7 @@ function recs(p) {
 
 /* ---------- سجل التغييرات ---------- */
 const NOLOG = new Set(['logs', 'snapshots', 'registrations']);
-const SKIPK = new Set(['updatedAt', 'updatedBy', 'access', 'createdAt', 'createdBy', 'completedAt', 'roster']);
+const SKIPK = new Set(['updatedAt', 'updatedBy', 'access', 'createdAt', 'createdBy', 'completedAt', 'roster', 'invitedAt', 'attN', 'attA']);
 const ALLV = Object.assign({}, PST, PHASES, AST, RST, RTYPE, PRI, OST, EVT, EVST, DST, WPST, TST, ROLES);
 const short = v => {
   let s = Array.isArray(v) ? v.map(x => user(x) ? userName(x) : (S.data.orgs.find(o => o.id === x) || {}).name || x).join('، ')
@@ -910,6 +910,7 @@ function projOrgs(p, m, can) {
   <section class="panel"><h2>التسجيل حسب المجال <small class="muted" style="font-weight:400">مجالات الأولوية مميزة</small></h2><div class="fields">${byField.map(([f, n]) => `<button class="${PRIORITY_FIELDS.includes(f) ? 'prio' : ''}${n ? '' : ' zero'}${S.ui.ofield === f ? ' on' : ''}" data-act="ofield" data-id="${esc(f)}">${esc(f)} <b>${n}</b></button>`).join('')}</div></section>
   ${scoresPanel(p.id)}</div>
   ${regPanel(p)}
+  ${assocDeliveriesPanel(p, can)}
   <section class="panel" style="margin-top:16px"><h2>سجل الجمعيات (${all.length}) <span class="tools">${work ? `<button class="btn sm pri" data-act="add-org" data-id="${esc(p.id)}">جمعية جديدة</button><button class="btn sm" data-act="import-orgs" data-id="${esc(p.id)}">استيراد من جدول</button><button class="btn sm" data-act="scores" data-id="${esc(p.id)}">إدخال درجات القياس</button><button class="btn sm" data-act="promote" data-id="${esc(p.id)}">اعتماد الانتقال</button>` : ''}${can ? `<button class="btn sm" data-act="bulk-req" data-id="${esc(p.id)}">طلب تسليم من الجمعيات</button>` : ''}<button class="btn sm" data-act="export" data-k="orgs" data-id="${esc(p.id)}">تصدير Excel</button></span></h2>
   <div class="tools" style="margin-bottom:12px"><input id="flt-oq" data-filter="oq" type="search" placeholder="بحث بالاسم أو الممثل أو المحافظة" value="${esc(S.ui.oq || '')}">${sel('ost', OST, 'كل المراحل')}${sel('ofield', FIELDS.map(f => [f, f]), 'كل المجالات')}</div>
   ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الجمعية</th><th>المجال</th><th>الممثل والتواصل</th><th>المرحلة</th><th>الحضور</th><th>التحسن المعرفي</th><th>تحسن الجاهزية</th><th>الإنجازات</th>${work ? '<th></th>' : ''}</tr></thead><tbody>
@@ -1733,6 +1734,26 @@ function assocJourney() {
   <section class="panel"><h2>الورش والفعاليات القادمة</h2>${up.length ? `<ul class="list">${up.map(e => `<li><span class="dot k-ev"></span><div><b>${esc(e.title)}</b><small>${fmtD(e.date)} · ${esc(EVT[e.type] || '')}${e.presenter ? ' · ' + esc(e.presenter) : ''}</small></div></li>`).join('')}</ul>` : empty('لا توجد فعاليات قادمة لمرحلتكم الآن')}</section>
   <section class="panel"><h2>نتائج القياس</h2>${scorePair('القياس المعرفي', o.knowPre, o.knowPost)}${scorePair('مقياس الجاهزية', o.readyPre, o.readyPost)}</section>
   <section class="panel"><h2>الإنجازات</h2><ul class="checks2">${flags.map(([l, v]) => `<li class="${v ? 'on' : ''}">${v ? '✓' : '○'} ${l}</li>`).join('')}</ul></section></div>`;
+}
+
+
+function assocDeliveriesPanel(p, can) {
+  const an = assocNames(p.id), t0 = todayStr();
+  const reqs = S.data.requests.filter(q => q.projectId === p.id && an.has(q.org));
+  const subs = S.data.submissions.filter(x => x.projectId === p.id && an.has(x.org));
+  if (!reqs.length && !subs.length) return '';
+  const pend = subs.filter(x => x.status === 'submitted').sort((a, b) => String(a.submittedAt).localeCompare(String(b.submittedAt)));
+  const orgLink = name => { const o = orgsOf(p.id).find(x => x.name.trim() === name); return o ? `<a href="#org-${esc(o.id)}">${esc(name)}</a>` : esc(name); };
+  const target = x => { if (x.targetCol === 'general') return 'تسليم عام'; const c = {requests: S.data.requests, tasks: S.data.tasks, actions: S.data.actions}[x.targetCol]; const t = c && c.find(y => y.id === x.targetId); return t ? t.title : '—'; };
+  const groups = {};
+  reqs.forEach(q => { const k = q.title + '|' + q.due; (groups[k] = groups[k] || {title: q.title, due: q.due, list: []}).list.push(q); });
+  const G = Object.values(groups).sort((a, b) => String(a.due).localeCompare(String(b.due)));
+  return `<section class="panel" style="margin-top:16px"><h2>تسليمات الجمعيات <small class="muted" style="font-weight:400">${pend.length ? `<span class="c-amber">${pend.length} بانتظار مراجعتك</span>` : 'لا شيء بانتظار المراجعة'}</small></h2>
+  ${pend.length ? `<h3 class="ksec">بانتظار المراجعة</h3><ul class="list">${pend.map(x => `<li><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><small>${orgLink(x.org)} · مرتبط بـ: ${esc(target(x))} · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</li>`).join('')}</ul>` : ''}
+  ${G.length ? `<h3 class="ksec">التسليمات المطلوبة</h3><div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الجمعيات</th><th>سلّمت</th><th>مقبول</th><th>لم تسلّم</th></tr></thead><tbody>
+  ${G.map(g => { const st = k => g.list.filter(q => reqSt(q) === k); const notYet = g.list.filter(q => ['open', 'returned'].includes(reqSt(q))); const late = g.due && g.due < t0;
+    return `<tr><td><b>${esc(g.title)}</b></td><td class="n">${dueTxt(g.due, !notYet.length)}</td><td class="n">${g.list.length}</td><td class="n">${st('submitted').length}</td><td class="n c-green">${st('accepted').length}</td><td>${notYet.length ? `<span class="${late ? 'c-red' : ''}">${notYet.map(q => orgLink(q.org) + (reqSt(q) === 'returned' ? ' <small>(معاد)</small>' : '')).join('، ')}</span>` : '<span class="c-green">✓ الكل</span>'}</td></tr>`; }).join('')}
+  </tbody></table></div>` : ''}</section>`;
 }
 
 /* ---------- الجهات الشريكة من جهة فريق المشروع ---------- */

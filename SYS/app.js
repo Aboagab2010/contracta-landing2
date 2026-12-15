@@ -667,7 +667,7 @@ function dashboardView() {
   const pv = P.active.slice().sort((a, b) => M(a).sv - M(b).sv);
   const openActs = vis('actions').filter(a => a.status !== 'done'), lateActs = openActs.filter(a => a.dueDate && a.dueDate < todayStr());
   const withPhases = P.active.filter(p => (p.phases || []).length);
-  const inds = P.active.flatMap(p => indsOf(p.id).filter(i => +i.target > 0)).slice(0, 8);
+  const inds = P.active.flatMap(p => indsOf(p.id).filter(i => +i.target > 0).sort((a, b) => (+a.code || 0) - (+b.code || 0))).slice(0, 8);
   return `<div class="head"><div><h1>لوحة المؤشرات</h1><p>${P.active.length === 1 ? esc(P.active[0].name) + ' · ' : ''}حتى ${fmtD(todayStr())} · اضغط أي رقم لعرض تفاصيله</p></div></div>
   <div class="kpis">
     <button class="kpi ring-k" data-act="drill" data-k="progress">${ring(P.avg, 56)}<span><small>الإنجاز الفعلي</small><b>${pct(P.avg)}</b><span>المخطط ${pct(avg(P.active.map(p => M(p).planned)) || 0)}</span></span></button>
@@ -702,7 +702,7 @@ function executiveHtml() {
   <div class="scroll"><table class="stack"><thead><tr><th>المشروع</th><th>الحالة</th><th>الإنجاز (الفعلي / المخطط)</th><th>الميزانية المصروفة</th><th>الانتهاء المتوقع</th><th>أبرز ملاحظة</th></tr></thead><tbody>
   ${P.active.slice().sort((a, b) => M(a).sv - M(b).sv).map(p => { const m = M(p), a = alerts(p.id)[0]; return `<tr><td><b>${esc(p.name)}</b><br><small class="muted">${esc(userName(p.managerId))}</small></td><td>${ragPill(m.rag)}</td><td class="n">${pct(m.actual)} / ${pct(m.planned)}</td><td class="n">${pct(m.budget ? m.spent / m.budget * 100 : 0)}</td><td class="n">${m.forecastEnd ? fmtD(m.forecastEnd) + (m.delay > 0 ? ` <small class="c-red">(+${m.delay} يوم)</small>` : '') : fmtD(p.endDate)}</td><td>${a ? esc(a.text) : '—'}</td></tr>`; }).join('') || '<tr><td colspan="6">لا توجد مشاريع نشطة</td></tr>'}
   </tbody></table></div>
-  ${P.active.filter(p => indsOf(p.id).length).map(p => `<h4>مؤشرات ${esc(p.name)}</h4>${indTable(indsOf(p.id).filter(i => +i.target > 0), false)}`).join('')}
+  ${P.active.filter(p => indsOf(p.id).length).map(p => `<h4>مؤشرات ${esc(p.name)}</h4>${indTable(indsOf(p.id).filter(i => +i.target > 0).sort((a, b) => (+a.code || 0) - (+b.code || 0)), false)}`).join('')}
   <h4>الاستحقاقات خلال 14 يوماً</h4>${upcomingList(upcoming(null, 14), P.active.length > 1)}
   <h4>قرارات ودعم مطلوب من الإدارة</h4>
   ${decisions.length ? `<ul class="list">${decisions.map(({p, r}) => `<li>${lvDot('high')}<div><b>${esc(p.name)}</b><small style="color:inherit">${esc(r.t)}</small></div></li>`).join('')}</ul>` : '<p class="muted">لا توجد مشاريع متعثرة تتطلب قراراً حالياً.</p>'}

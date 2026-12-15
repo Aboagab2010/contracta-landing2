@@ -13,7 +13,7 @@ service cloud.firestore {
     function role() { return hasProfile() ? profile().role : 'none'; }
     function isPMO() { return role() == 'pmo'; }
     function isStaff() { return role() in ['pmo', 'pm', 'exec']; }
-    function isActive() { return role() in ['pmo', 'pm', 'exec', 'member', 'partner']; }
+    function isActive() { return role() in ['pmo', 'pm', 'exec', 'member', 'partner', 'assoc']; }
     function isAdminEmail() {
       return signedIn() && request.auth.token.email != null
         && request.auth.token.email.lower() in ['aboagab2010@gmail.com', 'contractax@gmail.com', 'yosef.182018@gmail.com', 'fmshumrani@gmail.com', 'albawardi.90@gmail.com'];
@@ -27,24 +27,35 @@ service cloud.firestore {
     }
     function changedOnly(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
     function myOrg() { return hasProfile() && profile().org is string ? profile().org.trim() : ''; }
-    function isPartnerOf(org) { return role() == 'partner' && org is string && org != '' && org == myOrg(); }
+    function isPartnerOf(org) { return role() in ['partner', 'assoc'] && org is string && org != '' && org == myOrg(); }
     // الجهات الشريكة لا تقرأ إلا ما يخص جهتها، وأعضاء الفريق يقرؤون مشاريعهم
     function canRead() { return isStaff() || (role() == 'member' && request.auth.uid in resource.data.access); }
-    function canReadOrg() { return canRead() || (role() == 'partner' && resource.data.org == myOrg()); }
+    function canReadOrg() { return canRead() || (role() in ['partner', 'assoc'] && resource.data.org == myOrg()); }
     function sameProject() { return request.resource.data.projectId == resource.data.projectId; }
 
     // المستخدمون: يسجّل الشخص نفسه "بانتظار التفعيل"، ومدير المكتب يحدد الأدوار
+    // دعوة حساب جمعية مستفيدة: يجهّزها مدير المشروع عند قبول التسجيل
+    function myInvitePath() { return /databases/$(database)/documents/invites/$(request.auth.token.email.lower()); }
+    function inviteMatches(d) {
+      return signedIn() && request.auth.token.email != null && exists(myInvitePath())
+        && get(myInvitePath()).data.role == d.role && get(myInvitePath()).data.org == d.org
+        && get(myInvitePath()).data.orgRef == d.orgRef && get(myInvitePath()).data.projectId == d.projectId;
+    }
+    function managesMyProject(uid) { return role() == 'assoc' && exists(/databases/$(database)/documents/projects/$(profile().projectId)) && projectOf(profile().projectId).managerId == uid; }
+
     match /users/{uid} {
-      allow read: if isActive() || (signedIn() && request.auth.uid == uid);
+      allow read: if (isActive() && role() != 'assoc') || (signedIn() && request.auth.uid == uid) || managesMyProject(uid);
       allow create: if signedIn() && request.auth.uid == uid
-        && (request.resource.data.role == 'pending' || (request.resource.data.role == 'pmo' && isAdminEmail()));
-      allow update: if isPMO() || (signedIn() && request.auth.uid == uid && changedOnly(['name', 'phone', 'updatedAt']));
+        && (request.resource.data.role == 'pending' || (request.resource.data.role == 'pmo' && isAdminEmail()) || inviteMatches(request.resource.data));
+      allow update: if isPMO() || (signedIn() && request.auth.uid == uid && changedOnly(['name', 'phone', 'updatedAt']))
+        || (signedIn() && request.auth.uid == uid && resource.data.role == 'pending' && inviteMatches(request.resource.data)
+            && changedOnly(['role', 'org', 'orgRef', 'projectId', 'updatedAt']));
       allow delete: if isPMO();
     }
 
     // المشاريع: يراها مدير المكتب ومديرو المشاريع والإدارة العليا، والفريق والجمعيات يرون مشاريعهم فقط
     match /projects/{pid} {
-      allow read: if isStaff() || (isActive() && request.auth.uid in resource.data.memberIds);
+      allow read: if isStaff() || (isActive() && request.auth.uid in resource.data.memberIds) || (role() == 'assoc' && profile().projectId == pid);
       allow create, delete: if isPMO();
       allow update: if isPMO()
         || (role() == 'pm' && resource.data.managerId == request.auth.uid && request.resource.data.managerId == request.auth.uid);
@@ -115,6 +126,17 @@ service cloud.firestore {
     match /logs/{id} {
       allow create: if isActive() && request.resource.data.by == request.auth.uid;
       allow read: if isStaff();
+    }
+
+    // الجمعية المستفيدة تقرأ سجل جمعيتها فقط
+    match /orgs/{oid} {
+      allow read: if role() == 'assoc' && profile().orgRef == oid;
+    }
+
+    match /invites/{email} {
+      allow read: if isStaff() || (signedIn() && request.auth.token.email != null && request.auth.token.email.lower() == email);
+      allow create, update: if canManage(request.resource.data.projectId);
+      allow delete: if isPMO();
     }
 
     // بيانات عامة للمشروع يقرؤها نموذج التسجيل دون تسجيل دخول

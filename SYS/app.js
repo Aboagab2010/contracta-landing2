@@ -29,7 +29,7 @@ const nowISO = () => new Date().toISOString();
 const clean = o => JSON.parse(JSON.stringify(o));
 
 /* ---------- التسميات ---------- */
-const ROLES = {pmo:'مدير مكتب المشاريع', pm:'مدير مشروع', member:'عضو فريق', partner:'جهة شريكة', exec:'الإدارة العليا', pending:'بانتظار التفعيل'};
+const ROLES = {pmo:'مدير مكتب المشاريع', pm:'مدير مشروع', member:'عضو فريق', partner:'جهة شريكة', assoc:'جمعية مستفيدة', exec:'الإدارة العليا', pending:'بانتظار التفعيل'};
 const PHASES = {init:'البدء', plan:'التخطيط', exec:'التنفيذ', close:'الإغلاق'};
 const PST = {active:'نشط', hold:'متوقف', done:'مكتمل', cancelled:'ملغى'};
 const TST = {todo:'لم تبدأ', doing:'قيد التنفيذ', blocked:'متعثرة', done:'مكتملة'};
@@ -73,16 +73,18 @@ const isPMO = () => role() === 'pmo';
 const isStaff = () => ['pmo', 'pm', 'exec'].includes(role());
 const canCreateProject = () => isPMO();
 const canManage = p => !!p && (isPMO() || (role() === 'pm' && p.managerId === S.me.id));
-const canUpdateOwn = (item, key) => !!item && role() !== 'exec' && (item[key] === S.me.id || (role() === 'partner' && !!item.org && item.org === (S.me.org || '').trim()));
+const canUpdateOwn = (item, key) => !!item && role() !== 'exec' && (item[key] === S.me.id || ((role() === 'partner' || role() === 'assoc') && !!item.org && item.org === (S.me.org || '').trim()));
 const canWork = p => !!p && (canManage(p) || (role() === 'member' && (p.memberIds || []).includes(S.me.id)));
 const projAccess = p => [...new Set([p.managerId, ...(p.memberIds || [])].filter(Boolean))];
 
 /* ---------- البيانات المرئية ---------- */
-const visibleProjects = () => isStaff() ? S.data.projects : S.data.projects.filter(p => (p.memberIds || []).includes(S.me.id));
+const visibleProjects = () => isStaff() ? S.data.projects : role() === 'assoc' ? S.data.projects.filter(p => p.id === S.me.projectId) : S.data.projects.filter(p => (p.memberIds || []).includes(S.me.id));
 const visibleIds = () => new Set(visibleProjects().map(p => p.id));
-const isPartner = () => role() === 'partner';
+const isPartner = () => role() === 'partner' || role() === 'assoc';
+const isAssoc = () => role() === 'assoc';
 const myOrg = () => (S.me && S.me.org || '').trim();
-const vis = col => { const ids = visibleIds(); const l = S.data[col].filter(x => ids.has(x.projectId)); return isPartner() ? (PARTNER_COLS.includes(col) ? l.filter(x => x.org && x.org === myOrg()) : []) : l; };
+const vis = col => { const ids = visibleIds(); const l = S.data[col].filter(x => ids.has(x.projectId)); if (!isPartner()) return l; if (PARTNER_COLS.includes(col)) return l.filter(x => x.org && x.org === myOrg()); if (col === 'orgs' && isAssoc()) return l.filter(x => x.id === S.me.orgRef); return []; };
+const assocNames = pid => new Set(S.data.orgs.filter(o => !pid || o.projectId === pid).map(o => o.name.trim()));
 const partnerOrgs = () => [...new Set([...S.data.users.filter(u => u.role === 'partner' && u.org).map(u => u.org.trim()), ...S.data.tasks.map(t => t.org), ...S.data.actions.map(a => a.org), ...S.data.requests.map(r => r.org)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
 const canPartnerEdit = x => isPartner() && !!x && !!x.org && x.org === myOrg();
 const proj = id => S.data.projects.find(p => p.id === id);
@@ -277,6 +279,10 @@ const Demo = {
   async remove(col, id) { const o = S.data[col].find(x => x.id === id); this.log(logEntry(col, id, 'delete', o, null)); S.data[col] = S.data[col].filter(x => x.id !== id); this.save(); render(); },
   async set(col, id, obj) { if (!S.data[col]) return; const o = S.data[col].find(x => x.id === id); if (o) Object.assign(o, obj); else S.data[col].push({id, ...obj}); this.save(); },
   async register(data) { S.data.registrations.push({id: uid(), ...data}); this.save(); },
+  async createAccount(email, inv) {
+    if (S.data.users.some(u => (u.email || '').toLowerCase() === email)) { const u = S.data.users.find(x => (x.email || '').toLowerCase() === email); Object.assign(u, {role: inv.role, org: inv.org, orgRef: inv.orgRef, projectId: inv.projectId}); this.save(); return false; }
+    S.data.users.push({id: uid(), name: inv.name, email, phone: inv.phone || '', role: inv.role, org: inv.org, orgRef: inv.orgRef, projectId: inv.projectId, createdAt: nowISO()}); this.save(); return true;
+  },
   async publicInfo(pid) { const p = proj(pid); return p ? {title: p.name, open: !!p.regOpen} : null; },
   async batch(ops) { ops.forEach(({col, id, patch}) => { const o = S.data[col].find(x => x.id === id); if (o) Object.assign(o, clean(patch)); }); this.save(); render(); },
   async loginAs(id) { S.ui = {ptab: 'overview'}; S.me = S.data.users.find(u => u.id === id) || null; try { localStorage.setItem(DKEY + '-me', id); } catch (e) {} go('dashboard'); render(); },
@@ -291,9 +297,10 @@ const FB = {
     try {
       const base = `https://www.gstatic.com/firebasejs/${SDK}/`;
       const [Ap, Au, Fs] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
-      this.A = Au; this.F = Fs;
+      this.A = Au; this.F = Fs; this.Ap = Ap;
       const app = Ap.initializeApp(CFG.firebase);
       this.auth = Au.getAuth(app);
+      this.auth.languageCode = 'ar';
       this.db = Fs.getFirestore(app);
       Au.onAuthStateChanged(this.auth, u => this.onUser(u));
     } catch (e) {
@@ -309,12 +316,14 @@ const FB = {
     if (!u) { S.me = null; S.ready = true; render(); return; }
     const F = this.F, ref = F.doc(this.db, 'users', u.uid);
     try {
-      const snap = await F.getDoc(ref);
+      const snap = await F.getDoc(ref), email = (u.email || '').toLowerCase();
+      let inv = null;
+      if (!snap.exists() || (snap.data() || {}).role === 'pending') { try { const is = await F.getDoc(F.doc(this.db, 'invites', email)); if (is.exists()) inv = is.data(); } catch (e) { console.warn('invite', e); } }
+      const invFields = inv ? {role: inv.role, org: inv.org, orgRef: inv.orgRef, projectId: inv.projectId} : null;
       if (!snap.exists()) {
-        const email = (u.email || '').toLowerCase();
         const admin = (CFG.adminEmails || []).map(x => x.toLowerCase()).includes(email);
-        await F.setDoc(ref, {name: this.pendingName || u.displayName || email.split('@')[0], email, role: admin ? 'pmo' : 'pending', org: '', createdAt: nowISO()});
-      }
+        await F.setDoc(ref, {name: this.pendingName || (inv && inv.name) || u.displayName || email.split('@')[0], email, role: admin ? 'pmo' : 'pending', org: '', phone: (inv && inv.phone) || '', createdAt: nowISO(), ...(!admin && invFields ? invFields : {})});
+      } else if (invFields) await F.updateDoc(ref, {...invFields, updatedAt: nowISO()});
     } catch (e) { toast(errMsg(e), 'err'); }
     this.meUnsub = F.onSnapshot(ref, s => {
       const prev = S.me && S.me.role;
@@ -327,10 +336,26 @@ const FB = {
   subscribe() {
     this.stop();
     const F = this.F, db = this.db, r = role(), me = S.me.id;
-    if (!['pmo', 'pm', 'exec', 'member', 'partner'].includes(r)) return;
+    if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(r)) return;
     const listen = (col, q) => this.unsubs.push(F.onSnapshot(q, snap => {
       S.data[col] = snap.docs.map(d => ({id: d.id, ...d.data()})); S.loaded.add(col); scheduleRender();
     }, e => toast(errMsg(e), 'err')));
+    if (r === 'assoc') {
+      const one = (col, id) => this.unsubs.push(F.onSnapshot(F.doc(db, col, id), d => { S.data[col] = d.exists() ? [{id: d.id, ...d.data()}] : []; S.loaded.add(col); scheduleRender(); }, e => console.warn(col, e)));
+      S.data.users = [S.me];
+      let mgr = '';
+      if (S.me.projectId) {
+        this.unsubs.push(F.onSnapshot(F.doc(db, 'projects', S.me.projectId), d => {
+          S.data.projects = d.exists() ? [{id: d.id, ...d.data()}] : []; S.loaded.add('projects');
+          const m = d.exists() && d.data().managerId;
+          if (m && m !== mgr) { mgr = m; this.unsubs.push(F.onSnapshot(F.doc(db, 'users', m), u => { S.data.users = [S.me, ...(u.exists() ? [{id: u.id, ...u.data()}] : [])]; scheduleRender(); }, e => console.warn('pm', e))); }
+          scheduleRender();
+        }, e => console.warn('projects', e))); this.unsubs.push(F.onSnapshot(F.doc(db, 'public', S.me.projectId), d => { S.pub[S.me.projectId] = d.exists() ? d.data() : false; scheduleRender(); }, e => console.warn('public', e))); }
+      if (S.me.orgRef) one('orgs', S.me.orgRef);
+      CHILD.filter(c => !PARTNER_COLS.includes(c) && c !== 'orgs').forEach(c => S.loaded.add(c));
+      if (myOrg()) PARTNER_COLS.forEach(c => listen(c, F.query(F.collection(db, c), F.where('org', '==', myOrg()))));
+      return;
+    }
     listen('users', F.collection(db, 'users'));
     if (isStaff()) {
       listen('logs', F.query(F.collection(db, 'logs'), F.orderBy('at', 'desc'), F.limit(500)));
@@ -353,6 +378,17 @@ const FB = {
   async remove(col, id) { const before = (S.data[col] || []).find(x => x.id === id); await this.F.deleteDoc(this.F.doc(this.db, col, id)); this.log(logEntry(col, id, 'delete', before, null)); },
   async set(col, id, obj) { await this.F.setDoc(this.F.doc(this.db, col, id), clean(obj), {merge: true}); },
   async register(data) { await this.F.setDoc(this.F.doc(this.db, 'registrations', uid()), clean(data)); },
+  async createAccount(email, inv) {
+    await this.F.setDoc(this.F.doc(this.db, 'invites', email), clean({...inv, email, createdAt: nowISO(), createdBy: S.me.id}));
+    if (!this.app2) { this.app2 = this.Ap.initializeApp(CFG.firebase, 'invites'); this.auth2 = this.A.initializeAuth(this.app2, {persistence: this.A.inMemoryPersistence}); this.auth2.languageCode = 'ar'; }
+    const pw = Array.from(crypto.getRandomValues(new Uint8Array(18)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#'[b % 61]).join('');
+    let created = true;
+    try { await this.A.createUserWithEmailAndPassword(this.auth2, email, pw); }
+    catch (e) { if (e.code === 'auth/email-already-in-use') created = false; else throw e; }
+    finally { try { await this.A.signOut(this.auth2); } catch (e) {} }
+    await this.A.sendPasswordResetEmail(this.auth, email, {url: location.href.split('#')[0]});
+    return created;
+  },
   async publicInfo(pid) { const s = await this.F.getDoc(this.F.doc(this.db, 'public', pid)); return s.exists() ? s.data() : null; },
   async batch(ops) {
     for (let i = 0; i < ops.length; i += 400) {
@@ -505,7 +541,7 @@ function btnIcon(act) {
   if (/^(add-|new-)/.test(act)) return 'plus';
   if (/^(edit-|my-profile)/.test(act)) return act === 'my-profile' ? 'user' : 'edit';
   if (/^del-/.test(act)) return 'trash';
-  return {submit: 'upload', 'rev-ok': 'check', 'rev-back': 'info', remind: 'msg', logout: 'out', 'import-orgs': 'upload', 'import-seed': 'upload', 'reg-link': 'link', promote: 'arrowup', scores: 'target', att: 'team', 'done-action': 'check', 'reg-accept': 'check', 'send-wa': 'msg', 'demo-reset': 'clock', 'view-report': 'report', 'view-meet': 'report'}[act] || '';
+  return {'invite-org': 'user', 'bulk-req': 'upload', submit: 'upload', 'rev-ok': 'check', 'rev-back': 'info', remind: 'msg', logout: 'out', 'import-orgs': 'upload', 'import-seed': 'upload', 'reg-link': 'link', promote: 'arrowup', scores: 'target', att: 'team', 'done-action': 'check', 'reg-accept': 'check', 'send-wa': 'msg', 'demo-reset': 'clock', 'view-report': 'report', 'view-meet': 'report'}[act] || '';
 }
 function decorate(root) {
   $$('button[data-act], a.btn', root).forEach(b => {
@@ -569,7 +605,7 @@ function shell(r, content) {
   const links = (isPartner() ? PNAV : NAV).filter(n => !n[2] || n[2]()).map(([k, l]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(NAVI[k])}<span>${l}</span>${k === 'alerts' && nAlerts ? `<span class="cnt" aria-label="${nAlerts} تنبيهات عالية">${nAlerts}</span>` : ''}${k === 'deliveries' && nRet ? `<span class="cnt" aria-label="${nRet} تسليمات معادة">${nRet}</span>` : ''}</a>`).join('');
 
   const demo = S.mode === 'demo' ? `<div class="demo noprint"><b>وضع تجريبي</b><span>البيانات نموذجية ومحفوظة في هذا المتصفح فقط. لتشغيله فعلياً أضف إعدادات Firebase في config.js.</span><button class="btn sm" data-act="demo-reset">إعادة البيانات النموذجية</button></div>` : '';
-  return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${CFG.logo ? `<div class="logocard"><img src="${esc(CFG.logo)}" alt="${esc(CFG.orgName || '')}"></div>` : ''}<b>${isPartner() ? 'بوابة الجهات الشريكة' : esc(CFG.appName || 'مكتب إدارة المشاريع')}</b><small>${esc(isPartner() ? myOrg() : CFG.orgName || '')}</small></div>
+  return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${CFG.logo ? `<div class="logocard"><img src="${esc(CFG.logo)}" alt="${esc(CFG.orgName || '')}"></div>` : ''}<b>${isAssoc() ? 'بوابة الجمعية' : isPartner() ? 'بوابة الجهات الشريكة' : esc(CFG.appName || 'مكتب إدارة المشاريع')}</b><small>${esc(isPartner() ? myOrg() : CFG.orgName || '')}</small></div>
   <nav id="sidenav" aria-label="القائمة الرئيسية">${links}</nav>
   <div class="me"><div><b>${esc(S.me.name)}</b><small>${esc(ROLES[role()] || '')}${S.me.org ? ' · ' + esc(S.me.org) : ''}</small></div><button data-act="my-profile">ملفي</button><button data-act="logout">${S.mode === 'demo' ? 'تبديل المستخدم' : 'تسجيل الخروج'}</button></div></aside>
   <main id="main" tabindex="-1"><div class="topbar noprint"><button class="search" data-act="palette" aria-keyshortcuts="Control+K">${icon('search')}<span>ابحث أو أضف بسرعة…</span><kbd>Ctrl K</kbd></button></div>${demo}<div class="view${S.ui.anim ? ' enter' : ''}">${content}</div></main></div>`;
@@ -587,7 +623,7 @@ function render() {
   const r = route();
   if (r.v === 'register') { app.innerHTML = registerView(r.id); return; }
   if (!S.me) { app.innerHTML = loginView(); return; }
-  if (!['pmo', 'pm', 'exec', 'member', 'partner'].includes(role())) { app.innerHTML = pendingView(); return; }
+  if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(role())) { app.innerHTML = pendingView(); return; }
   const V = isPartner() ? {portal: portalView, ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView} : {dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView()};
   const key = r.v + (r.id || '') + (r.v === 'project' ? S.ui.ptab : '');
   S.ui.anim = key !== S.ui.lastKey; S.ui.lastKey = key;
@@ -595,7 +631,7 @@ function render() {
   decorate(app);
   const gt = $('.g-today');
   if (gt && S.ui.gScroll !== key + (S.ui.gz || '')) { S.ui.gScroll = key + (S.ui.gz || ''); const w = gt.closest('.g-wrap'); w.scrollLeft = 0; const off = gt.getBoundingClientRect().left - w.getBoundingClientRect().left - w.clientWidth / 2; w.scrollLeft += off; }
-  setTimeout(ensureSnapshots, 0);
+  setTimeout(() => { ensureSnapshots(); syncPublic(); }, 0);
   if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch (e) {} } }
 }
 
@@ -874,10 +910,10 @@ function projOrgs(p, m, can) {
   <section class="panel"><h2>التسجيل حسب المجال <small class="muted" style="font-weight:400">مجالات الأولوية مميزة</small></h2><div class="fields">${byField.map(([f, n]) => `<button class="${PRIORITY_FIELDS.includes(f) ? 'prio' : ''}${n ? '' : ' zero'}${S.ui.ofield === f ? ' on' : ''}" data-act="ofield" data-id="${esc(f)}">${esc(f)} <b>${n}</b></button>`).join('')}</div></section>
   ${scoresPanel(p.id)}</div>
   ${regPanel(p)}
-  <section class="panel" style="margin-top:16px"><h2>سجل الجمعيات (${all.length}) <span class="tools">${work ? `<button class="btn sm pri" data-act="add-org" data-id="${esc(p.id)}">جمعية جديدة</button><button class="btn sm" data-act="import-orgs" data-id="${esc(p.id)}">استيراد من جدول</button><button class="btn sm" data-act="scores" data-id="${esc(p.id)}">إدخال درجات القياس</button><button class="btn sm" data-act="promote" data-id="${esc(p.id)}">اعتماد الانتقال</button>` : ''}<button class="btn sm" data-act="export" data-k="orgs" data-id="${esc(p.id)}">تصدير Excel</button></span></h2>
+  <section class="panel" style="margin-top:16px"><h2>سجل الجمعيات (${all.length}) <span class="tools">${work ? `<button class="btn sm pri" data-act="add-org" data-id="${esc(p.id)}">جمعية جديدة</button><button class="btn sm" data-act="import-orgs" data-id="${esc(p.id)}">استيراد من جدول</button><button class="btn sm" data-act="scores" data-id="${esc(p.id)}">إدخال درجات القياس</button><button class="btn sm" data-act="promote" data-id="${esc(p.id)}">اعتماد الانتقال</button>` : ''}${can ? `<button class="btn sm" data-act="bulk-req" data-id="${esc(p.id)}">طلب تسليم من الجمعيات</button>` : ''}<button class="btn sm" data-act="export" data-k="orgs" data-id="${esc(p.id)}">تصدير Excel</button></span></h2>
   <div class="tools" style="margin-bottom:12px"><input id="flt-oq" data-filter="oq" type="search" placeholder="بحث بالاسم أو الممثل أو المحافظة" value="${esc(S.ui.oq || '')}">${sel('ost', OST, 'كل المراحل')}${sel('ofield', FIELDS.map(f => [f, f]), 'كل المجالات')}</div>
   ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الجمعية</th><th>المجال</th><th>الممثل والتواصل</th><th>المرحلة</th><th>الحضور</th><th>التحسن المعرفي</th><th>تحسن الجاهزية</th><th>الإنجازات</th>${work ? '<th></th>' : ''}</tr></thead><tbody>
-  ${list.map(o => { const a = orgAtt(o); return `<tr><td><a href="#org-${esc(o.id)}"><b>${esc(o.name)}</b></a>${o.city ? `<br><small class="muted">${esc(o.city)}</small>` : ''}</td><td>${esc(o.field || '—')}${PRIORITY_FIELDS.includes(o.field) ? ' <span class="tag gold">أولوية</span>' : ''}</td><td>${esc(o.contactName || '—')}${o.phone ? `<br><small dir="ltr">${esc(o.phone)}</small>` : ''}</td><td>${statusTag(OST, o.stage)}</td><td class="n">${a ? `<span class="${a.pct < ATT_MIN() ? 'c-red' : 'c-green'}">${pct(a.pct)}</span><br><small class="muted">${a.a} من ${a.n}</small>` : '—'}</td><td class="n">${diff(o.knowPre, o.knowPost)}</td><td class="n">${diff(o.readyPre, o.readyPost)}</td><td>${flag(o.foundationDone || rank(o) >= 3, 'التأسيس')}${flag(o.sessionDone, 'الجلسة')}${flag(o.unitDone, 'الوحدة')}${flag(o.offerSubmitted, 'قدّمت عرضاً')}${flag(o.awarded, 'ترسية')}</td>${work ? `<td class="acts"><button class="btn sm" data-act="edit-org" data-id="${esc(o.id)}">تحديث</button>${can ? ` <button class="btn sm del" data-act="del-org" data-id="${esc(o.id)}">حذف</button>` : ''}</td>` : ''}</tr>`; }).join('')}
+  ${list.map(o => { const a = orgAtt(o); return `<tr><td><a href="#org-${esc(o.id)}"><b>${esc(o.name)}</b></a>${o.city ? `<br><small class="muted">${esc(o.city)}</small>` : ''}</td><td>${esc(o.field || '—')}${PRIORITY_FIELDS.includes(o.field) ? ' <span class="tag gold">أولوية</span>' : ''}</td><td>${esc(o.contactName || '—')}${o.phone ? `<br><small dir="ltr">${esc(o.phone)}</small>` : ''}</td><td>${statusTag(OST, o.stage)}</td><td class="n">${a ? `<span class="${a.pct < ATT_MIN() ? 'c-red' : 'c-green'}">${pct(a.pct)}</span><br><small class="muted">${a.a} من ${a.n}</small>` : '—'}</td><td class="n">${diff(o.knowPre, o.knowPost)}</td><td class="n">${diff(o.readyPre, o.readyPost)}</td><td>${flag(o.foundationDone || rank(o) >= 3, 'التأسيس')}${flag(o.sessionDone, 'الجلسة')}${flag(o.unitDone, 'الوحدة')}${flag(o.offerSubmitted, 'قدّمت عرضاً')}${flag(o.awarded, 'ترسية')}</td>${work ? `<td class="acts">${can && !orgAccount(o) ? `<button class="btn sm" data-act="invite-org" data-id="${esc(o.id)}" title="${o.invitedAt ? 'أُرسلت دعوة في ' + fmtD(localDate(o.invitedAt)) : ''}">${o.invitedAt ? 'إعادة الدعوة' : 'إنشاء حساب'}</button> ` : orgAccount(o) ? '<span class="tag ok" title="للجمعية حساب دخول">حساب مفعّل</span> ' : ''}<button class="btn sm" data-act="edit-org" data-id="${esc(o.id)}">تحديث</button>${can ? ` <button class="btn sm del" data-act="del-org" data-id="${esc(o.id)}">حذف</button>` : ''}</td>` : ''}</tr>`; }).join('')}
   </tbody></table></div>` : empty(all.length ? 'لا توجد جمعيات مطابقة للتصفية' : 'لم تُسجَّل جمعيات بعد. شارك رابط التسجيل، أو أضفها يدوياً، أو الصقها من جدول.')}</section>`;
 }
 function projEvents(p, m, can) {
@@ -1170,7 +1206,11 @@ function attendance(e) {
     ev.preventDefault();
     const attendees = $$('#attf .attlist input:checked').map(i => i.value);
     closeModal();
-    run(() => B().update('events', e.id, {roster: list.map(o => o.id), attendees, invited: list.length, attended: attendees.length, status: 'done', updatedAt: nowISO(), updatedBy: S.me.id}), 'حُفظ سجل الحضور');
+    run(async () => {
+      await B().update('events', e.id, {roster: list.map(o => o.id), attendees, invited: list.length, attended: attendees.length, status: 'done', updatedAt: nowISO(), updatedBy: S.me.id});
+      const evs = S.data.events.filter(x => x.projectId === p.id && x.status === 'done' && x.id !== e.id).concat([{...e, status: 'done', roster: list.map(o => o.id), attendees}]);
+      for (const o of list) { const mine = evs.filter(x => (x.roster || []).includes(o.id)), a = mine.filter(x => (x.attendees || []).includes(o.id)).length; if (o.attN !== mine.length || o.attA !== a) await B().update('orgs', o.id, {attN: mine.length, attA: a}); }
+    }, 'حُفظ سجل الحضور');
   };
 }
 function promote(pid) {
@@ -1231,13 +1271,14 @@ function orgView(id) {
   const pair = (t, pre, post) => { const has = +post > 0 || +pre > 0; const mx = Math.max(100, +pre || 0, +post || 0); return `<div class="pp"><b>${t}</b>${has ? `<div class="pp-row"><span>القبلي</span><div class="bar"><i style="width:${(+pre || 0) / mx * 100}%;background:var(--gray)"></i></div><span>${pre === '' || pre == null ? '—' : num(pre)}</span></div><div class="pp-row"><span>البعدي</span><div class="bar"><i style="width:${(+post || 0) / mx * 100}%"></i></div><span>${+post > 0 ? num(post) : '—'}</span></div>${+post > 0 && pre !== '' && pre != null ? `<small class="muted">التحسن ${signed(+post - +pre)} نقطة</small>` : ''}` : '<small class="muted">لم تُدخل درجات بعد</small>'}</div>`; };
   const flags = [['foundationDone', 'أتمت ورش التأسيس', o.foundationDone || r >= 3], ['sessionDone', 'نُفذت الجلسة الاستشارية'], ['unitDone', 'وحدة الإسناد مستوفية'], ['offerSubmitted', 'قدّمت عرضاً عبر اعتماد'], ['awarded', 'حصلت على ترسية']];
   return `<div class="head"><div><p><a href="#project-${esc(p.id)}" data-act="ptab-orgs">${esc(p.name)}</a> / الجمعيات المستفيدة</p><h1>${esc(o.name)}</h1><p style="display:flex;gap:8px;flex-wrap:wrap">${statusTag(OST, o.stage)} ${o.field ? `<span class="tag${PRIORITY_FIELDS.includes(o.field) ? ' gold' : ''}">${esc(o.field)}</span>` : ''} ${o.city ? `<span class="tag">${esc(o.city)}</span>` : ''}</p></div>
-  <div class="tools">${o.docsLink ? `<a class="btn" href="${esc(o.docsLink)}" target="_blank" rel="noopener">ملف المستندات</a>` : ''}<button class="btn" data-act="print-org" data-id="${esc(o.id)}">طباعة / PDF</button>${work ? `<button class="btn pri" data-act="edit-org" data-id="${esc(o.id)}">تحديث البيانات</button>` : ''}</div></div>
+  <div class="tools">${o.docsLink ? `<a class="btn" href="${esc(o.docsLink)}" target="_blank" rel="noopener">ملف المستندات</a>` : ''}${canManage(p) ? (orgAccount(o) ? '<span class="tag ok">حساب مفعّل</span>' : `<button class="btn" data-act="invite-org" data-id="${esc(o.id)}">${o.invitedAt ? 'إعادة إرسال الدعوة' : 'إنشاء حساب للجمعية'}</button>`) + `<button class="btn" data-act="add-req" data-id="${esc(p.id)}" data-org="${esc(o.name)}">طلب تسليم</button>` : ''}<button class="btn" data-act="print-org" data-id="${esc(o.id)}">طباعة / PDF</button>${work ? `<button class="btn pri" data-act="edit-org" data-id="${esc(o.id)}">تحديث البيانات</button>` : ''}</div></div>
   <section class="panel"><div class="stepper">${ORDER.map((st, k) => `<div class="${o.stage === 'excluded' ? '' : k < r ? 'done' : k === r ? 'cur' : ''}"><i>${k + 1}</i><span>${OST[st]}</span></div>`).join('')}</div>${o.stage === 'excluded' ? '<p class="c-red" style="margin:10px 0 0">الجمعية مستبعدة أو منسحبة</p>' : ''}</section>
   <div class="grid g2" style="margin-top:16px">
   <section class="panel"><h2>الحضور</h2>${a ? `<div style="display:flex;gap:16px;align-items:center">${ring(a.pct, 84)}<div><b style="font-size:22px">${a.a} من ${a.n}</b><br><span class="muted">فعالية منفذة دُعيت إليها</span><br>${a.pct >= ATT_MIN() ? '<span class="tag ok">تستوفي شرط الانتقال</span>' : `<span class="tag" style="color:var(--red)">أقل من ${ATT_MIN()}%</span>`}</div></div>` : empty('لا يوجد سجل حضور بعد')}
   ${evs.length ? `<ul class="list" style="margin-top:12px">${evs.map(e => { const on = (e.attendees || []).includes(o.id); return `<li><span class="dot b-${on ? 'green' : 'red'}"></span><div><b>${esc(e.title)}</b><small>${fmtD(e.date)} · ${on ? 'حضرت' : 'غابت'}</small></div></li>`; }).join('')}</ul>` : ''}</section>
   <section class="panel"><h2>نتائج القياس</h2>${pair('القياس المعرفي', o.knowPre, o.knowPost)}${pair('مقياس الجاهزية', o.readyPre, o.readyPost)}</section>
   <section class="panel"><h2>الإنجازات</h2><ul class="checks2">${flags.map(([k, l, v]) => `<li class="${(v ?? o[k]) ? 'on' : ''}">${(v ?? o[k]) ? '✓' : '○'} ${l}</li>`).join('')}</ul>${o.opportunity ? `<p><b>المنافسة:</b> ${esc(o.opportunity)}</p>` : ''}</section>
+  ${orgDeliveries(o, p)}
   <section class="panel"><h2>بيانات التواصل</h2><dl class="info"><div><dt>الممثل</dt><dd>${esc(o.contactName || '—')}</dd></div><div><dt>الجوال</dt><dd dir="ltr" style="text-align:start">${esc(o.phone || '—')}</dd></div><div><dt>البريد</dt><dd dir="ltr" style="text-align:start">${esc(o.email || '—')}</dd></div><div><dt>رقم الترخيص</dt><dd>${esc(o.regNo || '—')}</dd></div></dl>${o.notes ? `<p style="white-space:pre-wrap">${esc(o.notes)}</p>` : ''}</section></div>`;
 }
 
@@ -1287,18 +1328,50 @@ function regPanel(p) {
   ${regs.map(x => `<tr><td><b>${esc(x.name)}</b>${x.regNo ? `<br><small class="muted">ترخيص ${esc(x.regNo)}</small>` : ''}${orgsOf(p.id).some(o => o.name.trim() === String(x.name).trim()) ? '<br><span class="tag" style="color:var(--red)">مسجلة مسبقاً</span>' : ''}</td><td>${esc(x.field)}</td><td>${esc(x.city)}</td><td>${esc(x.contactName)}<br><small dir="ltr">${esc(x.phone)}</small><br><small dir="ltr">${esc(x.email)}</small></td><td class="n">${fmtD(localDate(x.createdAt))}</td><td class="acts">${canWork(p) ? `<button class="btn sm pri" data-act="reg-accept" data-id="${esc(x.id)}">قبول في السجل</button> <button class="btn sm del" data-act="reg-reject" data-id="${esc(x.id)}">رفض</button>` : ''}</td></tr>`).join('')}
   </tbody></table></div>` : empty('لا توجد طلبات جديدة')}</section>`;
 }
+
 async function regAccept(id) {
   const x = S.data.registrations.find(r => r.id === id), p = x && proj(x.projectId); if (!p) return;
   const {id: _, status, createdAt, projectId, ...d} = x;
+  let orgId = (orgsOf(p.id).find(o => o.name.trim() === String(x.name).trim()) || {}).id;
   const ok = await run(async () => {
-    if (!orgsOf(p.id).some(o => o.name.trim() === String(x.name).trim())) await B().add('orgs', {...d, stage: 'registered', source: 'نموذج التسجيل', registeredAt: createdAt, projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id});
+    if (!orgId) orgId = await B().add('orgs', {...d, stage: 'registered', source: 'نموذج التسجيل', registeredAt: createdAt, projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id});
     await B().remove('registrations', id);
   }, `أُضيفت «${x.name}» إلى سجل الجمعيات`);
+  if (ok && orgId && x.email) await inviteOrg(orgId, true);
   return ok;
 }
-async function publishPublic(p) { try { await B().set('public', p.id, {title: p.name, open: !!p.regOpen, updatedAt: nowISO()}); } catch (e) { console.warn('public', e); } }
+async function inviteOrg(orgId, auto) {
+  let o = findIn('orgs', orgId);
+  if (!o) { await new Promise(r => setTimeout(r, 800)); o = findIn('orgs', orgId); }
+  const p = o && proj(o.projectId); if (!p) return;
+  const email = String(o.email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('أضف بريداً صحيحاً للجمعية أولاً من «تحديث»', 'err'); return; }
+  if (!auto && !await confirmBox(`إنشاء حساب دخول لـ«${o.name}» وإرسال رابط تعيين كلمة المرور إلى ${email}؟`, 'إنشاء الحساب')) return;
+  let created;
+  const ok = await run(async () => {
+    created = await B().createAccount(email, {role: 'assoc', org: o.name.trim(), orgRef: o.id, projectId: p.id, name: o.contactName || o.name, phone: o.phone || ''});
+    await B().update('orgs', o.id, {accountEmail: email, invitedAt: nowISO(), updatedAt: nowISO(), updatedBy: S.me.id});
+  });
+  if (!ok) return;
+  openModal(`<h3>${created ? 'أُنشئ حساب الجمعية' : 'البريد له حساب مسبق'}</h3>
+  <p>${created ? `أُنشئ حساب دخول لـ<b>«${esc(o.name)}»</b>، وأُرسل إلى <b dir="ltr">${esc(email)}</b> رابط لتعيين كلمة المرور.` : `البريد <b dir="ltr">${esc(email)}</b> مسجّل مسبقاً في النظام (غالباً حساب Google). جُهّزت الدعوة، وسيُربط الحساب بـ«${esc(o.name)}» تلقائياً عند دخوله التالي، وأُرسل له رابط لتعيين كلمة مرور إن أراد.`}</p>
+  <p class="muted">بعد الدخول يرى ممثل الجمعية بوابتها فقط: مسيرتها في المراحل، وحضورها، ودرجاتها، والورش القادمة، والتسليمات المطلوبة منها. لا يرى بيانات أي جمعية أخرى.</p>
+  <p class="muted" style="font-size:13px">رابط الدخول: <span dir="ltr">${esc(location.href.split('#')[0])}</span></p>
+  <div class="mact"><button class="btn pri" data-close>تم</button></div>`);
+}
+const orgAccount = o => S.data.users.find(u => u.orgRef === o.id) || null;
 
-
+function publicData(p) {
+  return {title: p.name, open: !!p.regOpen, phases: (p.phases || []).map(ph => ({name: ph.name, start: ph.start, end: ph.end})),
+    schedule: eventsOf(p.id).map(e => ({id: e.id, title: e.title, type: e.type, date: e.date, status: e.status, minStage: e.minStage || 'accepted', presenter: e.presenter || '', phaseId: e.phaseId || ''})).sort((a, b) => String(a.date).localeCompare(String(b.date)))};
+}
+async function publishPublic(p) { try { await B().set('public', p.id, {...publicData(proj(p.id) ? {...proj(p.id), ...p} : p), updatedAt: nowISO()}); } catch (e) { console.warn('public', e); } }
+const pubSync = {};
+function syncPublic() {
+  if (S.mode !== 'firebase' || !S.me || !S.loaded.has('events') || !S.loaded.has('users')) return;
+  visibleProjects().filter(canManage).forEach(p => { const h = JSON.stringify(publicData(p)); if (pubSync[p.id] !== h) { pubSync[p.id] = h; publishPublic(p); } });
+}
+const scheduleOf = pid => S.mode === 'demo' || isStaff() ? publicData(proj(pid) || {id: pid}).schedule : ((S.pub[pid] || {}).schedule || []);
 /* ---------- الاجتماعات والمحاضر ---------- */
 const meetActs = m => S.data.actions.filter(a => a.projectId === m.projectId && (a.meetingId === m.id));
 function matchOwner(name, p) {
@@ -1534,7 +1607,7 @@ function paletteItems() {
 }
 const norm = x => String(x || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ًٌٍَُِّْـ]/g, '');
 function openPalette() {
-  if (!S.me || !['pmo', 'pm', 'exec', 'member', 'partner'].includes(role())) return;
+  if (!S.me || !['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(role())) return;
   const all = paletteItems();
   let sel = 0, res = [];
   openModal(`<div class="pal"><input id="pal-q" placeholder="ابحث عن مهمة أو جمعية أو إجراء أو صفحة، أو اكتب «جديد»…" autocomplete="off" aria-label="بحث"><ul id="pal-r" role="listbox"></ul><p class="muted pal-h">↑↓ للتنقل · Enter للفتح · Esc للإغلاق</p></div>`);
@@ -1583,7 +1656,9 @@ function portalView() {
   const t0 = todayStr(), items = partnerItems(), late = items.filter(i => i.due && i.due < t0 && i.open);
   const reqs = vis('requests'), subs = vis('submissions').sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
   const ps = [...new Set([...items.map(i => i.x.projectId), ...reqs.map(q => q.projectId)])].map(proj).filter(Boolean);
+  if (isAssoc() && S.me.projectId && !ps.some(p => p.id === S.me.projectId) && proj(S.me.projectId)) ps.push(proj(S.me.projectId));
   const pm = ps.map(p => user(p.managerId) || {name: userName(p.managerId)});
+  const journey = isAssoc() ? assocJourney() : '';
   return `<div class="head"><div><h1>بوابة ${esc(myOrg())}</h1><p>${ps.map(p => esc(p.name)).join('، ') || 'لا توجد مشاريع مرتبطة بعد'} · ${fmtD(t0)}</p></div><div class="tools"><button class="btn pri" data-act="submit">رفع تسليم</button></div></div>
   <div class="kpis">
     <div class="kpi"><small>${icon('tasks', 'sm')}مطلوب منكم</small><b>${items.filter(i => i.open).length}</b><span>مهام وإجراءات وتسليمات مفتوحة</span></div>
@@ -1592,6 +1667,7 @@ function portalView() {
     <div class="kpi${subs.some(x => x.status === 'returned') ? ' warn' : ''}"><small>${icon('info', 'sm')}معادة للتعديل</small><b>${subs.filter(x => x.status === 'returned').length}</b><span>تحتاج إعادة رفع</span></div>
     <div class="kpi"><small>${icon('check', 'sm')}مقبولة</small><b>${subs.filter(x => x.status === 'accepted').length}</b><span>من ${subs.length} تسليم</span></div>
   </div>
+  ${journey}
   <div class="grid g2">
   <section class="panel" style="grid-column:1/-1"><h2>المطلوب منكم حسب الموعد</h2>${items.length ? `<ul class="list">${items.slice(0, 12).map(i => { const n = i.due ? diffDays(i.due, t0) : 99; return `<li>${lvDot(n < 0 ? 'high' : n <= 3 ? 'medium' : 'low')}<div style="flex:1"><b>${esc(i.title)}</b><small>${esc(i.kind)} · ${esc(i.st)} · ${i.due ? fmtD(i.due) + (n < 0 ? ` · <span class="c-red">متأخر ${-n} يوم</span>` : n === 0 ? ' · اليوم' : ` · بعد ${n} يوم`) : 'بلا موعد'}</small></div><div class="tools">${itemActs(i)}</div></li>`; }).join('')}</ul>` : empty('لا يوجد مطلوب منكم حالياً')}</section>
   <section class="panel"><h2>آخر التسليمات <a href="#deliveries">الكل</a></h2>${subs.length ? `<ul class="list">${subs.slice(0, 6).map(x => `<li><div style="flex:1"><b>${esc(x.title)}</b><small>${fmtD(localDate(x.submittedAt))}${x.reviewNote ? ' · ملاحظة المراجع: ' + esc(x.reviewNote) : ''}</small></div>${subTag(x.status)}</li>`).join('')}</ul>` : empty('لم ترفعوا أي تسليم بعد')}</section>
@@ -1639,9 +1715,29 @@ async function submitDelivery(col, id) {
   }, 'أُرسل التسليم للمراجعة');
 }
 
+
+function scorePair(t, pre, post) {
+  const has = +post > 0 || +pre > 0, mx = Math.max(100, +pre || 0, +post || 0);
+  return `<div class="pp"><b>${t}</b>${has ? `<div class="pp-row"><span>القبلي</span><div class="bar"><i style="width:${(+pre || 0) / mx * 100}%;background:var(--gray)"></i></div><span>${pre === '' || pre == null ? '—' : num(pre)}</span></div><div class="pp-row"><span>البعدي</span><div class="bar"><i style="width:${(+post || 0) / mx * 100}%"></i></div><span>${+post > 0 ? num(post) : '—'}</span></div>${+post > 0 && pre !== '' && pre != null ? `<small class="muted">التحسن ${signed(+post - +pre)} نقطة</small>` : ''}` : '<small class="muted">تظهر بعد القياس</small>'}</div>`;
+}
+function assocJourney() {
+  const o = vis('orgs')[0];
+  if (!o) return `<section class="panel">${empty('جارٍ تحميل بيانات جمعيتكم… إن استمر ظهور هذه الرسالة فتواصلوا مع مدير المشروع.')}</section>`;
+  const r = rank(o), a = o.attN ? {n: +o.attN, a: +o.attA, pct: +o.attA / +o.attN * 100} : (S.mode === 'demo' ? orgAtt(o) : null), t0 = todayStr();
+  const up = scheduleOf(o.projectId).filter(e => e.status === 'planned' && e.date >= t0 && rank({stage: e.minStage || 'accepted'}) <= Math.max(r, 0)).slice(0, 5);
+  const flags = [['أتمت ورش التأسيس', o.foundationDone || r >= 3], ['الجلسة الاستشارية', o.sessionDone], ['وحدة الإسناد', o.unitDone], ['تقديم عرض عبر اعتماد', o.offerSubmitted], ['ترسية', o.awarded]];
+  return `<section class="panel"><h2>مسيرة ${esc(o.name)} في المسرعة</h2><div class="stepper">${ORDER.map((st, k) => `<div class="${o.stage === 'excluded' ? '' : k < r ? 'done' : k === r ? 'cur' : ''}"><i>${k + 1}</i><span>${OST[st]}</span></div>`).join('')}</div>${o.stage === 'excluded' ? '<p class="c-red">الجمعية خارج المسار حالياً، تواصلوا مع مدير المشروع.</p>' : ''}</section>
+  <div class="grid g2" style="margin:16px 0">
+  <section class="panel"><h2>الحضور</h2>${a ? `<div style="display:flex;gap:16px;align-items:center">${ring(a.pct, 84)}<div><b style="font-size:22px">${a.a} من ${a.n}</b><br><span class="muted">فعالية حضرتموها</span><br>${a.pct >= ATT_MIN() ? '<span class="tag ok">تستوفون شرط الانتقال</span>' : `<span class="tag" style="color:var(--red)">الانتقال للمرحلة التالية يتطلب ${ATT_MIN()}% حضوراً</span>`}</div></div>` : empty('يظهر بعد أول ورشة')}</section>
+  <section class="panel"><h2>الورش والفعاليات القادمة</h2>${up.length ? `<ul class="list">${up.map(e => `<li><span class="dot k-ev"></span><div><b>${esc(e.title)}</b><small>${fmtD(e.date)} · ${esc(EVT[e.type] || '')}${e.presenter ? ' · ' + esc(e.presenter) : ''}</small></div></li>`).join('')}</ul>` : empty('لا توجد فعاليات قادمة لمرحلتكم الآن')}</section>
+  <section class="panel"><h2>نتائج القياس</h2>${scorePair('القياس المعرفي', o.knowPre, o.knowPost)}${scorePair('مقياس الجاهزية', o.readyPre, o.readyPost)}</section>
+  <section class="panel"><h2>الإنجازات</h2><ul class="checks2">${flags.map(([l, v]) => `<li class="${v ? 'on' : ''}">${v ? '✓' : '○'} ${l}</li>`).join('')}</ul></section></div>`;
+}
+
 /* ---------- الجهات الشريكة من جهة فريق المشروع ---------- */
 function projPartners(p, m, can) {
-  const orgs = [...new Set([...partnerOrgs().filter(o => S.data.users.some(u => u.role === 'partner' && (u.org || '').trim() === o && projAccess(p).includes(u.id)) || [...S.data.tasks, ...S.data.actions, ...S.data.requests].some(x => x.projectId === p.id && x.org === o))])];
+  const an = assocNames(p.id);
+  const orgs = [...new Set([...partnerOrgs().filter(o => !an.has(o)).filter(o => S.data.users.some(u => u.role === 'partner' && (u.org || '').trim() === o && projAccess(p).includes(u.id)) || [...S.data.tasks, ...S.data.actions, ...S.data.requests].some(x => x.projectId === p.id && x.org === o))])];
   const t0 = todayStr();
   if (!orgs.length) return `<section class="panel"><h2>الجهات الشريكة</h2>${empty('لا توجد جهات شريكة مرتبطة بالمشروع. أضف مستخدماً بدور «جهة شريكة» واكتب اسم جهته، ثم أضفه لفريق المشروع.')}</section>`;
   return orgs.map(o => {
@@ -1663,12 +1759,33 @@ const remBtnReq = q => '';
 async function saveRequest(q, pid, org) {
   const p = proj(q ? q.projectId : pid); if (!p) return;
   const v = await formModal({title: q ? 'تعديل التسليم المطلوب' : 'طلب تسليم جديد', values: q || {org: org || '', due: addDays(todayStr(), 7)}, fields: [
-    {k: 'org', label: 'الجهة', type: 'select', req: true, options: partnerOrgs().map(o => [o, o])},
+    {k: 'org', label: 'الجهة أو الجمعية', type: 'select', req: true, options: [...new Set([...partnerOrgs(), ...assocNames(p.id), ...(org ? [org] : [])])].map(o => [o, (assocNames(p.id).has(o) ? 'جمعية مستفيدة: ' : '') + o])},
     {k: 'due', label: 'موعد التسليم', type: 'date', req: true},
     {k: 'title', label: 'المطلوب', req: true, wide: true},
     {k: 'details', label: 'التفاصيل والمواصفات', type: 'textarea', wide: true}]});
   if (!v) return;
   q ? childUpd('requests', q.id, v, 'حُفظ') : childAdd('requests', p, {...v, status: 'open'}, 'أُرسل الطلب إلى بوابة الجهة');
+}
+async function bulkRequest(pid) {
+  const p = proj(pid); if (!p) return;
+  const v = await formModal({title: 'طلب تسليم من الجمعيات', submit: 'إرسال الطلب', values: {stage: 'enablement', due: addDays(todayStr(), 7)}, fields: [
+    {k: 'stage', label: 'الجمعيات في مرحلة', type: 'select', options: ORDER.map(st => [st, OST[st] + ' (' + orgsOf(pid).filter(o => o.stage === st).length + ')'])},
+    {k: 'due', label: 'موعد التسليم', type: 'date', req: true},
+    {k: 'title', label: 'المطلوب', req: true, wide: true, hint: 'مثال: نموذج 1 — سجل المنافسات، أو نموذج 2 و3 — حصر الخدمات'},
+    {k: 'details', label: 'التفاصيل والمواصفات', type: 'textarea', wide: true}]});
+  if (!v) return;
+  const list = orgsOf(pid).filter(o => o.stage === v.stage);
+  if (!list.length) { toast('لا توجد جمعيات في هذه المرحلة', 'err'); return; }
+  await run(async () => { for (const o of list) await B().add('requests', {org: o.name.trim(), due: v.due, title: v.title, details: v.details, status: 'open', projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id}); }, `أُرسل الطلب إلى ${list.length} جمعية`);
+}
+function orgDeliveries(o, p) {
+  const name = o.name.trim(), reqs = S.data.requests.filter(q => q.projectId === p.id && q.org === name).sort((a, b) => String(a.due).localeCompare(String(b.due)));
+  const subs = S.data.submissions.filter(x => x.projectId === p.id && x.org === name).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+  if (!reqs.length && !subs.length) return '';
+  const can = canManage(p);
+  return `<section class="panel"><h2>التسليمات</h2>
+  ${subs.filter(x => x.status === 'submitted').map(x => `<div class="pendrow"><div><a href="${esc(x.link)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><small class="muted"> · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</div>`).join('')}
+  ${reqs.length ? `<ul class="list" style="margin-top:8px">${reqs.map(q => `<li><div style="flex:1"><b>${esc(q.title)}</b><small>${fmtD(q.due)}</small></div>${subTag(reqSt(q))}</li>`).join('')}</ul>` : ''}</section>`;
 }
 async function review(id, ok) {
   const x = findIn('submissions', id); if (!x) return;
@@ -1995,6 +2112,8 @@ const ACT = {
   'add-lf': d => saveLf(null, d.id), 'edit-lf': d => saveLf(findIn('logframe', d.id)), 'del-lf': d => delChild('logframe', d.id, 'level'),
   'import-seed': () => importSeed(),
   submit: d => submitDelivery(d.col, d.id),
+  'invite-org': d => inviteOrg(d.id),
+  'bulk-req': d => bulkRequest(d.id),
   pshow: d => { S.ui.pshow = d.id; render(); },
   'add-req': d => saveRequest(null, d.id, d.org), 'edit-req': d => saveRequest(findIn('requests', d.id)), 'del-req': d => delChild('requests', d.id, 'title'),
   'rev-ok': d => review(d.id, true), 'rev-back': d => review(d.id, false),

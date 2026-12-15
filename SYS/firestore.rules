@@ -1,0 +1,122 @@
+rules_version = '2';
+
+// قواعد أمان نظام إدارة مكتب المشاريع
+// مدراء مكتب المشاريع مكتوبون في isAdminEmail (نفس القائمة في config.js)
+// الصق الملف كاملاً في: Firestore Database ← Rules ← Publish
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function hasProfile() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function role() { return hasProfile() ? profile().role : 'none'; }
+    function isPMO() { return role() == 'pmo'; }
+    function isStaff() { return role() in ['pmo', 'pm', 'exec']; }
+    function isActive() { return role() in ['pmo', 'pm', 'exec', 'member', 'partner']; }
+    function isAdminEmail() {
+      return signedIn() && request.auth.token.email != null
+        && request.auth.token.email.lower() in ['aboagab2010@gmail.com', 'contractax@gmail.com', 'yosef.182018@gmail.com', 'fmshumrani@gmail.com', 'albawardi.90@gmail.com'];
+    }
+    function projectOf(pid) { return get(/databases/$(database)/documents/projects/$(pid)).data; }
+    function canManage(pid) {
+      return isPMO() || (role() == 'pm' && exists(/databases/$(database)/documents/projects/$(pid)) && projectOf(pid).managerId == request.auth.uid);
+    }
+    function isTeam(pid) {
+      return role() == 'member' && exists(/databases/$(database)/documents/projects/$(pid)) && request.auth.uid in projectOf(pid).memberIds;
+    }
+    function changedOnly(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
+    function canRead() { return isStaff() || (isActive() && request.auth.uid in resource.data.access); }
+    function sameProject() { return request.resource.data.projectId == resource.data.projectId; }
+
+    // المستخدمون: يسجّل الشخص نفسه "بانتظار التفعيل"، ومدير المكتب يحدد الأدوار
+    match /users/{uid} {
+      allow read: if isActive() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && (request.resource.data.role == 'pending' || (request.resource.data.role == 'pmo' && isAdminEmail()));
+      allow update: if isPMO() || (signedIn() && request.auth.uid == uid && changedOnly(['name', 'phone', 'updatedAt']));
+      allow delete: if isPMO();
+    }
+
+    // المشاريع: يراها مدير المكتب ومديرو المشاريع والإدارة العليا، والفريق والجمعيات يرون مشاريعهم فقط
+    match /projects/{pid} {
+      allow read: if isStaff() || (isActive() && request.auth.uid in resource.data.memberIds);
+      allow create, delete: if isPMO();
+      allow update: if isPMO()
+        || (role() == 'pm' && resource.data.managerId == request.auth.uid && request.resource.data.managerId == request.auth.uid);
+    }
+
+    // المهام: يديرها مدير المشروع، ويحدّث المسؤول عن المهمة حالتها ونسبتها وملاحظاتها فقط
+    match /tasks/{id} {
+      allow read: if canRead();
+      allow create: if canManage(request.resource.data.projectId);
+      allow delete: if canManage(resource.data.projectId);
+      allow update: if (canManage(resource.data.projectId) && sameProject())
+        || (isActive() && role() != 'exec' && resource.data.assigneeId == request.auth.uid
+            && changedOnly(['status', 'progress', 'note', 'completedAt', 'updatedAt', 'updatedBy']));
+    }
+
+    // المخاطر والقضايا: يديرها مدير المشروع
+    match /risks/{id} {
+      allow read: if canRead();
+      allow create: if canManage(request.resource.data.projectId);
+      allow delete: if canManage(resource.data.projectId);
+      allow update: if canManage(resource.data.projectId) && sameProject();
+    }
+
+    // الإجراءات: يديرها مدير المشروع، ويحدّث المسؤول حالتها وملاحظاتها
+    match /actions/{id} {
+      allow read: if canRead();
+      allow create: if canManage(request.resource.data.projectId);
+      allow delete: if canManage(resource.data.projectId);
+      allow update: if (canManage(resource.data.projectId) && sameProject())
+        || (isActive() && role() != 'exec' && resource.data.ownerId == request.auth.uid
+            && changedOnly(['status', 'note', 'completedAt', 'updatedAt', 'updatedBy']));
+    }
+
+    // تقارير الحالة وحزم العمل والإطار المنطقي: يديرها مدير المشروع
+    // الجمعيات المستفيدة والفعاليات والمؤشرات: يحدّثها مدير المشروع وأعضاء الفريق، والحذف لمدير المشروع
+    match /{col}/{id} {
+      allow read: if col in ['reports', 'wps', 'logframe', 'orgs', 'events', 'indicators', 'deliverables', 'meetings', 'snapshots'] && canRead();
+      allow create: if (col in ['reports', 'wps', 'logframe', 'meetings', 'snapshots'] && canManage(request.resource.data.projectId))
+        || (col in ['orgs', 'events', 'indicators'] && (canManage(request.resource.data.projectId) || isTeam(request.resource.data.projectId)));
+      allow update: if sameProject() && (
+        (col in ['reports', 'wps', 'logframe', 'meetings'] && canManage(resource.data.projectId))
+        || (col in ['orgs', 'events', 'indicators'] && (canManage(resource.data.projectId) || isTeam(resource.data.projectId))));
+      allow delete: if col in ['reports', 'wps', 'logframe', 'orgs', 'events', 'indicators', 'deliverables', 'meetings', 'snapshots'] && canManage(resource.data.projectId);
+    }
+
+    // سجل التغييرات: يكتبه كل مستخدم مفعّل باسمه، ويقرؤه مدير المكتب ومديرو المشاريع والإدارة العليا، ولا يُعدَّل ولا يُحذف
+    match /logs/{id} {
+      allow create: if isActive() && request.resource.data.by == request.auth.uid;
+      allow read: if isStaff();
+    }
+
+    // بيانات عامة للمشروع يقرؤها نموذج التسجيل دون تسجيل دخول
+    match /public/{pid} {
+      allow read: if true;
+      allow write: if canManage(pid);
+    }
+
+    // طلبات التسجيل العامة: يرسلها أي شخص ما دام التسجيل مفتوحاً، ويراجعها الفريق
+    match /registrations/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'field', 'city', 'regNo', 'contactName', 'phone', 'email', 'notes', 'projectId', 'status', 'createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 1 && request.resource.data.name.size() < 200
+        && request.resource.data.phone is string && request.resource.data.phone.size() < 20
+        && request.resource.data.email is string && request.resource.data.email.size() < 130
+        && request.resource.data.notes is string && request.resource.data.notes.size() < 1100
+        && request.resource.data.status == 'new'
+        && exists(/databases/$(database)/documents/public/$(request.resource.data.projectId))
+        && get(/databases/$(database)/documents/public/$(request.resource.data.projectId)).data.open == true;
+      allow read: if isStaff();
+      allow delete: if isStaff() || isTeam(resource.data.projectId);
+    }
+
+    // جدول التقارير: يضيفه مدير المشروع، ويحدّث الفريق حالته ورابطه
+    match /deliverables/{id} {
+      allow create: if canManage(request.resource.data.projectId);
+      allow update: if (canManage(resource.data.projectId) && sameProject())
+        || (isTeam(resource.data.projectId) && changedOnly(['status', 'link', 'notes', 'updatedAt', 'updatedBy']));
+    }
+  }
+}

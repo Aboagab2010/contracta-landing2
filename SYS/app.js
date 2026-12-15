@@ -1687,7 +1687,7 @@ function deliveriesView() {
   if (!myOrg()) return noOrg();
   const reqs = vis('requests').sort((a, b) => String(a.due).localeCompare(String(b.due)));
   const subs = vis('submissions').sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
-  const target = x => { const c = {requests: S.data.requests, tasks: S.data.tasks, actions: S.data.actions}[x.targetCol]; const t = c && c.find(y => y.id === x.targetId); return t ? t.title : '—'; };
+  const target = x => { if (x.targetCol === 'general') return 'تسليم عام'; const c = {requests: S.data.requests, tasks: S.data.tasks, actions: S.data.actions}[x.targetCol]; const t = c && c.find(y => y.id === x.targetId); return t ? t.title : '—'; };
   return `<div class="head"><div><h1>التسليمات</h1><p>التسليمات المطلوبة من ${esc(myOrg())} وحالة مراجعتها</p></div><div class="tools"><button class="btn pri" data-act="submit">رفع تسليم</button></div></div>
   <section class="panel"><h2>التسليمات المطلوبة</h2>${reqs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الحالة</th><th>آخر ملاحظة</th><th></th></tr></thead><tbody>
   ${reqs.map(q => { const last = subsOf('requests', q.id)[0]; return `<tr><td><b>${esc(q.title)}</b>${q.details ? `<br><small class="muted">${esc(q.details)}</small>` : ''}</td><td class="n">${dueTxt(q.due, reqSt(q) === 'accepted')}</td><td>${subTag(reqSt(q))}</td><td>${last && last.reviewNote ? esc(last.reviewNote) : '—'}</td><td class="acts">${reqSt(q) !== 'accepted' ? `<button class="btn sm${reqSt(q) === 'submitted' ? '' : ' pri'}" data-act="submit" data-col="requests" data-id="${esc(q.id)}">${reqSt(q) === 'open' ? 'رفع التسليم' : 'رفع نسخة جديدة'}</button>` : ''}</td></tr>`; }).join('')}
@@ -1697,8 +1697,7 @@ function deliveriesView() {
   </tbody></table></div>` : empty('لم ترفعوا أي تسليم بعد')}</section>`;
 }
 async function submitDelivery(col, id) {
-  const opts = [...vis('requests').filter(q => reqSt(q) !== 'accepted').map(q => ['requests:' + q.id, 'تسليم مطلوب: ' + q.title]), ...vis('tasks').filter(t => t.status !== 'done').map(t => ['tasks:' + t.id, 'مهمة: ' + t.title]), ...vis('actions').filter(a => a.status !== 'done').map(a => ['actions:' + a.id, 'إجراء: ' + a.title])];
-  if (!opts.length) { toast('لا توجد بنود مفتوحة لربط التسليم بها', 'err'); return; }
+  const opts = [...vis('requests').filter(q => reqSt(q) !== 'accepted').map(q => ['requests:' + q.id, 'تسليم مطلوب: ' + q.title]), ...vis('tasks').filter(t => t.status !== 'done').map(t => ['tasks:' + t.id, 'مهمة: ' + t.title]), ...vis('actions').filter(a => a.status !== 'done').map(a => ['actions:' + a.id, 'إجراء: ' + a.title]), ['general:', 'تسليم عام (غير مرتبط بطلب)']];
   const cur = col && id ? col + ':' + id : opts[0][0], curT = (opts.find(o => o[0] === cur) || opts[0])[1].replace(/^[^:]+:\s*/, '');
   const v = await formModal({title: 'رفع تسليم', submit: 'إرسال للمراجعة', values: {target: cur, title: curT}, fields: [
     {k: 'target', label: 'مرتبط بـ', type: 'select', req: true, options: opts, wide: true},
@@ -1706,11 +1705,13 @@ async function submitDelivery(col, id) {
     {k: 'link', label: 'رابط الملف', type: 'url', req: true, wide: true, hint: 'ارفع الملف على Google Drive أو OneDrive، وفعّل المشاركة «لأي شخص لديه الرابط»، ثم الصق الرابط هنا'},
     {k: 'note', label: 'ملاحظات للمراجع', type: 'textarea', wide: true}]});
   if (!v) return;
-  if (!/^https?:\/\//i.test(v.link)) { toast('الرابط يجب أن يبدأ بـ https://', 'err'); return; }
-  const [tc, tid] = v.target.split(':'), tgt = findIn(tc, tid); if (!tgt) return;
+  if (!/^https?:\/\//i.test(v.link)) { toast('الرابط يجب أن يبدأ بـ \u2066https://\u2069', 'err'); return; }
+  const [tc, tid] = v.target.split(':');
+  const tgt = tc === 'general' ? {projectId: (visibleProjects()[0] || {}).id || S.me.projectId, org: myOrg()} : findIn(tc, tid);
+  if (!tgt || !tgt.projectId) { toast('تعذّر تحديد المشروع، تواصلوا مع مدير المشروع', 'err'); return; }
   const p = proj(tgt.projectId);
   await run(async () => {
-    await B().add('submissions', {projectId: tgt.projectId, org: tgt.org, targetCol: tc, targetId: tid, title: v.title, link: v.link, note: v.note, status: 'submitted', submittedBy: S.me.id, submittedByName: S.me.name, submittedAt: nowISO(), access: p ? projAccess(p) : []});
+    await B().add('submissions', {projectId: tgt.projectId, org: tgt.org || myOrg(), targetCol: tc, targetId: tid, title: v.title, link: v.link, note: v.note, status: 'submitted', submittedBy: S.me.id, submittedByName: S.me.name, submittedAt: nowISO(), access: p ? projAccess(p) : []});
     if (tc === 'requests') await B().update('requests', tid, {status: 'submitted', updatedAt: nowISO(), updatedBy: S.me.id});
   }, 'أُرسل التسليم للمراجعة');
 }
@@ -1746,7 +1747,7 @@ function projPartners(p, m, can) {
     const subs = S.data.submissions.filter(x => x.projectId === p.id && x.org === o).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
     const pend = subs.filter(x => x.status === 'submitted'), users = S.data.users.filter(u => u.role === 'partner' && (u.org || '').trim() === o);
     const lateN = [...ts.filter(x => x.status !== 'done' && x.dueDate < t0), ...as.filter(x => x.status !== 'done' && x.dueDate < t0), ...reqs.filter(x => reqSt(x) !== 'accepted' && x.due < t0)].length;
-    const target = x => { const c = {requests: S.data.requests, tasks: S.data.tasks, actions: S.data.actions}[x.targetCol]; const t = c && c.find(y => y.id === x.targetId); return t ? t.title : '—'; };
+    const target = x => { if (x.targetCol === 'general') return 'تسليم عام'; const c = {requests: S.data.requests, tasks: S.data.tasks, actions: S.data.actions}[x.targetCol]; const t = c && c.find(y => y.id === x.targetId); return t ? t.title : '—'; };
     return `<section class="panel porg"><h2><span>${icon('team')} ${esc(o)} <small class="muted" style="font-weight:400">${users.map(u => esc(u.name)).join('، ') || 'لا يوجد مستخدم مرتبط'}</small></span>${can ? `<button class="btn sm pri" data-act="add-req" data-id="${esc(p.id)}" data-org="${esc(o)}">طلب تسليم جديد</button>` : ''}</h2>
     <div class="kpis"><div class="kpi"><small>مهام وإجراءات مفتوحة</small><b>${ts.filter(x => x.status !== 'done').length + as.filter(x => x.status !== 'done').length}</b><span>من ${ts.length + as.length}</span></div><div class="kpi${lateN ? ' warn' : ''}"><small>متأخرة</small><b>${lateN}</b><span>مهام وتسليمات</span></div><div class="kpi${pend.length ? ' warn' : ''}"><small>بانتظار مراجعتك</small><b>${pend.length}</b><span>تسليم</span></div><div class="kpi"><small>تسليمات مقبولة</small><b>${subs.filter(x => x.status === 'accepted').length}</b><span>من ${reqs.length} مطلوب</span></div></div>
     ${pend.length ? `<h3 class="ksec">بانتظار المراجعة</h3><ul class="list">${pend.map(x => `<li><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><small>مرتبط بـ: ${esc(target(x))} · ${esc(x.submittedByName || '')} · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</li>`).join('')}</ul>` : ''}

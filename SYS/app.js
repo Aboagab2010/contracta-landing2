@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 const CHANGELOG = [
+  {v: '1.2.1', d: '2026-12-15', items: ['مدير المشروع يرى المشاريع التي يديرها أو هو عضو فيها فقط، ومدير المكتب والإدارة العليا يريان كل المشاريع']},
   {v: '1.2.0', d: '2026-12-15', items: ['شعار بلا خلفية بيضاء في القائمة الجانبية وصفحة الدخول', 'اسم المنصة: منصة إدارة المشاريع | Project Management Platform', 'رقم الإصدار وسجل التحديثات (هذه النافذة)', 'أيقونات وأرقام أكبر في الصف العلوي من لوحة المؤشرات', 'تحميل التحديثات الجديدة تلقائياً دون الحاجة إلى Ctrl+Shift+R']},
   {v: '1.1.0', d: '', items: ['بوابة خاصة للجهات الشريكة والجمعيات المستفيدة مع رفع التسليمات', 'إنشاء حساب للجمعية تلقائياً عند قبول تسجيلها', 'قسم مجمّع لتسليمات الجمعيات وتسميات عربية في سجل التغييرات', 'أيقونات خطية وحركات للبطاقات والتبويبات', 'أدوات القرار: قائمة القرارات، مصفوفة المحفظة، عبء الفريق، المهام المعطِّلة، محاكي ماذا لو، الـ14 يوماً، مسودة التقرير، اتجاه الصحة', 'استيراد المشاريع ومراحلها ومهامها من Excel', 'صورة مصغرة عند مشاركة رابط المنصة']},
   {v: '1.0.0', d: '', items: ['إطلاق المنصة: المشاريع والمراحل والمهام والمخاطر والإجراءات وتقارير الحالة', 'لوحة المؤشرات والملخص التنفيذي والتنبيهات والتوصيات الاستباقية', 'مخطط جانت ولوحة كانبان والتقويم والبحث السريع Ctrl+K', 'سجل الجمعيات والحضور والاجتماعات والتصدير إلى Excel وPDF']}
@@ -84,6 +85,7 @@ const S = {
 const role = () => (S.me && S.me.role) || '';
 const isPMO = () => role() === 'pmo';
 const isStaff = () => ['pmo', 'pm', 'exec'].includes(role());
+const seesAll = () => ['pmo', 'exec'].includes(role());
 const canCreateProject = () => isPMO();
 const canManage = p => !!p && (isPMO() || (role() === 'pm' && p.managerId === S.me.id));
 const canUpdateOwn = (item, key) => !!item && role() !== 'exec' && (item[key] === S.me.id || ((role() === 'partner' || role() === 'assoc') && !!item.org && item.org === (S.me.org || '').trim()));
@@ -91,7 +93,7 @@ const canWork = p => !!p && (canManage(p) || (role() === 'member' && (p.memberId
 const projAccess = p => [...new Set([p.managerId, ...(p.memberIds || [])].filter(Boolean))];
 
 /* ---------- البيانات المرئية ---------- */
-const visibleProjects = () => isStaff() ? S.data.projects : role() === 'assoc' ? S.data.projects.filter(p => p.id === S.me.projectId) : S.data.projects.filter(p => (p.memberIds || []).includes(S.me.id));
+const visibleProjects = () => seesAll() ? S.data.projects : role() === 'pm' ? S.data.projects.filter(p => p.managerId === S.me.id || (p.memberIds || []).includes(S.me.id)) : role() === 'assoc' ? S.data.projects.filter(p => p.id === S.me.projectId) : S.data.projects.filter(p => (p.memberIds || []).includes(S.me.id));
 const visibleIds = () => new Set(visibleProjects().map(p => p.id));
 const isPartner = () => role() === 'partner' || role() === 'assoc';
 const isAssoc = () => role() === 'assoc';
@@ -374,8 +376,16 @@ const FB = {
       listen('logs', F.query(F.collection(db, 'logs'), F.orderBy('at', 'desc'), F.limit(500)));
       listen('registrations', F.collection(db, 'registrations'));
     }
-    if (isStaff()) ['projects', ...CHILD].forEach(c => listen(c, F.collection(db, c)));
-    else if (r === 'partner') {
+    if (seesAll()) ['projects', ...CHILD].forEach(c => listen(c, F.collection(db, c)));
+    else if (r === 'pm') {
+      // مدير المشروع: مشاريعه التي يديرها أو هو عضو فيها فقط
+      const part = {a: [], b: []}, merge = () => { const m = new Map(); [...part.a, ...part.b].forEach(x => m.set(x.id, x)); S.data.projects = [...m.values()]; };
+      let got = 0;
+      [['a', F.where('managerId', '==', me)], ['b', F.where('memberIds', 'array-contains', me)]].forEach(([k, w]) => this.unsubs.push(F.onSnapshot(F.query(F.collection(db, 'projects'), w), snap => {
+        part[k] = snap.docs.map(d => ({id: d.id, ...d.data()})); merge(); if (++got >= 2) S.loaded.add('projects'); scheduleRender();
+      }, e => toast(errMsg(e), 'err'))));
+      CHILD.forEach(c => listen(c, F.query(F.collection(db, c), F.where('access', 'array-contains', me))));
+    } else if (r === 'partner') {
       listen('projects', F.query(F.collection(db, 'projects'), F.where('memberIds', 'array-contains', me)));
       CHILD.filter(c => !PARTNER_COLS.includes(c)).forEach(c => S.loaded.add(c));
       if (myOrg()) PARTNER_COLS.forEach(c => listen(c, F.query(F.collection(db, c), F.where('org', '==', myOrg()))));

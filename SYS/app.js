@@ -2,6 +2,19 @@
 (() => {
 'use strict';
 const CFG = window.PMO_CONFIG || {};
+const LOGO_L = CFG.logoLight || CFG.logo || '';
+/* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
+const APP_VERSION = '1.2.0';
+const CHANGELOG = [
+  {v: '1.2.0', d: '2026-12-15', items: ['شعار بلا خلفية بيضاء في القائمة الجانبية وصفحة الدخول', 'اسم المنصة: منصة إدارة المشاريع | Project Management Platform', 'رقم الإصدار وسجل التحديثات (هذه النافذة)', 'أيقونات وأرقام أكبر في الصف العلوي من لوحة المؤشرات', 'تحميل التحديثات الجديدة تلقائياً دون الحاجة إلى Ctrl+Shift+R']},
+  {v: '1.1.0', d: '', items: ['بوابة خاصة للجهات الشريكة والجمعيات المستفيدة مع رفع التسليمات', 'إنشاء حساب للجمعية تلقائياً عند قبول تسجيلها', 'قسم مجمّع لتسليمات الجمعيات وتسميات عربية في سجل التغييرات', 'أيقونات خطية وحركات للبطاقات والتبويبات', 'أدوات القرار: قائمة القرارات، مصفوفة المحفظة، عبء الفريق، المهام المعطِّلة، محاكي ماذا لو، الـ14 يوماً، مسودة التقرير، اتجاه الصحة', 'استيراد المشاريع ومراحلها ومهامها من Excel', 'صورة مصغرة عند مشاركة رابط المنصة']},
+  {v: '1.0.0', d: '', items: ['إطلاق المنصة: المشاريع والمراحل والمهام والمخاطر والإجراءات وتقارير الحالة', 'لوحة المؤشرات والملخص التنفيذي والتنبيهات والتوصيات الاستباقية', 'مخطط جانت ولوحة كانبان والتقويم والبحث السريع Ctrl+K', 'سجل الجمعيات والحضور والاجتماعات والتصدير إلى Excel وPDF']}
+];
+function showChangelog() {
+  openModal(`<h3>سجل التحديثات</h3><p class="muted" style="margin-top:0">الإصدار الحالي <b dir="ltr">v${APP_VERSION}</b></p>
+  <div class="clog">${CHANGELOG.map((c, k) => `<section${k === 0 ? ' class="cur"' : ''}><h4><span class="tag${k === 0 ? ' gold' : ''}" dir="ltr">v${c.v}</span>${c.d ? ` <small class="muted">${fmtD(c.d)}</small>` : ''}${k === 0 ? ' <small class="c-green">الحالي</small>' : ''}</h4><ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('')}</div>
+  <div class="mact"><button class="btn" data-close>إغلاق</button></div>`, null, true);
+}
 const TH = Object.assign({svAmber:-5, svRed:-15, cpiAmber:0.95, cpiRed:0.85, endingSoonDays:14, staleDays:14}, CFG.thresholds || {});
 const CUR = CFG.currency || 'ر.س';
 const SDK = CFG.firebaseSdkVersion || '10.14.1';
@@ -559,7 +572,7 @@ function btnIcon(act) {
   if (/^(add-|new-)/.test(act)) return 'plus';
   if (/^(edit-|my-profile)/.test(act)) return act === 'my-profile' ? 'user' : 'edit';
   if (/^del-/.test(act)) return 'trash';
-  return {'invite-org': 'user', 'bulk-req': 'upload', submit: 'upload', 'rev-ok': 'check', 'rev-back': 'info', remind: 'msg', logout: 'out', 'import-orgs': 'upload', 'import-seed': 'upload', 'import-projects': 'upload', 'reg-link': 'link', promote: 'arrowup', scores: 'target', att: 'team', 'done-action': 'check', 'reg-accept': 'check', 'send-wa': 'msg', 'demo-reset': 'clock', 'view-report': 'report', 'view-meet': 'report'}[act] || '';
+  return {'invite-org': 'user', 'bulk-req': 'upload', submit: 'upload', 'rev-ok': 'check', 'rev-back': 'info', remind: 'msg', logout: 'out', 'import-orgs': 'upload', 'import-seed': 'upload', 'import-projects': 'upload', 'reg-link': 'link', promote: 'arrowup', scores: 'target', att: 'team', 'done-action': 'check', 'reg-accept': 'check', 'send-wa': 'msg', 'demo-reset': 'clock', 'view-report': 'report', 'view-meet': 'report', changelog: 'history'}[act] || '';
 }
 function decorate(root) {
   $$('button[data-act], a.btn', root).forEach(b => {
@@ -623,9 +636,9 @@ function shell(r, content) {
   const links = (isPartner() ? PNAV : NAV).filter(n => !n[2] || n[2]()).map(([k, l]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(NAVI[k])}<span>${l}</span>${k === 'alerts' && nAlerts ? `<span class="cnt" aria-label="${nAlerts} تنبيهات عالية">${nAlerts}</span>` : ''}${k === 'deliveries' && nRet ? `<span class="cnt" aria-label="${nRet} تسليمات معادة">${nRet}</span>` : ''}</a>`).join('');
 
   const demo = S.mode === 'demo' ? `<div class="demo noprint"><b>وضع تجريبي</b><span>البيانات نموذجية ومحفوظة في هذا المتصفح فقط. لتشغيله فعلياً أضف إعدادات Firebase في config.js.</span><button class="btn sm" data-act="demo-reset">إعادة البيانات النموذجية</button></div>` : '';
-  return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${CFG.logo ? `<div class="logocard"><img src="${esc(CFG.logo)}" alt="${esc(CFG.orgName || '')}"></div>` : ''}<b>${isAssoc() ? 'بوابة الجمعية' : isPartner() ? 'بوابة الجهات الشريكة' : esc(CFG.appName || 'مكتب إدارة المشاريع')}</b><small>${esc(isPartner() ? myOrg() : CFG.orgName || '')}</small></div>
+  return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${LOGO_L ? `<img class="logo-plain" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : ''}<b>${isAssoc() ? 'بوابة الجمعية' : isPartner() ? 'بوابة الجهات الشريكة' : esc(CFG.appName || 'منصة إدارة المشاريع')}</b><small${isPartner() ? '' : ' class="en" dir="ltr"'}>${esc(isPartner() ? myOrg() : CFG.appNameEn || CFG.orgName || '')}</small></div>
   <nav id="sidenav" aria-label="القائمة الرئيسية">${links}</nav>
-  <div class="me"><div><b>${esc(S.me.name)}</b><small>${esc(ROLES[role()] || '')}${S.me.org ? ' · ' + esc(S.me.org) : ''}</small></div><button data-act="my-profile">ملفي</button><button data-act="logout">${S.mode === 'demo' ? 'تبديل المستخدم' : 'تسجيل الخروج'}</button></div></aside>
+  <div class="me"><div><b>${esc(S.me.name)}</b><small>${esc(ROLES[role()] || '')}${S.me.org ? ' · ' + esc(S.me.org) : ''}</small></div><button data-act="my-profile">ملفي</button><button data-act="logout">${S.mode === 'demo' ? 'تبديل المستخدم' : 'تسجيل الخروج'}</button><button class="ver" data-act="changelog" title="سجل التحديثات">الإصدار <span dir="ltr">v${APP_VERSION}</span></button></div></aside>
   <main id="main" tabindex="-1"><div class="topbar noprint"><button class="search" data-act="palette" aria-keyshortcuts="Control+K">${icon('search')}<span>ابحث أو أضف بسرعة…</span><kbd>Ctrl K</kbd></button></div>${demo}<div class="view${S.ui.anim ? ' enter' : ''}">${content}</div></main></div>`;
 }
 
@@ -682,7 +695,7 @@ function motionFx(app, pageKey) {
 
 /* ---------- الدخول ---------- */
 function loginView() {
-  const art = `<div class="art">${CFG.logo ? `<div class="logocard big"><img src="${esc(CFG.logo)}" alt="${esc(CFG.orgName || '')}"></div>` : ''}<h1>${esc(CFG.appName || 'نظام إدارة مكتب المشاريع')}</h1><p>متابعة المشاريع والمهام والمخاطر والميزانيات في مكان واحد، مع تنبيهات مبكرة وتقارير حالة وملخص تنفيذي للإدارة.</p></div>`;
+  const art = `<div class="art">${LOGO_L ? `<img class="logo-plain big" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : ''}<h1>${esc(CFG.appName || 'منصة إدارة المشاريع')}</h1>${CFG.appNameEn ? `<p class="en" dir="ltr">${esc(CFG.appNameEn)}</p>` : ''}<small class="ver-l" dir="ltr">v${APP_VERSION}</small><p>متابعة المشاريع والمهام والمخاطر والميزانيات في مكان واحد، مع تنبيهات مبكرة وتقارير حالة وملخص تنفيذي للإدارة.</p></div>`;
   if (S.mode === 'demo') {
     const us = S.data.users.filter(u => u.role !== 'pending');
     return `<div class="login">${art}<div class="form"><div class="lbox"><h2>تجربة النظام</h2><p class="muted">وضع تجريبي ببيانات نموذجية. اختر مستخدماً لترى النظام بصلاحيات دوره.</p>
@@ -768,12 +781,12 @@ function dashboardView() {
   const withPhases = P.active.filter(p => (p.phases || []).length);
   const inds = P.active.flatMap(p => indsOf(p.id).filter(i => +i.target > 0).sort((a, b) => (+a.code || 0) - (+b.code || 0))).slice(0, 8);
   return `<div class="head"><div><h1>لوحة المؤشرات</h1><p>${P.active.length === 1 ? esc(P.active[0].name) + ' · ' : ''}حتى ${fmtD(todayStr())} · اضغط أي رقم لعرض تفاصيله</p></div></div>
-  <div class="kpis">
-    <button class="kpi ring-k" data-act="drill" data-k="progress">${ring(P.avg, 56)}<span><small>الإنجاز الفعلي</small><b>${pct(P.avg)}</b><span>المخطط ${pct(avg(P.active.map(p => M(p).planned)) || 0)}</span></span></button>
-    ${P.budget > 0 ? `<div class="kpi"><small>المصروف من الميزانية</small><b>${pct(P.spent / P.budget * 100)}</b><span>${money(P.spent)} من ${money(P.budget)}</span></div>` : `<button class="kpi${lateActs.length ? ' warn' : ''}" data-act="drill" data-k="acts"><small>${icon('actions', 'sm')}إجراءات مفتوحة</small><b>${openActs.length}</b><span>${lateActs.length} متأخرة</span></button>`}
-    <button class="kpi${P.overdue.length ? ' warn' : ''}" data-act="drill" data-k="overdue"><small>${icon('clock', 'sm')}مهام متأخرة</small><b>${P.overdue.length}</b><span>في المشاريع النشطة</span></button>
-    <button class="kpi${P.high.length ? ' warn' : ''}" data-act="drill" data-k="risks"><small>${icon('risk', 'sm')}مخاطر عالية مفتوحة</small><b>${P.high.length}</b><span>من ${P.openRisks.length} مفتوحة</span></button>
-    <button class="kpi" data-act="drill" data-k="upcoming"><small>${icon('cal', 'sm')}استحقاقات 14 يوماً</small><b>${up.length}</b><span>تقارير وفعاليات ومعالم</span></button>
+  <div class="kpis dk">
+    <button class="kpi ring-k" data-act="drill" data-k="progress">${ring(P.avg, 78)}<span><small>الإنجاز الفعلي</small><b>${pct(P.avg)}</b><span>المخطط ${pct(avg(P.active.map(p => M(p).planned)) || 0)}</span></span></button>
+    ${P.budget > 0 ? `<div class="kpi has-ic">${icon('wallet', 'kico')}<small>المصروف من الميزانية</small><b>${pct(P.spent / P.budget * 100)}</b><span>${money(P.spent)} من ${money(P.budget)}</span></div>` : `<button class="kpi has-ic${lateActs.length ? ' warn' : ''}" data-act="drill" data-k="acts">${icon('actions', 'kico')}<small>إجراءات مفتوحة</small><b>${openActs.length}</b><span>${lateActs.length} متأخرة</span></button>`}
+    <button class="kpi has-ic${P.overdue.length ? ' warn' : ''}" data-act="drill" data-k="overdue">${icon('alarm', 'kico')}<small>مهام متأخرة</small><b>${P.overdue.length}</b><span>في المشاريع النشطة</span></button>
+    <button class="kpi has-ic${P.high.length ? ' warn' : ''}" data-act="drill" data-k="risks">${icon('risk', 'kico')}<small>مخاطر عالية مفتوحة</small><b>${P.high.length}</b><span>من ${P.openRisks.length} مفتوحة</span></button>
+    <button class="kpi has-ic" data-act="drill" data-k="upcoming">${icon('cal', 'kico')}<small>استحقاقات 14 يوماً</small><b>${up.length}</b><span>تقارير وفعاليات ومعالم</span></button>
   </div>
   ${inds.length ? `<section class="panel" style="margin-bottom:16px"><h2>المؤشرات الرئيسية ${P.active.length === 1 ? `<a href="#project-${esc(P.active[0].id)}" data-act="ptab-kpis" data-id="${esc(P.active[0].id)}">كل المؤشرات</a>` : ''}</h2>${kpiGrid(inds)}</section>` : ''}
   <div class="grid g2">
@@ -1631,7 +1644,7 @@ function registerView(pid) {
     S.pub[pid] = null;
     Promise.resolve(B().publicInfo(pid)).then(x => { S.pub[pid] = x || false; render(); }).catch(() => { S.pub[pid] = false; render(); });
   }
-  const art = `<div class="art">${CFG.logo ? `<div class="logocard big"><img src="${esc(CFG.logo)}" alt="${esc(CFG.orgName || '')}"></div>` : ''}<h1>${esc(info && info.title || 'التسجيل')}</h1><p>نموذج تسجيل الجمعيات. تُراجع الطلبات وفق شروط الأهلية ومعايير القبول، ويُبلَّغ الممثل بالنتيجة.</p></div>`;
+  const art = `<div class="art">${LOGO_L ? `<img class="logo-plain big" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : ''}<h1>${esc(info && info.title || 'التسجيل')}</h1><p>نموذج تسجيل الجمعيات. تُراجع الطلبات وفق شروط الأهلية ومعايير القبول، ويُبلَّغ الممثل بالنتيجة.</p></div>`;
   let body;
   if (!info) body = info === false ? '<h2>التسجيل غير متاح</h2><p class="muted">الرابط غير صحيح أو أُغلق التسجيل.</p>' : '<p class="muted">جارٍ التحميل…</p>';
   else if (!info.open) body = '<h2>أُغلق التسجيل</h2><p class="muted">شكراً لاهتمامكم، انتهت فترة التسجيل.</p>';
@@ -2463,6 +2476,7 @@ const ACT = {
   },
   'dq-more': d => { S.ui[d.k] = !S.ui[d.k]; render(); },
   'goto-ptab': d => { S.ui.ptab = d.tab; if (location.hash === '#project-' + d.id) render(); else location.hash = 'project-' + d.id; },
+  changelog: () => showChangelog(),
   ptab: d => { const o = $('.tabs button.on'); S.ui.pillFrom = o ? {x: o.offsetLeft, y: o.offsetTop, w: o.offsetWidth, h: o.offsetHeight} : null; S.ui.ptab = d.id; render(); },
   'add-project': () => saveProject(null),
   'edit-project': d => saveProject(proj(d.id)),

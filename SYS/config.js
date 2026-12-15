@@ -6,9 +6,11 @@
   2) adminEmails: من يسجّل بأحد هذه الإيميلات يصبح مدير مكتب المشاريع تلقائياً. القائمة نفسها مكتوبة في firestore.rules.
 */
 window.PMO_CONFIG = {
-  appName: 'مكتب إدارة المشاريع',
+  appName: 'منصة إدارة المشاريع',
+  appNameEn: 'Project Management Platform',
   orgName: 'كونتراكت',
-  logo: 'logo.svg', // ملف الشعار بجانب index.html
+  logo: 'logo.svg', // الشعار الملون: للطباعة والتقارير
+  logoLight: 'logo-white.svg', // الشعار الأبيض: للقائمة الجانبية وصفحة الدخول
 
   firebase: {
     apiKey: "AIzaSyDt3pXYUJWMcG9pxHZJ7xPOGM2nWGCgRXg",

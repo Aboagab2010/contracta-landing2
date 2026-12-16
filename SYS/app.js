@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 const CHANGELOG = [
+  {v: '1.4.1', d: '2026-12-16', items: ['التاريخ الميلادي والهجري والساعة في صف واحد أعلى الصفحة بدل القائمة الجانبية', 'سلة المحذوفات تظهر لمدير مكتب المشاريع فقط']},
   {v: '1.4.0', d: '2026-12-16', items: ['سلة المحذوفات: كل ما يُحذف يُنقل إليها ويمكن استعادته خلال 30 يوماً، والمشروع يُستعاد بكل بنوده', 'زر «تراجع» يظهر بعد حذف أي عنصر لإلغاء الحذف فوراً', 'تنزيل تقارير الحالة بصيغة PDF مباشرة', 'أرشيف الإصدارات: فتح أي إصدار سابق من هذه النافذة', 'ساعات عمل كل مستخدم خلال اليوم بمخطط بياني في صفحة المستخدمين (لمدير المكتب)']},
   {v: '1.3.0', d: '2026-12-16', items: ['روابط الملفات والمستندات في بطاقة المهمة (رابط أو أكثر)، وتظهر تحت اسم المهمة في الخطة وقائمة المهام ولوحة كانبان وبوابة الجهات', 'التاريخ والوقت أعلى بطاقة المستخدم: اليوم والشهر كتابة، والتاريخ الميلادي، والتاريخ الهجري، والساعة بالثواني']},
   {v: '1.2.4', d: '2026-12-16', items: ['ترتيب منطقة الشعار في القائمة الجانبية، ومحاذاة الاسم الإنجليزي ليطابق عرض الاسم العربي']},
@@ -388,7 +389,7 @@ const FB = {
     if (r === 'pmo') {
       listen('trash', F.collection(db, 'trash'));
       listen('activity', F.query(F.collection(db, 'activity'), F.where('date', '>=', addDays(todayStr(), -31))));
-    } else if (r === 'pm') listen('trash', F.query(F.collection(db, 'trash'), F.where('deletedBy', '==', me)));
+    }
     if (seesAll()) ['projects', ...CHILD].forEach(c => listen(c, F.collection(db, c)));
     else if (r === 'pm') {
       // مدير المشروع: مشاريعه التي يديرها أو هو عضو فيها فقط
@@ -677,7 +678,7 @@ function heatMap(risks) {
 /* ---------- التوجيه والإطار ---------- */
 const NAV = [
   ['dashboard', 'لوحة المؤشرات'], ['executive', 'الملخص التنفيذي'], ['calendar', 'التقويم'], ['projects', 'المشاريع'], ['tasks', 'المهام والمعالم'],
-  ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['alerts', 'التنبيهات'], ['reports', 'تقارير الحالة'], ['users', 'المستخدمون', () => isPMO()], ['trash', 'سلة المحذوفات', () => isPMO() || role() === 'pm']
+  ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['alerts', 'التنبيهات'], ['reports', 'تقارير الحالة'], ['users', 'المستخدمون', () => isPMO()], ['trash', 'سلة المحذوفات', () => isPMO()]
 ];
 const PNAV = [['portal', 'بوابتي'], ['ptasks', 'المهام المطلوبة'], ['deliveries', 'التسليمات'], ['calendar', 'التقويم']];
 Object.assign(NAVI, {portal: 'grid', ptasks: 'tasks', deliveries: 'upload'});
@@ -700,8 +701,8 @@ function shell(r, content) {
   const demo = S.mode === 'demo' ? `<div class="demo noprint"><b>وضع تجريبي</b><span>البيانات نموذجية ومحفوظة في هذا المتصفح فقط. لتشغيله فعلياً أضف إعدادات Firebase في config.js.</span><button class="btn sm" data-act="demo-reset">إعادة البيانات النموذجية</button></div>` : '';
   return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${LOGO_L ? `<img class="logo-plain" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : ''}<div class="bname"><b>${isAssoc() ? 'بوابة الجمعية' : isPartner() ? 'بوابة الجهات الشريكة' : esc(CFG.appName || 'منصة إدارة المشاريع')}</b><small${isPartner() ? '' : ' class="en" dir="ltr"'}>${esc(isPartner() ? myOrg() : CFG.appNameEn || CFG.orgName || '')}</small></div></div>
   <nav id="sidenav" aria-label="القائمة الرئيسية">${links}</nav>
-  <div class="me"><div class="clock" aria-label="التاريخ والوقت"><b class="ck-day"></b><span class="ck-g"></span><span class="ck-h"></span><span class="ck-t"><span class="ck-hms" dir="ltr"></span><small class="ck-ap"></small></span></div><div><b>${esc(S.me.name)}</b><small>${esc(ROLES[role()] || '')}${S.me.org ? ' · ' + esc(S.me.org) : ''}</small></div><button data-act="my-profile">ملفي</button><button data-act="logout">${S.mode === 'demo' ? 'تبديل المستخدم' : 'تسجيل الخروج'}</button><button class="ver" data-act="changelog" title="سجل التحديثات">الإصدار <span dir="ltr">v${APP_VERSION}</span></button></div></aside>
-  <main id="main" tabindex="-1"><div class="topbar noprint"><button class="search" data-act="palette" aria-keyshortcuts="Control+K">${icon('search')}<span>ابحث أو أضف بسرعة…</span><kbd>Ctrl K</kbd></button></div>${demo}<div class="view${S.ui.anim ? ' enter' : ''}">${content}</div></main></div>`;
+  <div class="me"><div><b>${esc(S.me.name)}</b><small>${esc(ROLES[role()] || '')}${S.me.org ? ' · ' + esc(S.me.org) : ''}</small></div><button data-act="my-profile">ملفي</button><button data-act="logout">${S.mode === 'demo' ? 'تبديل المستخدم' : 'تسجيل الخروج'}</button><button class="ver" data-act="changelog" title="سجل التحديثات">الإصدار <span dir="ltr">v${APP_VERSION}</span></button></div></aside>
+  <main id="main" tabindex="-1"><div class="topbar noprint"><div class="clock" aria-label="التاريخ والوقت"><span class="ck-i">${icon('cal', 'sm')}<b class="ck-day"></b></span><span class="ck-g"></span><span class="ck-h"></span><span class="ck-t">${icon('clock', 'sm')}<span class="ck-hms" dir="ltr"></span><small class="ck-ap"></small></span></div><button class="search" data-act="palette" aria-keyshortcuts="Control+K">${icon('search')}<span>ابحث أو أضف بسرعة…</span><kbd>Ctrl K</kbd></button></div>${demo}<div class="view${S.ui.anim ? ' enter' : ''}">${content}</div></main></div>`;
 }
 
 const SKEL = `<div class="layout skel" aria-busy="true" aria-label="جارٍ التحميل"><aside class="side"><i class="sk" style="height:70px;background:#ffffff22"></i>${'<i class="sk" style="height:34px;background:#ffffff18"></i>'.repeat(7)}</aside><main><i class="sk" style="height:40px;width:40%"></i><div class="kpis" style="margin-top:20px">${'<i class="sk" style="height:96px"></i>'.repeat(5)}</div><i class="sk" style="height:300px"></i></main></div>`;
@@ -717,7 +718,7 @@ function render() {
   if (r.v === 'register') { app.innerHTML = registerView(r.id); return; }
   if (!S.me) { app.innerHTML = loginView(); return; }
   if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(role())) { app.innerHTML = pendingView(); return; }
-  const V = isPartner() ? {portal: portalView, ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView} : {dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() || role() === 'pm' ? trashView() : dashboardView()};
+  const V = isPartner() ? {portal: portalView, ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView} : {dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView()};
   const key = r.v + (r.id || '') + (r.v === 'project' ? S.ui.ptab : '');
   S.ui.anim = key !== S.ui.lastKey; S.ui.lastKey = key;
   app.innerHTML = shell(r, (V[r.v] || (isPartner() ? portalView : dashboardView))());
@@ -835,7 +836,7 @@ function purgeOldTrash() {
 function trashView() {
   const list = S.data.trash.slice().sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)));
   const age = t => diffDays(todayStr(), (t.deletedAt || '').slice(0, 10));
-  return `<div class="head"><div><h1>سلة المحذوفات</h1><p>${isPMO() ? 'كل ما حُذف من المنصة' : 'ما حذفته أنت'}. يبقى العنصر هنا ${TRASH_DAYS} يوماً ثم يُحذف نهائياً.</p></div></div>
+  return `<div class="head"><div><h1>سلة المحذوفات</h1><p>كل ما حُذف من المنصة. يبقى العنصر هنا ${TRASH_DAYS} يوماً ثم يُحذف نهائياً.</p></div></div>
   <section class="panel">${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>العنصر</th><th>النوع</th><th>المشروع</th><th>حذفه</th><th>تاريخ الحذف</th><th>يُحذف نهائياً بعد</th><th></th></tr></thead><tbody>
   ${list.map(t => `<tr><td><b>${esc(t.title || '—')}</b>${(t.kids || []).length ? `<br><small class="muted">ومعه ${t.kids.length} بنداً تابعاً</small>` : ''}</td><td>${esc(COLL[t.col] || t.col)}</td><td>${esc(t.col === 'projects' ? '—' : t.projectName || '—')}</td><td>${esc(t.byName || userName(t.deletedBy))}</td>
   <td class="n">${t.deletedAt ? new Date(t.deletedAt).toLocaleString('en-GB', {dateStyle: 'short', timeStyle: 'short'}) : ''}</td><td class="n">${Math.max(0, TRASH_DAYS - age(t))} يوماً</td>

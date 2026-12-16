@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.2.4';
+const APP_VERSION = '1.3.0';
 const CHANGELOG = [
+  {v: '1.3.0', d: '2026-12-16', items: ['روابط الملفات والمستندات في بطاقة المهمة (رابط أو أكثر)، وتظهر تحت اسم المهمة في الخطة وقائمة المهام ولوحة كانبان وبوابة الجهات', 'التاريخ والوقت أعلى بطاقة المستخدم: اليوم والشهر كتابة، والتاريخ الميلادي، والتاريخ الهجري، والساعة بالثواني']},
   {v: '1.2.4', d: '2026-12-16', items: ['ترتيب منطقة الشعار في القائمة الجانبية، ومحاذاة الاسم الإنجليزي ليطابق عرض الاسم العربي']},
   {v: '1.2.3', d: '2026-12-16', items: ['الضغط على أي تنبيه ينقلك إلى موضعه داخل المشروع مباشرة ويُبرزه: المهمة في مرحلتها، أو الخطر، أو الإجراء، أو التقرير، أو الفعالية، أو التسليم', 'أرقام بطاقات لوحة المؤشرات تعود لحجمها الكامل دائماً بعد حركة العدّاد']},
   {v: '1.2.2', d: '2026-12-15', items: ['إصلاح: مدير المشروع لا يرى مهام مشروعه بعد تغيير مدير المشروع', 'إصلاح تلقائي لصلاحيات بنود المشاريع عند دخول مدير المكتب', 'إصلاح: الأرقام صغيرة في بطاقات لوحة المؤشرات عند أول تحميل']},
@@ -73,7 +74,7 @@ const SUBST = {submitted: 'بانتظار المراجعة', accepted: 'مقبو
 const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations'];
 const MTYPE = {team:'اجتماع الفريق', steering:'لجنة التوجيه', partner:'مع الجهة الشريكة', other:'أخرى'};
 const COLL = {requests:'تسليم مطلوب', submissions:'تسليم', projects:'مشروع', tasks:'مهمة', risks:'خطر / قضية', actions:'إجراء', reports:'تقرير حالة', wps:'حزمة عمل', indicators:'مؤشر', events:'فعالية', orgs:'جمعية', deliverables:'تقرير مجدول', logframe:'الإطار المنطقي', meetings:'اجتماع', users:'مستخدم'};
-const KEYL = {status:'الحالة', progress:'الإنجاز', title:'العنوان', name:'الاسم', dueDate:'الاستحقاق', startDate:'البداية', endDate:'النهاية', assigneeId:'المسؤول', ownerId:'المسؤول', managerId:'مدير المشروع', memberIds:'الفريق', stage:'المرحلة', note:'ملاحظات', notes:'ملاحظات', phaseId:'المرحلة', role:'الدور', achieved:'المحقق', target:'المستهدف', attended:'الحضور', invited:'المدعوون', attendees:'الحاضرون', date:'التاريخ', due:'موعد التسليم', mitigation:'خطة المعالجة', probability:'الاحتمال', impact:'الأثر', knowPre:'المعرفي القبلي', knowPost:'المعرفي البعدي', readyPre:'الجاهزية القبلي', readyPost:'الجاهزية البعدي', unitDone:'الوحدة', sessionDone:'الجلسة', offerSubmitted:'العرض', awarded:'الترسية', budget:'الميزانية', spent:'المصروف', phases:'المراحل', milestone:'معلم', weight:'الوزن', link:'الرابط', regOpen:'التسجيل العام', phone:'الجوال', foundationDone:'أتمت التأسيس', accountEmail:'بريد حساب الجمعية', invitedAt:'تاريخ الدعوة', attN:'فعاليات مدعوة إليها', attA:'فعاليات حضرتها', org:'الجهة', details:'التفاصيل', link:'الرابط', reviewNote:'ملاحظة المراجعة', field:'المجال', city:'المحافظة', contactName:'الممثل', email:'البريد', regNo:'رقم الترخيص', opportunity:'المنافسة', docsLink:'رابط المستندات', type:'النوع', presenter:'المقدم', source:'المصدر', code:'الرمز', description:'الوصف', sponsor:'الجهة الراعية', priority:'الأولوية'};
+const KEYL = {status:'الحالة', progress:'الإنجاز', title:'العنوان', name:'الاسم', dueDate:'الاستحقاق', startDate:'البداية', endDate:'النهاية', assigneeId:'المسؤول', ownerId:'المسؤول', managerId:'مدير المشروع', memberIds:'الفريق', stage:'المرحلة', note:'ملاحظات', notes:'ملاحظات', phaseId:'المرحلة', role:'الدور', achieved:'المحقق', target:'المستهدف', attended:'الحضور', invited:'المدعوون', attendees:'الحاضرون', date:'التاريخ', due:'موعد التسليم', mitigation:'خطة المعالجة', probability:'الاحتمال', impact:'الأثر', knowPre:'المعرفي القبلي', knowPost:'المعرفي البعدي', readyPre:'الجاهزية القبلي', readyPost:'الجاهزية البعدي', unitDone:'الوحدة', sessionDone:'الجلسة', offerSubmitted:'العرض', awarded:'الترسية', budget:'الميزانية', spent:'المصروف', phases:'المراحل', milestone:'معلم', weight:'الوزن', link:'الرابط', regOpen:'التسجيل العام', phone:'الجوال', links: 'روابط الملفات', foundationDone:'أتمت التأسيس', accountEmail:'بريد حساب الجمعية', invitedAt:'تاريخ الدعوة', attN:'فعاليات مدعوة إليها', attA:'فعاليات حضرتها', org:'الجهة', details:'التفاصيل', link:'الرابط', reviewNote:'ملاحظة المراجعة', field:'المجال', city:'المحافظة', contactName:'الممثل', email:'البريد', regNo:'رقم الترخيص', opportunity:'المنافسة', docsLink:'رابط المستندات', type:'النوع', presenter:'المقدم', source:'المصدر', code:'الرمز', description:'الوصف', sponsor:'الجهة الراعية', priority:'الأولوية'};
 const opts = o => Object.entries(o);
 
 /* ---------- الحالة ---------- */
@@ -658,7 +659,7 @@ function shell(r, content) {
   const demo = S.mode === 'demo' ? `<div class="demo noprint"><b>وضع تجريبي</b><span>البيانات نموذجية ومحفوظة في هذا المتصفح فقط. لتشغيله فعلياً أضف إعدادات Firebase في config.js.</span><button class="btn sm" data-act="demo-reset">إعادة البيانات النموذجية</button></div>` : '';
   return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${LOGO_L ? `<img class="logo-plain" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : ''}<div class="bname"><b>${isAssoc() ? 'بوابة الجمعية' : isPartner() ? 'بوابة الجهات الشريكة' : esc(CFG.appName || 'منصة إدارة المشاريع')}</b><small${isPartner() ? '' : ' class="en" dir="ltr"'}>${esc(isPartner() ? myOrg() : CFG.appNameEn || CFG.orgName || '')}</small></div></div>
   <nav id="sidenav" aria-label="القائمة الرئيسية">${links}</nav>
-  <div class="me"><div><b>${esc(S.me.name)}</b><small>${esc(ROLES[role()] || '')}${S.me.org ? ' · ' + esc(S.me.org) : ''}</small></div><button data-act="my-profile">ملفي</button><button data-act="logout">${S.mode === 'demo' ? 'تبديل المستخدم' : 'تسجيل الخروج'}</button><button class="ver" data-act="changelog" title="سجل التحديثات">الإصدار <span dir="ltr">v${APP_VERSION}</span></button></div></aside>
+  <div class="me"><div class="clock" aria-label="التاريخ والوقت"><b class="ck-day"></b><span class="ck-g"></span><span class="ck-h"></span><span class="ck-t"><span class="ck-hms" dir="ltr"></span><small class="ck-ap"></small></span></div><div><b>${esc(S.me.name)}</b><small>${esc(ROLES[role()] || '')}${S.me.org ? ' · ' + esc(S.me.org) : ''}</small></div><button data-act="my-profile">ملفي</button><button data-act="logout">${S.mode === 'demo' ? 'تبديل المستخدم' : 'تسجيل الخروج'}</button><button class="ver" data-act="changelog" title="سجل التحديثات">الإصدار <span dir="ltr">v${APP_VERSION}</span></button></div></aside>
   <main id="main" tabindex="-1"><div class="topbar noprint"><button class="search" data-act="palette" aria-keyshortcuts="Control+K">${icon('search')}<span>ابحث أو أضف بسرعة…</span><kbd>Ctrl K</kbd></button></div>${demo}<div class="view${S.ui.anim ? ' enter' : ''}">${content}</div></main></div>`;
 }
 
@@ -682,6 +683,7 @@ function render() {
   decorate(app);
   motionFx(app, r.v + (r.id || ''));
   fitBrand(app);
+  tickClock();
   if (!fitBrand.f && document.fonts) { fitBrand.f = 1; document.fonts.ready.then(() => fitBrand(document)); }
   if (S.ui.hl) { const h = S.ui.hl; S.ui.hl = ''; setTimeout(() => flashTarget(h), 90); }
   bindWhatIf(app);
@@ -692,6 +694,17 @@ function render() {
 }
 
 
+/* الساعة والتاريخ أعلى بطاقة المستخدم: ميلادي وهجري (أم القرى)، تتحدث كل ثانية */
+const CKF = (() => { const mk = (loc, o) => { try { return new Intl.DateTimeFormat(loc, o); } catch (e) { return null; } };
+  return {day: mk('ar-SA-u-ca-gregory-nu-latn', {weekday: 'long', day: 'numeric', month: 'long'}), g: mk('ar-SA-u-ca-gregory-nu-latn', {day: '2-digit', month: '2-digit', year: 'numeric'}),
+    h: mk('ar-SA-u-ca-islamic-umalqura-nu-latn', {day: 'numeric', month: 'long', year: 'numeric'}), t: mk('ar-SA-u-nu-latn', {hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true})}; })();
+function tickClock() {
+  const els = $$('.clock'); if (!els.length) return;
+  const d = new Date(), f = (k, fb) => { try { return CKF[k] ? CKF[k].format(d) : fb; } catch (e) { return fb; } };
+  const day = f('day', d.toDateString()), g = f('g', dstr(d)).replace(/\u200f/g, '') + ' م', h = f('h', ''), t = f('t', d.toLocaleTimeString());
+  els.forEach(c => { c.querySelector('.ck-day').textContent = day; c.querySelector('.ck-g').textContent = g; c.querySelector('.ck-h').textContent = h ? h.replace(/\s*هـ$/, '') + ' هـ' : ''; const hms = t.match(/\d{1,2}:\d{2}:\d{2}/), ap = /م|PM/i.test(t) ? 'مساءً' : /ص|AM/i.test(t) ? 'صباحاً' : ''; c.querySelector('.ck-hms').textContent = hms ? hms[0] : t; c.querySelector('.ck-ap').textContent = ap; });
+}
+setInterval(tickClock, 1000);
 /* محاذاة الاسم الإنجليزي ليطابق عرض الاسم العربي تماماً */
 function fitBrand(root) {
   $$('.bname', root).forEach(n => {
@@ -1084,7 +1097,7 @@ function projOverview(p, m, can) {
 function taskRows(ts, can) {
   const t0 = todayStr();
   return `<div class="scroll"><table class="stack"><thead><tr><th>المهمة</th><th>المسؤول</th><th>الفترة</th><th>الحالة</th><th>الإنجاز</th><th></th></tr></thead><tbody>
-  ${ts.map(t => { const late = t.status !== 'done' && t.dueDate && t.dueDate < t0; const edit = can || canUpdateOwn(t, 'assigneeId'); return `<tr data-rid="${esc(t.id)}"><td>${t.milestone ? '<span class="tag gold">معلم</span> ' : ''}<b>${esc(t.title)}</b>${t.note ? `<br><small class="muted">${esc(t.note)}</small>` : ''}</td><td>${esc(userName(t.assigneeId))}</td><td class="n${late ? ' c-red' : ''}">${t.startDate && t.startDate !== t.dueDate ? fmtD(t.startDate) + ' –<br>' : ''}${fmtD(t.dueDate)}${late ? `<br><small>متأخرة ${diffDays(t0, t.dueDate)} يوم</small>` : ''}</td><td>${statusTag(TST, t.status)}</td><td style="min-width:120px">${progBar(t.status === 'done' ? 100 : +t.progress || 0)}</td><td class="acts">${remBtn('tasks', t)}${edit ? `<button class="btn sm" data-act="edit-task" data-id="${esc(t.id)}">${can ? 'تعديل' : 'تحديث'}</button>` : ''}${can ? ` <button class="btn sm del" data-act="del-task" data-id="${esc(t.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
+  ${ts.map(t => { const late = t.status !== 'done' && t.dueDate && t.dueDate < t0; const edit = can || canUpdateOwn(t, 'assigneeId'); return `<tr data-rid="${esc(t.id)}"><td>${t.milestone ? '<span class="tag gold">معلم</span> ' : ''}<b>${esc(t.title)}</b>${t.note ? `<br><small class="muted">${esc(t.note)}</small>` : ''}${linksHtml(t)}</td><td>${esc(userName(t.assigneeId))}</td><td class="n${late ? ' c-red' : ''}">${t.startDate && t.startDate !== t.dueDate ? fmtD(t.startDate) + ' –<br>' : ''}${fmtD(t.dueDate)}${late ? `<br><small>متأخرة ${diffDays(t0, t.dueDate)} يوم</small>` : ''}</td><td>${statusTag(TST, t.status)}</td><td style="min-width:120px">${progBar(t.status === 'done' ? 100 : +t.progress || 0)}</td><td class="acts">${remBtn('tasks', t)}${edit ? `<button class="btn sm" data-act="edit-task" data-id="${esc(t.id)}">${can ? 'تعديل' : 'تحديث'}</button>` : ''}${can ? ` <button class="btn sm del" data-act="del-task" data-id="${esc(t.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>`;
 }
 function projPlan(p, m, can) {
@@ -1930,7 +1943,7 @@ function board(list, showProj) {
   const card = t => { const late = t.status !== 'done' && t.dueDate && t.dueDate < t0, ed = canEditTask(t), p = proj(t.projectId) || {};
     return `<article class="tcard${late ? ' late' : ''}${ed ? '' : ' ro'}" ${ed ? 'draggable="true"' : ''} data-task="${esc(t.id)}">
     <div class="tc-top">${t.milestone ? '<span class="tag gold">معلم</span>' : ''}${showProj ? `<small class="muted">${esc(p.code || p.name || '')}</small>` : `<small class="muted">${esc(((p.phases || []).find(x => x.id === t.phaseId) || {}).name || '')}</small>`}</div>
-    <b>${esc(t.title)}</b>
+    <b>${esc(t.title)}</b>${linksHtml(t)}
     <div class="tc-meta"><span>${esc(userName(t.assigneeId))}</span><span class="${late ? 'c-red' : ''}">${fmtD(t.dueDate)}${late ? ' · متأخرة ' + diffDays(t0, t.dueDate) + ' يوم' : ''}</span></div>
     ${t.status !== 'done' ? progBar(+t.progress || 0) : ''}
     <div class="tc-act">${ed ? `<select data-act="tc-status" data-id="${esc(t.id)}" aria-label="الحالة">${opts(TST).map(([k, l]) => `<option value="${k}"${t.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm" data-act="edit-task" data-id="${esc(t.id)}">فتح</button>` : ''}${remBtn('tasks', t)}</div></article>`; };
@@ -2083,7 +2096,7 @@ function ptasksView() {
   const t0 = todayStr(), show = S.ui.pshow || 'open';
   let ts = vis('tasks'), as = vis('actions');
   if (show === 'open') { ts = ts.filter(t => t.status !== 'done'); as = as.filter(a => a.status !== 'done'); }
-  const row = (col, x, st, due) => `<tr><td><b>${esc(x.title)}</b>${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ''}</td><td>${col === 'tasks' ? 'مهمة' : 'إجراء'}</td><td>${esc((proj(x.projectId) || {}).name || '')}</td><td class="n">${dueTxt(due, x.status === 'done')}</td><td>${statusTag(col === 'tasks' ? TST : AST, x.status)}</td><td>${col === 'tasks' ? progBar(x.status === 'done' ? 100 : +x.progress || 0) : ''}</td><td class="acts">${x.status !== 'done' ? itemActs({col, x}) : ''}</td></tr>`;
+  const row = (col, x, st, due) => `<tr><td><b>${esc(x.title)}</b>${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ''}${linksHtml(x)}</td><td>${col === 'tasks' ? 'مهمة' : 'إجراء'}</td><td>${esc((proj(x.projectId) || {}).name || '')}</td><td class="n">${dueTxt(due, x.status === 'done')}</td><td>${statusTag(col === 'tasks' ? TST : AST, x.status)}</td><td>${col === 'tasks' ? progBar(x.status === 'done' ? 100 : +x.progress || 0) : ''}</td><td class="acts">${x.status !== 'done' ? itemActs({col, x}) : ''}</td></tr>`;
   const rows = [...ts.map(t => [t.dueDate, row('tasks', t, t.status, t.dueDate)]), ...as.map(a => [a.dueDate, row('actions', a, a.status, a.dueDate)])].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(x => x[1]);
   return `<div class="head"><div><h1>المهام المطلوبة من ${esc(myOrg())}</h1><p>حدّثوا حالة كل مهمة ونسبة إنجازها، وارفعوا ما يثبت التنفيذ</p></div><div class="tools"><div class="seg"><button class="${show === 'open' ? 'on' : ''}" data-act="pshow" data-id="open">المفتوحة</button><button class="${show === 'all' ? 'on' : ''}" data-act="pshow" data-id="all">الكل</button></div></div></div>
   <section class="panel">${rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>البند</th><th>النوع</th><th>المشروع</th><th>الموعد</th><th>الحالة</th><th>الإنجاز</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : empty('لا توجد مهام مسندة إلى جهتكم')}</section>`;
@@ -2243,7 +2256,7 @@ function tasksView() {
   return `<div class="head"><div><h1>المهام والمعالم</h1><p>${list.length} مهمة${view === 'board' ? ' · اسحب البطاقة بين الأعمدة لتغيير حالتها' : ''}</p></div>
   <div class="tools"><div class="seg" role="group" aria-label="طريقة العرض"><button class="${view === 'board' ? 'on' : ''}" data-act="tview" data-id="board">لوحة</button><button class="${view === 'table' ? 'on' : ''}" data-act="tview" data-id="table">جدول</button></div>${filters}<button class="btn" data-act="export" data-k="tasks">تصدير Excel</button></div></div>
   ${view === 'board' ? board(list, multi) : `<section class="panel">${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المهمة</th><th>المشروع</th><th>المسؤول</th><th>الاستحقاق</th><th>الحالة</th><th>الإنجاز</th><th></th></tr></thead><tbody>
-  ${list.map(t => { const late = t.status !== 'done' && t.dueDate && t.dueDate < t0, can = canManage(proj(t.projectId)), own = canUpdateOwn(t, 'assigneeId'); return `<tr><td>${t.milestone ? '<span class="tag gold">معلم</span> ' : ''}<b>${esc(t.title)}</b></td><td>${projLink(t.projectId)}</td><td>${esc(userName(t.assigneeId))}</td><td class="n${late ? ' c-red' : ''}">${fmtD(t.dueDate)}</td><td>${statusTag(TST, t.status)}</td><td style="min-width:120px">${progBar(t.status === 'done' ? 100 : +t.progress || 0)}</td><td class="acts">${remBtn('tasks', t)}${can || own ? `<button class="btn sm" data-act="edit-task" data-id="${esc(t.id)}">${can ? 'تعديل' : 'تحديث'}</button>` : ''}</td></tr>`; }).join('')}
+  ${list.map(t => { const late = t.status !== 'done' && t.dueDate && t.dueDate < t0, can = canManage(proj(t.projectId)), own = canUpdateOwn(t, 'assigneeId'); return `<tr><td>${t.milestone ? '<span class="tag gold">معلم</span> ' : ''}<b>${esc(t.title)}</b>${linksHtml(t)}</td><td>${projLink(t.projectId)}</td><td>${esc(userName(t.assigneeId))}</td><td class="n${late ? ' c-red' : ''}">${fmtD(t.dueDate)}</td><td>${statusTag(TST, t.status)}</td><td style="min-width:120px">${progBar(t.status === 'done' ? 100 : +t.progress || 0)}</td><td class="acts">${remBtn('tasks', t)}${can || own ? `<button class="btn sm" data-act="edit-task" data-id="${esc(t.id)}">${can ? 'تعديل' : 'تحديث'}</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>` : empty(S.ui.tscope === 'all' ? 'لا توجد مهام مطابقة' : 'لا توجد مهام مسندة إليك بهذه التصفية')}</section>`}`;
 }
 function risksView() {
@@ -2365,6 +2378,19 @@ async function pickProject(title) {
   const v = await formModal({title, submit: 'متابعة', fields: [{k: 'pid', label: 'المشروع', type: 'select', req: true, empty: 'اختر المشروع', options: ps.slice().sort(byName).map(p => [p.id, p.name])}]});
   return v ? proj(v.pid) : null;
 }
+const LINKS_F = {k: 'links', label: 'روابط الملفات والمستندات', type: 'textarea', wide: true, hint: 'ضع كل رابط في سطر مستقل (Google Drive أو OneDrive أو غيرهما). يمكنك كتابة اسم قبل الرابط، مثل: محضر الاجتماع | https://...'};
+function parseLinks(txt) {
+  return String(txt || '').split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => {
+    let [name, url] = l.includes('|') ? l.split('|').map(x => x.trim()) : ['', l];
+    if (!url) { url = name; name = ''; }
+    if (!/^https?:\/\//i.test(url) && /\.[a-z]{2,}/i.test(url)) url = 'https://' + url;
+    return /^https?:\/\/\S+$/i.test(url) ? (name ? name + ' | ' + url : url) : null;
+  }).filter(Boolean).slice(0, 20);
+}
+function linksHtml(t) {
+  const ls = (t && t.links) || []; if (!ls.length) return '';
+  return `<span class="tlinks">${ls.map((l, k) => { const [n, u] = l.includes(' | ') ? l.split(' | ') : ['', l]; let host = ''; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch (e) {} const lab = n || (/drive\.google|docs\.google/.test(host) ? 'Google Drive' : /sharepoint|onedrive|1drv/.test(host) ? 'OneDrive' : host || 'رابط'); return `<a class="tlink" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(u)}">${icon('link', 'sm')}${esc(ls.length > 1 && !n ? lab + ' ' + (k + 1) : lab)}</a>`; }).join('')}</span>`;
+}
 async function saveTask(t, pid, phId) {
   const p = proj(t ? t.projectId : pid); if (!p) return;
   const full = canManage(p), team = teamOpts(p, t && t.assigneeId);
@@ -2379,15 +2405,18 @@ async function saveTask(t, pid, phId) {
     {k: 'status', label: 'الحالة', type: 'select', options: opts(TST)},
     {k: 'progress', label: 'نسبة الإنجاز', type: 'range'},
     {k: 'milestone', label: 'معلم رئيسي (Milestone)', type: 'check', wide: true},
-    {k: 'note', label: 'ملاحظات', type: 'textarea', wide: true}
+    {k: 'note', label: 'ملاحظات', type: 'textarea', wide: true},
+    LINKS_F
   ] : [
     {k: 'status', label: 'الحالة', type: 'select', options: opts(TST)},
     {k: 'progress', label: 'نسبة الإنجاز', type: 'range'},
-    {k: 'note', label: 'ملاحظات وعوائق', type: 'textarea', wide: true}
+    {k: 'note', label: 'ملاحظات وعوائق', type: 'textarea', wide: true},
+    LINKS_F
   ];
-  const v = await formModal({title: t ? (full ? 'تعديل المهمة' : `تحديث: ${t.title}`) : 'مهمة جديدة', fields, values: t ? {...t, weight: String(t.weight || 1)} : {status: 'todo', progress: 0, weight: '1', startDate: todayStr(), phaseId: phId || ''}});
+  const v = await formModal({title: t ? (full ? 'تعديل المهمة' : `تحديث: ${t.title}`) : 'مهمة جديدة', fields, values: t ? {...t, weight: String(t.weight || 1), links: (t.links || []).join('\n')} : {status: 'todo', progress: 0, weight: '1', startDate: todayStr(), phaseId: phId || ''}});
   if (!v) return;
   if (v.weight) v.weight = Number(v.weight);
+  v.links = parseLinks(v.links);
   if (full && !v.org && v.assigneeId) { const au = user(v.assigneeId); if (au && au.role === 'partner' && au.org) v.org = au.org.trim(); }
   if (v.status === 'done') v.progress = 100;
   else if (v.progress >= 100) v.progress = 95;

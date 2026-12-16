@@ -70,7 +70,7 @@ service cloud.firestore {
       allow delete: if canManage(resource.data.projectId);
       allow update: if (canManage(resource.data.projectId) && sameProject())
         || ((role() == 'member' && resource.data.assigneeId == request.auth.uid) || isPartnerOf(resource.data.get('org', '')))
-            && changedOnly(['status', 'progress', 'note', 'completedAt', 'updatedAt', 'updatedBy']);
+            && changedOnly(['status', 'progress', 'note', 'links', 'completedAt', 'updatedAt', 'updatedBy']);
     }
 
     // المخاطر والقضايا: يديرها مدير المشروع

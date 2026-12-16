@@ -11,6 +11,8 @@ window.PMO_CONFIG = {
   orgName: 'كونتراكت',
   logo: 'logo.svg', // الشعار الملون: للطباعة والتقارير
   logoLight: 'logo-white.svg', // الشعار الأبيض: للقائمة الجانبية وصفحة الدخول
+  // رابط خدمة إرسال إشعار القبول بالبريد (Google Apps Script). اتركه فارغاً لإيقاف الإشعار
+  mailHook: '',
 
   firebase: {
     apiKey: "AIzaSyDt3pXYUJWMcG9pxHZJ7xPOGM2nWGCgRXg",
@@ -31,7 +33,7 @@ window.PMO_CONFIG = {
   },
   */
 
-  adminEmails: ['aboagab2010@gmail.com', 'contractax@gmail.com', 'yosef.182018@gmail.com', 'fmshumrani@gmail.com', 'albawardi.90@gmail.com'],
+  adminEmails: ['aboagab2010@gmail.com', 'contractax@gmail.com', 'yosef.182018@gmail.com'],
 
   currency: 'ر.س',
   attendanceMin: 80, // الحد الأدنى لنسبة الحضور

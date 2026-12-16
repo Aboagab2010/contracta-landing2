@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.4.1';
+const APP_VERSION = '1.5.0';
 const CHANGELOG = [
+  {v: '1.5.0', d: '2026-12-17', items: ['الثيمات: شعار وألوان خاصة بجهة أو مستخدمين محددين، تُستخرج الألوان من الشعار تلقائياً', 'إشعار قبول بالبريد للحساب الجديد عند تفعيله', 'رقم الإصدار وسجل التحديثات لمدير مكتب المشاريع فقط', 'إزالة بريدين من قائمة مدراء المكتب التلقائية']},
   {v: '1.4.1', d: '2026-12-16', items: ['التاريخ الميلادي والهجري والساعة في صف واحد أعلى الصفحة بدل القائمة الجانبية', 'سلة المحذوفات تظهر لمدير مكتب المشاريع فقط']},
   {v: '1.4.0', d: '2026-12-16', items: ['سلة المحذوفات: كل ما يُحذف يُنقل إليها ويمكن استعادته خلال 30 يوماً، والمشروع يُستعاد بكل بنوده', 'زر «تراجع» يظهر بعد حذف أي عنصر لإلغاء الحذف فوراً', 'تنزيل تقارير الحالة بصيغة PDF مباشرة', 'أرشيف الإصدارات: فتح أي إصدار سابق من هذه النافذة', 'ساعات عمل كل مستخدم خلال اليوم بمخطط بياني في صفحة المستخدمين (لمدير المكتب)']},
   {v: '1.3.0', d: '2026-12-16', items: ['روابط الملفات والمستندات في بطاقة المهمة (رابط أو أكثر)، وتظهر تحت اسم المهمة في الخطة وقائمة المهام ولوحة كانبان وبوابة الجهات', 'التاريخ والوقت أعلى بطاقة المستخدم: اليوم والشهر كتابة، والتاريخ الميلادي، والتاريخ الهجري، والساعة بالثواني']},
@@ -74,9 +75,9 @@ const CHILD = ['meetings', 'tasks', 'risks', 'actions', 'reports', 'wps', 'indic
 const PARTNER_COLS = ['tasks', 'actions', 'requests', 'submissions'];
 const REQST = {open: 'مطلوب', submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
 const SUBST = {submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
-const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations', 'trash', 'activity'];
+const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations', 'trash', 'activity', 'themes'];
 const MTYPE = {team:'اجتماع الفريق', steering:'لجنة التوجيه', partner:'مع الجهة الشريكة', other:'أخرى'};
-const COLL = {requests:'تسليم مطلوب', submissions:'تسليم', projects:'مشروع', tasks:'مهمة', risks:'خطر / قضية', actions:'إجراء', reports:'تقرير حالة', wps:'حزمة عمل', indicators:'مؤشر', events:'فعالية', orgs:'جمعية', deliverables:'تقرير مجدول', logframe:'الإطار المنطقي', meetings:'اجتماع', users:'مستخدم'};
+const COLL = {themes:'ثيم', requests:'تسليم مطلوب', submissions:'تسليم', projects:'مشروع', tasks:'مهمة', risks:'خطر / قضية', actions:'إجراء', reports:'تقرير حالة', wps:'حزمة عمل', indicators:'مؤشر', events:'فعالية', orgs:'جمعية', deliverables:'تقرير مجدول', logframe:'الإطار المنطقي', meetings:'اجتماع', users:'مستخدم'};
 const KEYL = {status:'الحالة', progress:'الإنجاز', title:'العنوان', name:'الاسم', dueDate:'الاستحقاق', startDate:'البداية', endDate:'النهاية', assigneeId:'المسؤول', ownerId:'المسؤول', managerId:'مدير المشروع', memberIds:'الفريق', stage:'المرحلة', note:'ملاحظات', notes:'ملاحظات', phaseId:'المرحلة', role:'الدور', achieved:'المحقق', target:'المستهدف', attended:'الحضور', invited:'المدعوون', attendees:'الحاضرون', date:'التاريخ', due:'موعد التسليم', mitigation:'خطة المعالجة', probability:'الاحتمال', impact:'الأثر', knowPre:'المعرفي القبلي', knowPost:'المعرفي البعدي', readyPre:'الجاهزية القبلي', readyPost:'الجاهزية البعدي', unitDone:'الوحدة', sessionDone:'الجلسة', offerSubmitted:'العرض', awarded:'الترسية', budget:'الميزانية', spent:'المصروف', phases:'المراحل', milestone:'معلم', weight:'الوزن', link:'الرابط', regOpen:'التسجيل العام', phone:'الجوال', links: 'روابط الملفات', foundationDone:'أتمت التأسيس', accountEmail:'بريد حساب الجمعية', invitedAt:'تاريخ الدعوة', attN:'فعاليات مدعوة إليها', attA:'فعاليات حضرتها', org:'الجهة', details:'التفاصيل', link:'الرابط', reviewNote:'ملاحظة المراجعة', field:'المجال', city:'المحافظة', contactName:'الممثل', email:'البريد', regNo:'رقم الترخيص', opportunity:'المنافسة', docsLink:'رابط المستندات', type:'النوع', presenter:'المقدم', source:'المصدر', code:'الرمز', description:'الوصف', sponsor:'الجهة الراعية', priority:'الأولوية'};
 const opts = o => Object.entries(o);
 
@@ -299,6 +300,7 @@ const Demo = {
   async add(col, obj) { const o = {id: uid(), ...clean(obj)}; S.data[col].push(o); this.log(logEntry(col, o.id, 'create', null, o)); this.save(); render(); return o.id; },
   async update(col, id, patch) { const o = S.data[col].find(x => x.id === id); if (o) { this.log(logEntry(col, id, 'update', {...o}, clean(patch))); Object.assign(o, clean(patch)); } this.save(); render(); },
   async remove(col, id) { const o = S.data[col].find(x => x.id === id); this.log(logEntry(col, id, 'delete', o, null)); S.data[col] = S.data[col].filter(x => x.id !== id); this.save(); render(); },
+  async idToken() { return null; },
   async put(col, id, obj) { S.data[col] = (S.data[col] || []).filter(x => x.id !== id); const o = {id, ...clean(obj)}; S.data[col].push(o); this.log(logEntry(col, id, 'create', null, o)); this.save(); render(); },
   async track(day, mins) { const id = S.me.id + '_' + day; let a = S.data.activity.find(x => x.id === id); if (!a) { a = {id, uid: S.me.id, date: day, h: {}}; S.data.activity.push(a); } Object.entries(mins).forEach(([h, m]) => { a.h[h] = (a.h[h] || 0) + m; }); this.save(); },
   async set(col, id, obj) { if (!S.data[col]) return; const o = S.data[col].find(x => x.id === id); if (o) Object.assign(o, obj); else S.data[col].push({id, ...obj}); this.save(); },
@@ -386,6 +388,12 @@ const FB = {
       listen('logs', F.query(F.collection(db, 'logs'), F.orderBy('at', 'desc'), F.limit(500)));
       listen('registrations', F.collection(db, 'registrations'));
     }
+    if (r === 'pmo') listen('themes', F.collection(db, 'themes'));
+    else if (r !== 'pending') {
+      const tp = {u: [], o: []}, tm = () => { const m = new Map(); [...tp.u, ...tp.o].forEach(x => m.set(x.id, x)); S.data.themes = [...m.values()]; S.loaded.add('themes'); scheduleRender(); };
+      this.unsubs.push(F.onSnapshot(F.query(F.collection(db, 'themes'), F.where('users', 'array-contains', me)), sn => { tp.u = sn.docs.map(d => ({id: d.id, ...d.data()})); tm(); }, e => console.warn('themes', e)));
+      if (myOrg()) this.unsubs.push(F.onSnapshot(F.query(F.collection(db, 'themes'), F.where('orgs', 'array-contains', myOrg())), sn => { tp.o = sn.docs.map(d => ({id: d.id, ...d.data()})); tm(); }, e => console.warn('themes', e)));
+    }
     if (r === 'pmo') {
       listen('trash', F.collection(db, 'trash'));
       listen('activity', F.query(F.collection(db, 'activity'), F.where('date', '>=', addDays(todayStr(), -31))));
@@ -414,6 +422,7 @@ const FB = {
   async update(col, id, patch) { const before = (S.data[col] || []).find(x => x.id === id), p = clean(patch); await this.F.updateDoc(this.F.doc(this.db, col, id), p); this.log(logEntry(col, id, 'update', before, p)); },
   async remove(col, id) { const before = (S.data[col] || []).find(x => x.id === id); await this.F.deleteDoc(this.F.doc(this.db, col, id)); this.log(logEntry(col, id, 'delete', before, null)); },
   async set(col, id, obj) { await this.F.setDoc(this.F.doc(this.db, col, id), clean(obj), {merge: true}); },
+  async idToken() { return this.auth.currentUser ? this.auth.currentUser.getIdToken() : null; },
   async put(col, id, obj) { const o = clean(obj); await this.F.setDoc(this.F.doc(this.db, col, id), o); this.log(logEntry(col, id, 'create', null, o)); },
   async track(day, mins) { const F = this.F, h = {}; Object.entries(mins).forEach(([k, m]) => { h[k] = F.increment(m); }); await F.setDoc(F.doc(this.db, 'activity', S.me.id + '_' + day), {uid: S.me.id, date: day, name: S.me.name || '', h}, {merge: true}); },
   async register(data) { await this.F.setDoc(this.F.doc(this.db, 'registrations', uid()), clean(data)); },
@@ -547,7 +556,7 @@ async function exportPdf(title, html, name) {
   busy(1);
   const box = document.createElement('div');
   box.className = 'pdf-box';
-  box.innerHTML = `<div class="rep pdfdoc" dir="rtl"><div class="phead">${CFG.logo ? `<img src="${esc(CFG.logo)}" alt="">` : ''}<div><b>${esc(CFG.orgName || '')}</b><span>${esc(CFG.appName || '')}</span></div><span class="pdate">${fmtD(todayStr())}</span></div><h1 class="ptitle">${esc(title)}</h1>${html}<div class="pfoot">${esc(CFG.appName || '')} · v${APP_VERSION}</div></div>`;
+  box.innerHTML = `<div class="rep pdfdoc" dir="rtl"><div class="phead">${printLogo() ? `<img src="${esc(printLogo())}" alt="">` : ''}<div><b>${esc(CFG.orgName || '')}</b><span>${esc(CFG.appName || '')}</span></div><span class="pdate">${fmtD(todayStr())}</span></div><h1 class="ptitle">${esc(title)}</h1>${html}<div class="pfoot">${esc(CFG.appName || '')} · v${APP_VERSION}</div></div>`;
   document.body.appendChild(box);
   try {
     const h2p = await loadPdf();
@@ -565,7 +574,7 @@ function rtlCanvas(on) {
   else if (!on && P._ft0) { P.fillText = P._ft0; delete P._ft0; }
 }
 function printHtml(title, html) {
-  $('#print-root').innerHTML = `<div class="rep"><div class="phead">${CFG.logo ? `<img src="${esc(CFG.logo)}" alt="">` : ''}<div><b>${esc(CFG.orgName || '')}</b><span>${esc(CFG.appName || '')}</span></div><span class="pdate">${fmtD(todayStr())}</span></div><h1 class="ptitle">${esc(title)}</h1>${html}<div class="pfoot">${esc(CFG.orgName || '')} · ${esc(CFG.appName || '')} · طُبع في ${fmtD(todayStr())}</div></div>`;
+  $('#print-root').innerHTML = `<div class="rep"><div class="phead">${printLogo() ? `<img src="${esc(printLogo())}" alt="">` : ''}<div><b>${esc(CFG.orgName || '')}</b><span>${esc(CFG.appName || '')}</span></div><span class="pdate">${fmtD(todayStr())}</span></div><h1 class="ptitle">${esc(title)}</h1>${html}<div class="pfoot">${esc(CFG.orgName || '')} · ${esc(CFG.appName || '')} · طُبع في ${fmtD(todayStr())}</div></div>`;
   document.body.classList.add('printing');
   setTimeout(() => {
     try { window.print(); } catch (e) { toast('الطباعة غير متاحة في هذه المعاينة، وتعمل بعد نشر النظام'); }
@@ -621,10 +630,12 @@ const IC = {
   handshake: '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.9-3.9a3 3 0 0 0-4.2 0l-.9.9a1 1 0 1 1-3-3l2.8-2.8a5.8 5.8 0 0 1 7.1-.9l.5.3a2 2 0 0 0 1.4.3L21 4"/><path d="m21 3 1 11h-2M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3M3 4h8"/>',
   box: '<path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"/><path d="M3.3 7 12 12l8.7-5M12 22V12M7.5 4.3l9 5.2"/>',
   tree: '<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  palette: '<circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 2a10 10 0 0 0 0 20 2 2 0 0 0 2-2c0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3a2 2 0 0 1 2-2h2.4A5.6 5.6 0 0 0 22 10c0-4.4-4.5-8-10-8z"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>'
 };
 const icon = (k, cls = '') => IC[k] ? `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${IC[k]}</svg>` : '';
-const NAVI = {dashboard: 'grid', executive: 'brief', calendar: 'cal', projects: 'folder', tasks: 'tasks', risks: 'risk', actions: 'actions', alerts: 'bell', reports: 'report', users: 'users', trash: 'trash'};
+const NAVI = {dashboard: 'grid', executive: 'brief', calendar: 'cal', projects: 'folder', tasks: 'tasks', risks: 'risk', actions: 'actions', alerts: 'bell', reports: 'report', users: 'users', trash: 'trash', themes: 'palette'};
 function btnIcon(act) {
   if (/^(export|export-last)$/.test(act)) return 'download';
   if (/^print-/.test(act)) return 'print';
@@ -678,7 +689,7 @@ function heatMap(risks) {
 /* ---------- التوجيه والإطار ---------- */
 const NAV = [
   ['dashboard', 'لوحة المؤشرات'], ['executive', 'الملخص التنفيذي'], ['calendar', 'التقويم'], ['projects', 'المشاريع'], ['tasks', 'المهام والمعالم'],
-  ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['alerts', 'التنبيهات'], ['reports', 'تقارير الحالة'], ['users', 'المستخدمون', () => isPMO()], ['trash', 'سلة المحذوفات', () => isPMO()]
+  ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['alerts', 'التنبيهات'], ['reports', 'تقارير الحالة'], ['users', 'المستخدمون', () => isPMO()], ['themes', 'الثيمات', () => isPMO()], ['trash', 'سلة المحذوفات', () => isPMO()]
 ];
 const PNAV = [['portal', 'بوابتي'], ['ptasks', 'المهام المطلوبة'], ['deliveries', 'التسليمات'], ['calendar', 'التقويم']];
 Object.assign(NAVI, {portal: 'grid', ptasks: 'tasks', deliveries: 'upload'});
@@ -699,9 +710,9 @@ function shell(r, content) {
   const links = (isPartner() ? PNAV : NAV).filter(n => !n[2] || n[2]()).map(([k, l]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(NAVI[k])}<span>${l}</span>${k === 'alerts' && nAlerts ? `<span class="cnt" aria-label="${nAlerts} تنبيهات عالية">${nAlerts}</span>` : ''}${k === 'deliveries' && nRet ? `<span class="cnt" aria-label="${nRet} تسليمات معادة">${nRet}</span>` : ''}</a>`).join('');
 
   const demo = S.mode === 'demo' ? `<div class="demo noprint"><b>وضع تجريبي</b><span>البيانات نموذجية ومحفوظة في هذا المتصفح فقط. لتشغيله فعلياً أضف إعدادات Firebase في config.js.</span><button class="btn sm" data-act="demo-reset">إعادة البيانات النموذجية</button></div>` : '';
-  return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${LOGO_L ? `<img class="logo-plain" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : ''}<div class="bname"><b>${isAssoc() ? 'بوابة الجمعية' : isPartner() ? 'بوابة الجهات الشريكة' : esc(CFG.appName || 'منصة إدارة المشاريع')}</b><small${isPartner() ? '' : ' class="en" dir="ltr"'}>${esc(isPartner() ? myOrg() : CFG.appNameEn || CFG.orgName || '')}</small></div></div>
+  return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${sideLogo()}<div class="bname"><b>${isAssoc() ? 'بوابة الجمعية' : isPartner() ? 'بوابة الجهات الشريكة' : esc(CFG.appName || 'منصة إدارة المشاريع')}</b><small${isPartner() ? '' : ' class="en" dir="ltr"'}>${esc(isPartner() ? myOrg() : CFG.appNameEn || CFG.orgName || '')}</small></div></div>
   <nav id="sidenav" aria-label="القائمة الرئيسية">${links}</nav>
-  <div class="me"><div><b>${esc(S.me.name)}</b><small>${esc(ROLES[role()] || '')}${S.me.org ? ' · ' + esc(S.me.org) : ''}</small></div><button data-act="my-profile">ملفي</button><button data-act="logout">${S.mode === 'demo' ? 'تبديل المستخدم' : 'تسجيل الخروج'}</button><button class="ver" data-act="changelog" title="سجل التحديثات">الإصدار <span dir="ltr">v${APP_VERSION}</span></button></div></aside>
+  <div class="me"><div><b>${esc(S.me.name)}</b><small>${esc(ROLES[role()] || '')}${S.me.org ? ' · ' + esc(S.me.org) : ''}</small></div><button data-act="my-profile">ملفي</button><button data-act="logout">${S.mode === 'demo' ? 'تبديل المستخدم' : 'تسجيل الخروج'}</button>${isPMO() ? `<button class="ver" data-act="changelog" title="سجل التحديثات">الإصدار <span dir="ltr">v${APP_VERSION}</span></button>` : ''}</div></aside>
   <main id="main" tabindex="-1"><div class="topbar noprint"><div class="clock" aria-label="التاريخ والوقت"><span class="ck-i">${icon('cal', 'sm')}<b class="ck-day"></b></span><span class="ck-g"></span><span class="ck-h"></span><span class="ck-t">${icon('clock', 'sm')}<span class="ck-hms" dir="ltr"></span><small class="ck-ap"></small></span></div><button class="search" data-act="palette" aria-keyshortcuts="Control+K">${icon('search')}<span>ابحث أو أضف بسرعة…</span><kbd>Ctrl K</kbd></button></div>${demo}<div class="view${S.ui.anim ? ' enter' : ''}">${content}</div></main></div>`;
 }
 
@@ -718,12 +729,13 @@ function render() {
   if (r.v === 'register') { app.innerHTML = registerView(r.id); return; }
   if (!S.me) { app.innerHTML = loginView(); return; }
   if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(role())) { app.innerHTML = pendingView(); return; }
-  const V = isPartner() ? {portal: portalView, ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView} : {dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView()};
+  const V = isPartner() ? {portal: portalView, ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView} : {dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView(), themes: () => isPMO() ? themesView() : dashboardView()};
   const key = r.v + (r.id || '') + (r.v === 'project' ? S.ui.ptab : '');
   S.ui.anim = key !== S.ui.lastKey; S.ui.lastKey = key;
   app.innerHTML = shell(r, (V[r.v] || (isPartner() ? portalView : dashboardView))());
   decorate(app);
   motionFx(app, r.v + (r.id || ''));
+  applyTheme();
   fitBrand(app);
   tickClock();
   if (!fitBrand.f && document.fonts) { fitBrand.f = 1; document.fonts.ready.then(() => fitBrand(document)); }
@@ -787,6 +799,126 @@ function motionFx(app, pageKey) {
   const done = () => { on.classList.remove('arriving'); g.remove(); };
   g.addEventListener('transitionend', e => { if (e.propertyName === 'left' || e.propertyName === 'top') done(); });
   setTimeout(done, 600);
+}
+
+/* ---------- الثيمات: ألوان وشعار خاص بمستخدمين أو جهات محددة ---------- */
+const hex2rgb = h => { h = String(h || '').replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); const n = parseInt(h, 16); return isNaN(n) ? [0, 0, 0] : [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const rgb2hex = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; const [r, g, b] = c.map(f); return .2126 * r + .7152 * g + .0722 * b; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const darkenTo = (c, ratio, bg = [255, 255, 255]) => { let x = c; for (let k = 0; k < 40 && contrast(x, bg) < ratio; k++) x = mix(x, [0, 0, 0], .08); return x; };
+const sat = c => { const mx = Math.max(...c), mn = Math.min(...c); return mx ? (mx - mn) / mx : 0; };
+const hue = ([r, g, b]) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
+function themeVars(t) {
+  const side = hex2rgb(t.side || '#17345e'), acc = hex2rgb(t.accent || '#b19452');
+  const sideD = contrast(side, [255, 255, 255]) >= 4.5 ? side : darkenTo(side, 4.5);
+  return {'--side': rgb2hex(sideD), '--side2': rgb2hex(mix(sideD, [255, 255, 255], .14)), '--pri': `light-dark(${rgb2hex(darkenTo(side, 4.5))}, ${rgb2hex(mix(side, [255, 255, 255], .55))})`,
+    '--gold': rgb2hex(acc), '--golddk': rgb2hex(darkenTo(acc, 4.5)), '--goldsoft': `light-dark(${rgb2hex(mix(acc, [255, 255, 255], .86))}, ${rgb2hex(mix(acc, [19, 28, 46], .78))})`};
+}
+function activeTheme() {
+  const th = S.data.themes || [];
+  if (isPMO() && S.ui.previewTheme) return th.find(t => t.id === S.ui.previewTheme) || null;
+  if (!S.me || isPMO()) return null;
+  return th.find(t => (t.users || []).includes(S.me.id)) || (myOrg() ? th.find(t => (t.orgs || []).includes(myOrg())) : null) || null;
+}
+let themeKey = '';
+function applyTheme() {
+  const t = activeTheme(), k = t ? t.id + (t.updatedAt || '') : '';
+  if (k === themeKey) return; themeKey = k;
+  const st = document.documentElement.style, V = ['--side', '--side2', '--pri', '--gold', '--golddk', '--goldsoft'];
+  V.forEach(v => st.removeProperty(v));
+  if (t) Object.entries(themeVars(t)).forEach(([v, x]) => st.setProperty(v, x));
+  const mt = $('meta[name="theme-color"]'); if (mt) mt.content = t ? themeVars(t)['--side'] : '#17345e';
+}
+function sideLogo() {
+  const t = activeTheme();
+  if (t && t.logo) return t.logoCard === false ? `<img class="logo-plain" src="${esc(t.logo)}" alt="${esc(t.name)}">` : `<div class="logocard th"><img src="${esc(t.logo)}" alt="${esc(t.name)}"></div>`;
+  return LOGO_L ? `<img class="logo-plain" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : '';
+}
+const printLogo = () => { const t = activeTheme(); return t && t.logo ? t.logo : CFG.logo || ''; };
+/* استخراج لوني الهوية من الشعار: اللون الداكن الغالب للقائمة، واللون المميز للتمييز */
+function logoColors(img) {
+  const c = document.createElement('canvas'), W = 80, H = Math.max(1, Math.round(80 * img.naturalHeight / Math.max(1, img.naturalWidth)));
+  c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(img, 0, 0, W, H);
+  const px = x.getImageData(0, 0, W, H).data, bins = new Map();
+  for (let i = 0; i < px.length; i += 4) { if (px[i + 3] < 140) continue; const col = [px[i], px[i + 1], px[i + 2]], L = lum(col); if (L > .9) continue; const key = col.map(v => v >> 4).join(','); const b = bins.get(key) || {n: 0, s: [0, 0, 0]}; b.n++; b.s = b.s.map((v, j) => v + col[j]); bins.set(key, b); }
+  const cols = [...bins.values()].map(b => ({c: b.s.map(v => v / b.n), n: b.n})).sort((a, b) => b.n - a.n);
+  if (!cols.length) return {side: '#17345e', accent: '#b19452'};
+  const darks = cols.filter(o => lum(o.c) < .18), side = (darks[0] || cols[0]).c;
+  const acc = cols.filter(o => sat(o.c) > .28 && lum(o.c) > .06 && (Math.abs(hue(o.c) - hue(side)) > 28 || Math.abs(lum(o.c) - lum(side)) > .25) && o !== darks[0]).sort((a, b) => b.n * sat(b.c) - a.n * sat(a.c))[0];
+  return {side: rgb2hex(lum(side) < .18 ? side : darkenTo(side, 7)), accent: rgb2hex(acc ? acc.c : mix(side, [255, 255, 255], .45))};
+}
+const readImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('تعذّر قراءة الصورة')); i.src = src; });
+async function fileToLogo(f) {
+  if (f.size > 3 * 1024 * 1024) throw new Error('حجم الشعار كبير. الحد الأقصى 3 ميغابايت');
+  const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('تعذّر قراءة الملف')); r.readAsDataURL(f); });
+  const img = await readImg(url);
+  if (/svg/.test(f.type) && url.length < 250000) return {url, img};
+  const sc = Math.min(1, 520 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const out = c.toDataURL('image/png'); return {url: out.length < 600000 ? out : c.toDataURL('image/webp', .9), img};
+}
+function themesView() {
+  const th = S.data.themes.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+  const who = t => [...(t.orgs || []).map(o => `<span class="tag">${icon('building', 'sm')}${esc(o)}</span>`), ...(t.users || []).map(u => `<span class="tag">${esc(userName(u))}</span>`)].join('') || '<span class="muted">غير مرتبط بأحد بعد</span>';
+  return `<div class="head"><div><h1>الثيمات</h1><p>ثيم خاص بجهة أو مستخدمين محددين: شعارها وألوانها تظهر لهم فقط. ثيمك أنت لا يتغير.</p></div><div class="tools"><button class="btn pri" data-act="theme-new">ثيم جديد</button></div></div>
+  ${S.ui.previewTheme ? `<div class="banner">${icon('eye', 'sm')}تعاين الآن ثيم «${esc((th.find(t => t.id === S.ui.previewTheme) || {}).name || '')}» كما يراه أصحابه. <button class="btn sm" data-act="theme-preview" data-id="${esc(S.ui.previewTheme)}">إنهاء المعاينة</button></div>` : ''}
+  ${th.length ? `<div class="th-grid">${th.map(t => { const v = themeVars(t); return `<section class="panel th-card"><div class="th-prev" style="--ts:${v['--side']};--ta:${v['--gold']}"><div class="th-side">${t.logo ? `<div class="${t.logoCard === false ? 'th-lp' : 'th-lc'}"><img src="${esc(t.logo)}" alt=""></div>` : ''}<i></i><i class="on"></i><i></i></div><div class="th-main"><b></b><span></span><span></span><em></em></div></div>
+    <h3>${esc(t.name)}</h3><div class="th-sw"><span style="background:${v['--side']}" title="لون القائمة"></span><span style="background:${v['--gold']}" title="لون التمييز"></span><code dir="ltr">${esc(t.side)} · ${esc(t.accent)}</code></div>
+    <div class="th-who">${who(t)}</div>
+    <div class="acts"><button class="btn sm${S.ui.previewTheme === t.id ? ' pri' : ''}" data-act="theme-preview" data-id="${esc(t.id)}">${S.ui.previewTheme === t.id ? 'إنهاء المعاينة' : 'معاينة'}</button><button class="btn sm" data-act="theme-edit" data-id="${esc(t.id)}">تعديل</button><button class="btn sm del" data-act="theme-del" data-id="${esc(t.id)}">حذف</button></div></section>`; }).join('')}</div>`
+  : `<section class="panel"><div class="empty">${icon('palette', 'big')}<p>لا توجد ثيمات بعد. أنشئ ثيماً وارفع شعار الجهة، فتُستخرج ألوانها تلقائياً.</p></div></section>`}`;
+}
+async function themeForm(t) {
+  const orgs = [...new Set([...S.data.users.map(u => (u.org || '').trim()), ...S.data.orgs.map(o => (o.name || '').trim())].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
+  const us = S.data.users.filter(u => u.role !== 'pending' && u.id !== S.me.id).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+  const v = {name: '', logo: '', logoCard: true, side: '#17345e', accent: '#b19452', orgs: [], users: [], ...(t || {})};
+  openModal(`<h3>${t ? 'تعديل الثيم' : 'ثيم جديد'}</h3>
+  <form id="thf" class="form" novalidate>
+  <label class="wide">اسم الثيم *<input id="th-name" required value="${esc(v.name)}" placeholder="مثال: ثيم جمعية أفق للتطوير"></label>
+  <div class="wide th-logo"><div class="th-drop" id="th-drop">${v.logo ? `<img src="${esc(v.logo)}" alt="">` : `${icon('upload', 'big')}<b>ارفع شعار الجهة</b><small class="muted">SVG أو PNG أو JPG. تُستخرج الألوان منه تلقائياً</small>`}<input type="file" id="th-file" accept="image/svg+xml,image/png,image/jpeg,image/webp" aria-label="ملف الشعار"></div>
+  <div class="th-cols"><label>لون القائمة الجانبية والعناوين<span class="th-ci"><input type="color" id="th-side" value="${esc(v.side)}"><code id="th-side-t" dir="ltr">${esc(v.side)}</code></span></label>
+  <label>لون التمييز (الأزرار والخطوط والأيقونات)<span class="th-ci"><input type="color" id="th-acc" value="${esc(v.accent)}"><code id="th-acc-t" dir="ltr">${esc(v.accent)}</code></span></label>
+  <label>خلفية الشعار في القائمة<select id="th-card"><option value="1"${v.logoCard !== false ? ' selected' : ''}>بطاقة بيضاء (للشعارات الملونة أو الداكنة)</option><option value="0"${v.logoCard === false ? ' selected' : ''}>بدون خلفية (للشعارات البيضاء)</option></select></label>
+  <button type="button" class="btn sm" id="th-auto"${v.logo ? '' : ' disabled'}>${icon('palette', 'sm')}إعادة استخراج الألوان من الشعار</button></div></div>
+  <div class="wide th-live" id="th-live"></div>
+  <fieldset class="wide th-as"><legend>يظهر لـ</legend>
+  <p class="muted">اختر جهة، فيظهر الثيم لكل مستخدم حقل «الجهة» في ملفه يطابق اسمها، أو اختر مستخدمين بعينهم.</p>
+  ${orgs.length ? `<div class="th-ck"><b>الجهات</b>${orgs.map(o => `<label class="chk"><input type="checkbox" name="th-org" value="${esc(o)}"${v.orgs.includes(o) ? ' checked' : ''}>${esc(o)}</label>`).join('')}</div>` : ''}
+  <div class="th-ck"><b>المستخدمون</b>${us.map(u => `<label class="chk"><input type="checkbox" name="th-user" value="${esc(u.id)}"${v.users.includes(u.id) ? ' checked' : ''}>${esc(u.name)} <small class="muted">${esc(ROLES[u.role] || '')}${u.org ? ' · ' + esc(u.org) : ''}</small></label>`).join('') || '<span class="muted">لا يوجد مستخدمون</span>'}</div></fieldset>
+  <div class="mact wide"><button class="btn pri" type="submit">حفظ الثيم</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`, null, true);
+  let logo = v.logo, img = logo ? await readImg(logo).catch(() => null) : null;
+  const side = $('#th-side'), acc = $('#th-acc');
+  const live = () => { const tv = themeVars({side: side.value, accent: acc.value}); $('#th-side-t').textContent = side.value; $('#th-acc-t').textContent = acc.value;
+    $('#th-live').innerHTML = `<div class="th-prev big" style="--ts:${tv['--side']};--ta:${tv['--gold']}"><div class="th-side">${logo ? `<div class="${$('#th-card').value === '0' ? 'th-lp' : 'th-lc'}"><img src="${esc(logo)}" alt=""></div>` : ''}<i></i><i class="on"></i><i></i><i></i></div><div class="th-main"><b></b><span></span><span></span><em></em></div></div><small class="muted">معاينة مصغّرة. تباين النص مضبوط تلقائياً ليبقى مقروءاً.</small>`; };
+  [side, acc, $('#th-card')].forEach(el => el.addEventListener('input', live)); live();
+  const setLogo = async f => { try { const r = await fileToLogo(f); logo = r.url; img = r.img; $('#th-drop').innerHTML = `<img src="${esc(logo)}" alt=""><input type="file" id="th-file" accept="image/svg+xml,image/png,image/jpeg,image/webp" aria-label="ملف الشعار">`; $('#th-file').onchange = e => e.target.files[0] && setLogo(e.target.files[0]); const c = logoColors(img); side.value = c.side; acc.value = c.accent; $('#th-auto').disabled = false; live(); toast('استُخرجت ألوان الهوية من الشعار، ويمكنك تعديلها'); } catch (e) { toast(errMsg(e), 'err'); } };
+  $('#th-file').onchange = e => e.target.files[0] && setLogo(e.target.files[0]);
+  const dr = $('#th-drop'); dr.addEventListener('dragover', e => { e.preventDefault(); dr.classList.add('over'); }); dr.addEventListener('dragleave', () => dr.classList.remove('over')); dr.addEventListener('drop', e => { e.preventDefault(); dr.classList.remove('over'); if (e.dataTransfer.files[0]) setLogo(e.dataTransfer.files[0]); });
+  $('#th-auto').onclick = () => { if (img) { const c = logoColors(img); side.value = c.side; acc.value = c.accent; live(); } };
+  $('#thf').onsubmit = async e => {
+    e.preventDefault();
+    const name = $('#th-name').value.trim(); if (!name) { $('#th-name').focus(); toast('اكتب اسم الثيم', 'err'); return; }
+    const rec = {name, logo: logo || '', logoCard: $('#th-card').value !== '0', side: side.value, accent: acc.value, orgs: $$('[name="th-org"]:checked').map(x => x.value), users: $$('[name="th-user"]:checked').map(x => x.value), updatedAt: nowISO()};
+    const taken = S.data.themes.filter(x => !t || x.id !== t.id).flatMap(x => [...(x.users || []).filter(u => rec.users.includes(u)).map(u => userName(u)), ...(x.orgs || []).filter(o => rec.orgs.includes(o))]);
+    if (taken.length && !await confirmBox(`مرتبط بثيم آخر أيضاً: ${[...new Set(taken)].join('، ')}. سيظهر لهم أول ثيم يطابقهم. متابعة؟`)) return;
+    closeModal();
+    await run(() => t ? B().update('themes', t.id, rec) : B().add('themes', {...rec, createdAt: nowISO(), createdBy: S.me.id}), t ? 'حُفظ الثيم' : 'أُنشئ الثيم');
+  };
+}
+
+/* ---------- إشعار القبول بالبريد (عبر Google Apps Script) ---------- */
+async function notifyApproval(u, newRole, manual) {
+  if (!CFG.mailHook) { if (manual) toast('إشعار البريد غير مفعّل بعد: أضف رابط mailHook في config.js', 'err'); return; }
+  if (!u.email) { toast(`لا يوجد بريد مسجّل لـ ${u.name}`, 'err'); return; }
+  try {
+    const idToken = await B().idToken(); if (!idToken) { if (manual) toast('إرسال البريد يعمل في النسخة الفعلية فقط', 'err'); return; }
+    const r = await fetch(CFG.mailHook, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({idToken, uid: u.id, url: location.origin + location.pathname})});
+    const j = await r.json().catch(() => ({}));
+    if (j.ok) { toast(`أُرسل إشعار القبول إلى ${u.email}`); B().update('users', u.id, {notifiedAt: nowISO()}).catch(() => {}); }
+    else toast('تعذّر إرسال إشعار القبول' + (j.error ? `: ${j.error}` : ''), 'err');
+  } catch (e) { console.warn('mail', e); toast('تعذّر الاتصال بخدمة البريد. تحقق من رابط mailHook', 'err'); }
 }
 
 /* ---------- سلة المحذوفات والتراجع ---------- */
@@ -894,7 +1026,7 @@ function demoActivity() {
 
 /* ---------- الدخول ---------- */
 function loginView() {
-  const art = `<div class="art">${LOGO_L ? `<img class="logo-plain big" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : ''}<h1>${esc(CFG.appName || 'منصة إدارة المشاريع')}</h1>${CFG.appNameEn ? `<p class="en" dir="ltr">${esc(CFG.appNameEn)}</p>` : ''}<small class="ver-l" dir="ltr">v${APP_VERSION}</small><p>متابعة المشاريع والمهام والمخاطر والميزانيات في مكان واحد، مع تنبيهات مبكرة وتقارير حالة وملخص تنفيذي للإدارة.</p></div>`;
+  const art = `<div class="art">${LOGO_L ? `<img class="logo-plain big" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : ''}<h1>${esc(CFG.appName || 'منصة إدارة المشاريع')}</h1>${CFG.appNameEn ? `<p class="en" dir="ltr">${esc(CFG.appNameEn)}</p>` : ''}<p>متابعة المشاريع والمهام والمخاطر والميزانيات في مكان واحد، مع تنبيهات مبكرة وتقارير حالة وملخص تنفيذي للإدارة.</p></div>`;
   if (S.mode === 'demo') {
     const us = S.data.users.filter(u => u.role !== 'pending');
     return `<div class="login">${art}<div class="form"><div class="lbox"><h2>تجربة النظام</h2><p class="muted">وضع تجريبي ببيانات نموذجية. اختر مستخدماً لترى النظام بصلاحيات دوره.</p>
@@ -2697,7 +2829,7 @@ const ACT = {
   },
   'dq-more': d => { S.ui[d.k] = !S.ui[d.k]; render(); },
   'goto-ptab': d => { S.ui.ptab = d.tab; if (location.hash === '#project-' + d.id) render(); else location.hash = 'project-' + d.id; },
-  changelog: () => showChangelog(),
+  changelog: () => { if (isPMO()) showChangelog(); },
   'goto-alert': d => { closeModal(); S.ui.ptab = d.tab || 'overview'; if (d.ph) S.ui.openPh = d.ph; S.ui.hl = d.ref || (d.ph ? 'ph:' + d.ph : 'tabs'); if (location.hash === '#project-' + d.id) render(); else location.hash = 'project-' + d.id; },
   ptab: d => { const o = $('.tabs button.on'); S.ui.pillFrom = o ? {x: o.offsetLeft, y: o.offsetTop, w: o.offsetWidth, h: o.offsetHeight} : null; S.ui.ptab = d.id; render(); },
   'add-project': () => saveProject(null),
@@ -2785,6 +2917,11 @@ const ACT = {
   'trash-restore': async d => { if (await run(() => restoreTrash(d.id), 'استُعيد العنصر إلى مكانه')) render(); },
   'trash-purge': async d => { const t = S.data.trash.find(x => x.id === d.id); if (t && await confirmBox(`حذف «${t.title}» نهائياً؟ لا يمكن استعادته بعد ذلك.`, 'حذف نهائي')) run(() => B().remove('trash', t.id), 'حُذف نهائياً'); },
   'act-profile': d => activityProfile(d.id),
+  'theme-new': () => themeForm(),
+  'theme-edit': d => themeForm(S.data.themes.find(x => x.id === d.id)),
+  'theme-del': d => { const t = S.data.themes.find(x => x.id === d.id); if (t) trashFlow('themes', t.id, 'ثيم ' + t.name); },
+  'theme-preview': d => { S.ui.previewTheme = S.ui.previewTheme === d.id ? '' : d.id; render(); },
+  'notify-approval': d => { const u = user(d.id); if (u) notifyApproval(u, u.role, true); },
   'act-day': d => { S.ui.actDay = d.day; activityProfile(d.id); },
   'print-exec': () => printHtml(`الملخص التنفيذي — ${fmtD(todayStr())}`, executiveHtml()),
   'add-user': () => saveUser(null),
@@ -2806,7 +2943,7 @@ document.addEventListener('change', e => {
   if (el.dataset.act === 'tc-status') { setTaskStatus(el.dataset.id, el.value); return; }
   if (el.dataset.act === 'set-role') {
     const u = user(el.dataset.id);
-    if (u) run(() => B().update('users', u.id, {role: el.value, updatedAt: nowISO()}), `أصبح دور ${u.name}: ${ROLES[el.value]}`);
+    if (u) { const was = u.role; run(() => B().update('users', u.id, {role: el.value, updatedAt: nowISO()}), `أصبح دور ${u.name}: ${ROLES[el.value]}`).then(ok => { if (ok && was === 'pending' && el.value !== 'pending') notifyApproval(u, el.value); }); }
   } else if (el.dataset.filter && el.tagName === 'SELECT') { S.ui[el.dataset.filter] = el.value; render(); }
 });
 document.addEventListener('input', e => { const el = e.target; if (el.dataset.filter && el.tagName === 'INPUT') { S.ui[el.dataset.filter] = el.value; render(); } });

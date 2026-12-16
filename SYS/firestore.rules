@@ -18,7 +18,7 @@ service cloud.firestore {
     function isActive() { return role() in ['pmo', 'pm', 'exec', 'member', 'partner', 'assoc']; }
     function isAdminEmail() {
       return signedIn() && request.auth.token.email != null
-        && request.auth.token.email.lower() in ['aboagab2010@gmail.com', 'contractax@gmail.com', 'yosef.182018@gmail.com', 'fmshumrani@gmail.com', 'albawardi.90@gmail.com'];
+        && request.auth.token.email.lower() in ['aboagab2010@gmail.com', 'contractax@gmail.com', 'yosef.182018@gmail.com'];
     }
     function projectOf(pid) { return get(/databases/$(database)/documents/projects/$(pid)).data; }
     function canManage(pid) {
@@ -123,6 +123,13 @@ service cloud.firestore {
         || (col in ['orgs', 'events', 'indicators'] && (canManage(resource.data.projectId) || isTeam(resource.data.projectId)))
         || (col in ['snapshots', 'deliverables'] && canManage(resource.data.projectId) && changedOnly(['access'])));
       allow delete: if col in ['reports', 'wps', 'logframe', 'orgs', 'events', 'indicators', 'deliverables', 'meetings', 'snapshots'] && canManage(resource.data.projectId);
+    }
+
+    // الثيمات: يديرها مدير المكتب، ويقرأ المستخدم الثيم المرتبط به أو بجهته فقط
+    match /themes/{id} {
+      allow read: if isPMO() || (signedIn() && (request.auth.uid in resource.data.users
+        || (hasProfile() && profile().get('org', '') != '' && profile().get('org', '') in resource.data.orgs)));
+      allow write: if isPMO();
     }
 
     // سلة المحذوفات: نسخة من العنصر قبل حذفه. يقرأ مدير المكتب الكل، ومدير المشروع ما حذفه هو

@@ -132,6 +132,14 @@ service cloud.firestore {
       allow write: if isPMO();
     }
 
+    // رسائل البريد: يكتبها مدير المكتب، وترسلها إضافة Trigger Email from Firestore (تعمل بصلاحيات الخادم)
+    match /mail/{id} {
+      allow read: if isPMO();
+      allow create: if isPMO() && request.resource.data.by == request.auth.uid
+        && request.resource.data.keys().hasOnly(['to', 'uid', 'by', 'createdAt', 'message'])
+        && request.resource.data.to is string && request.resource.data.message is map;
+    }
+
     // سلة المحذوفات: نسخة من العنصر قبل حذفه. يقرأ مدير المكتب الكل، ومدير المشروع ما حذفه هو
     match /trash/{id} {
       allow read: if isPMO() || (role() == 'pm' && resource.data.deletedBy == request.auth.uid);

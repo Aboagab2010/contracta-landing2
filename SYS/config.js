@@ -11,7 +11,9 @@ window.PMO_CONFIG = {
   orgName: 'كونتراكت',
   logo: 'logo.svg', // الشعار الملون: للطباعة والتقارير
   logoLight: 'logo-white.svg', // الشعار الأبيض: للقائمة الجانبية وصفحة الدخول
-  // رابط خدمة إرسال إشعار القبول بالبريد (Google Apps Script). اتركه فارغاً لإيقاف الإشعار
+  // إشعار القبول بالبريد: 'firebase' = عبر إضافة Trigger Email from Firestore (تحتاج خطة Blaze)، '' = إيقاف
+  mailVia: 'firebase',
+  // بديل بلا Blaze: رابط Google Apps Script (يُستخدم فقط إذا كانت mailVia فارغة)
   mailHook: '',
 
   firebase: {

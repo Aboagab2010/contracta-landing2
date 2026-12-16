@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.5.2';
+const APP_VERSION = '1.6.0';
 const CHANGELOG = [
+  {v: '1.6.0', d: '2026-12-17', items: ['إشعار القبول بالبريد عبر Firebase (إضافة Trigger Email)، مع حالة الإرسال وزر إعادة الإرسال في صفحة المستخدمين']},
   {v: '1.5.2', d: '2026-12-17', items: ['الثيم المخصّص يظهر فوراً عند فتح المنصة، دون ظهور الألوان الأصلية لثوانٍ']},
   {v: '1.5.1', d: '2026-12-17', items: ['شعار الثيم يظهر نسخة بيضاء تلقائية بلا صندوق على القائمة الداكنة، مع خيار البطاقة البيضاء أو الشعار كما هو']},
   {v: '1.5.0', d: '2026-12-17', items: ['الثيمات: شعار وألوان خاصة بجهة أو مستخدمين محددين، تُستخرج الألوان من الشعار تلقائياً', 'إشعار قبول بالبريد للحساب الجديد عند تفعيله', 'رقم الإصدار وسجل التحديثات لمدير مكتب المشاريع فقط', 'إزالة بريدين من قائمة مدراء المكتب التلقائية']},
@@ -77,7 +78,7 @@ const CHILD = ['meetings', 'tasks', 'risks', 'actions', 'reports', 'wps', 'indic
 const PARTNER_COLS = ['tasks', 'actions', 'requests', 'submissions'];
 const REQST = {open: 'مطلوب', submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
 const SUBST = {submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
-const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations', 'trash', 'activity', 'themes'];
+const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations', 'trash', 'activity', 'themes', 'mail'];
 const MTYPE = {team:'اجتماع الفريق', steering:'لجنة التوجيه', partner:'مع الجهة الشريكة', other:'أخرى'};
 const COLL = {themes:'ثيم', requests:'تسليم مطلوب', submissions:'تسليم', projects:'مشروع', tasks:'مهمة', risks:'خطر / قضية', actions:'إجراء', reports:'تقرير حالة', wps:'حزمة عمل', indicators:'مؤشر', events:'فعالية', orgs:'جمعية', deliverables:'تقرير مجدول', logframe:'الإطار المنطقي', meetings:'اجتماع', users:'مستخدم'};
 const KEYL = {status:'الحالة', progress:'الإنجاز', title:'العنوان', name:'الاسم', dueDate:'الاستحقاق', startDate:'البداية', endDate:'النهاية', assigneeId:'المسؤول', ownerId:'المسؤول', managerId:'مدير المشروع', memberIds:'الفريق', stage:'المرحلة', note:'ملاحظات', notes:'ملاحظات', phaseId:'المرحلة', role:'الدور', achieved:'المحقق', target:'المستهدف', attended:'الحضور', invited:'المدعوون', attendees:'الحاضرون', date:'التاريخ', due:'موعد التسليم', mitigation:'خطة المعالجة', probability:'الاحتمال', impact:'الأثر', knowPre:'المعرفي القبلي', knowPost:'المعرفي البعدي', readyPre:'الجاهزية القبلي', readyPost:'الجاهزية البعدي', unitDone:'الوحدة', sessionDone:'الجلسة', offerSubmitted:'العرض', awarded:'الترسية', budget:'الميزانية', spent:'المصروف', phases:'المراحل', milestone:'معلم', weight:'الوزن', link:'الرابط', regOpen:'التسجيل العام', phone:'الجوال', links: 'روابط الملفات', foundationDone:'أتمت التأسيس', accountEmail:'بريد حساب الجمعية', invitedAt:'تاريخ الدعوة', attN:'فعاليات مدعوة إليها', attA:'فعاليات حضرتها', org:'الجهة', details:'التفاصيل', link:'الرابط', reviewNote:'ملاحظة المراجعة', field:'المجال', city:'المحافظة', contactName:'الممثل', email:'البريد', regNo:'رقم الترخيص', opportunity:'المنافسة', docsLink:'رابط المستندات', type:'النوع', presenter:'المقدم', source:'المصدر', code:'الرمز', description:'الوصف', sponsor:'الجهة الراعية', priority:'الأولوية'};
@@ -269,7 +270,7 @@ function recs(p) {
 }
 
 /* ---------- سجل التغييرات ---------- */
-const NOLOG = new Set(['logs', 'snapshots', 'registrations', 'trash', 'activity']);
+const NOLOG = new Set(['logs', 'snapshots', 'registrations', 'trash', 'activity', 'mail']);
 const SKIPK = new Set(['updatedAt', 'updatedBy', 'access', 'createdAt', 'createdBy', 'completedAt', 'roster', 'invitedAt', 'attN', 'attA']);
 const ALLV = Object.assign({}, PST, PHASES, AST, RST, RTYPE, PRI, OST, EVT, EVST, DST, WPST, TST, ROLES);
 const short = v => {
@@ -390,7 +391,7 @@ const FB = {
       listen('logs', F.query(F.collection(db, 'logs'), F.orderBy('at', 'desc'), F.limit(500)));
       listen('registrations', F.collection(db, 'registrations'));
     }
-    if (r === 'pmo') listen('themes', F.collection(db, 'themes'));
+    if (r === 'pmo') { listen('themes', F.collection(db, 'themes')); if (CFG.mailVia === 'firebase') listen('mail', F.query(F.collection(db, 'mail'), F.orderBy('createdAt', 'desc'), F.limit(300))); }
     else if (r !== 'pending') {
       const tp = {u: [], o: []}, tm = () => { const m = new Map(); [...tp.u, ...tp.o].forEach(x => m.set(x.id, x)); S.data.themes = [...m.values()]; S.loaded.add('themes'); scheduleRender(); };
       this.unsubs.push(F.onSnapshot(F.query(F.collection(db, 'themes'), F.where('users', 'array-contains', me)), sn => { tp.u = sn.docs.map(d => ({id: d.id, ...d.data()})); tm(); }, e => console.warn('themes', e)));
@@ -957,9 +958,31 @@ async function themeForm(t) {
 }
 
 /* ---------- إشعار القبول بالبريد (عبر Google Apps Script) ---------- */
+/* الطريقة الأولى (Firebase): المنصة تكتب الرسالة في مجموعة mail، وإضافة «Trigger Email from Firestore» ترسلها */
+function approvalHtml(name, role) {
+  const url = location.origin + location.pathname, app = CFG.appName || 'منصة إدارة المشاريع';
+  return `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #e3e6ee;border-radius:14px;overflow:hidden"><div style="background:#17345e;color:#fff;padding:18px 22px;border-bottom:4px solid #b19452"><b style="font-size:18px">${esc(app)}</b><br><span style="opacity:.8;font-size:13px">${esc(CFG.appNameEn || '')}</span></div><div style="padding:22px;color:#14223a;line-height:1.9;font-size:15px"><p style="margin-top:0">مرحباً ${esc(name)}،</p><p>يسعدنا إبلاغك بأن حسابك في <b>${esc(app)}</b> قد فُعّل، وصلاحيتك: <b>${esc(role)}</b>.</p><p>تستطيع الدخول الآن بنفس الطريقة التي سجّلت بها:</p><p style="text-align:center;margin:24px 0"><a href="${esc(url)}" style="background:#17345e;color:#fff;text-decoration:none;padding:12px 28px;border-radius:10px;font-weight:bold;display:inline-block">الدخول إلى المنصة</a></p><p style="color:#5d6679;font-size:13px">إن لم تطلب هذا الحساب، تجاهل هذه الرسالة.</p></div><div style="background:#f4f5f8;color:#5d6679;font-size:12px;padding:12px 22px;text-align:center">${esc(CFG.orgName || '')}</div></div>`;
+}
+const mailOf = uid => S.data.mail.filter(m => m.uid === uid).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+function mailBadge(u) {
+  if (CFG.mailVia !== 'firebase' || u.role === 'pending') return '';
+  const m = mailOf(u.id), st = m && m.delivery && m.delivery.state;
+  if (!m) return `<button class="btn sm ml-b" data-act="notify-approval" data-id="${esc(u.id)}" title="إرسال إشعار القبول بالبريد">${icon('msg', 'sm')}إرسال إشعار</button>`;
+  if (st === 'SUCCESS') return `<span class="ml-s ok" title="${esc(fmtD((m.createdAt || '').slice(0, 10)))}">${icon('check', 'sm')}أُرسل الإشعار</span>`;
+  if (st === 'ERROR') return `<button class="btn sm ml-b err" data-act="notify-approval" data-id="${esc(u.id)}" title="${esc(m.delivery.error || '')}">${icon('info', 'sm')}تعذّر الإرسال، أعد المحاولة</button>`;
+  return `<span class="ml-s" title="بانتظار إضافة البريد في Firebase">${icon('clock', 'sm')}قيد الإرسال</span>`;
+}
 async function notifyApproval(u, newRole, manual) {
-  if (!CFG.mailHook) { if (manual) toast('إشعار البريد غير مفعّل بعد: أضف رابط mailHook في config.js', 'err'); return; }
   if (!u.email) { toast(`لا يوجد بريد مسجّل لـ ${u.name}`, 'err'); return; }
+  if (CFG.mailVia === 'firebase') {
+    const role = ROLES[newRole] || newRole;
+    try {
+      await B().add('mail', {to: u.email, uid: u.id, by: S.me.id, createdAt: nowISO(), message: {subject: `تم قبول حسابك في ${CFG.appName || 'منصة إدارة المشاريع'}`, html: approvalHtml(u.name || '', role), text: `مرحباً ${u.name || ''}، فُعّل حسابك في ${CFG.appName || 'المنصة'} بصلاحية ${role}. رابط الدخول: ${location.origin + location.pathname}`}});
+      toast(`أُرسل إشعار القبول إلى ${u.email}`);
+    } catch (e) { toast('تعذّر إرسال إشعار القبول: ' + errMsg(e), 'err'); }
+    return;
+  }
+  if (!CFG.mailHook) { if (manual) toast('إشعار البريد غير مفعّل بعد في config.js', 'err'); return; }
   try {
     const idToken = await B().idToken(); if (!idToken) { if (manual) toast('إرسال البريد يعمل في النسخة الفعلية فقط', 'err'); return; }
     const r = await fetch(CFG.mailHook, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({idToken, uid: u.id, url: location.origin + location.pathname})});
@@ -2638,7 +2661,7 @@ function usersView() {
   <div class="tools">${S.mode === 'demo' ? '<button class="btn pri" data-act="add-user">مستخدم تجريبي جديد</button>' : ''}</div></div>
   <section class="panel"><div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الجهة (للجمعيات)</th><th>المشاريع</th><th>نشاط اليوم</th><th></th></tr></thead><tbody>
   ${us.map(u => `<tr><td><b>${esc(u.name)}</b>${u.role === 'pending' ? ' <span class="pill c-amber">جديد</span>' : ''}</td><td dir="ltr" style="text-align:end">${esc(u.email)}</td>
-  <td><select data-act="set-role" data-id="${esc(u.id)}" aria-label="الدور"${u.id === S.me.id ? ' disabled' : ''}>${opts(ROLES).map(([k, l]) => `<option value="${k}"${u.role === k ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
+  <td><select data-act="set-role" data-id="${esc(u.id)}" aria-label="الدور"${u.id === S.me.id ? ' disabled' : ''}>${opts(ROLES).map(([k, l]) => `<option value="${k}"${u.role === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${mailBadge(u)}</td>
   <td>${esc(u.org || '—')}</td><td class="n">${S.data.projects.filter(p => projAccess(p).includes(u.id)).length}</td>
   <td class="n">${u.role === 'pending' ? '<span class="muted">—</span>' : `<button class="btn sm act-b" data-act="act-profile" data-id="${esc(u.id)}" title="عرض ساعات العمل">${icon('clock', 'sm')}${hm(actMins(actOf(u.id, todayStr())))}</button>`}</td>
   <td class="acts"><button class="btn sm" data-act="edit-user" data-id="${esc(u.id)}">تعديل</button>${u.id !== S.me.id ? ` <button class="btn sm del" data-act="del-user" data-id="${esc(u.id)}">حذف</button>` : ''}</td></tr>`).join('')}

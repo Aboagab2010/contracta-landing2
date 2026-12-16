@@ -669,3 +669,8 @@ tr.crit td:first-child{box-shadow:inset -4px 0 0 var(--red)}
 .banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:var(--goldsoft);border:1px solid var(--gold);margin-bottom:16px}
 @media(max-width:640px){.th-logo{grid-template-columns:1fr}}
 .logo-wait{height:58px}
+/* حالة إشعار القبول بالبريد */
+.ml-b,.ml-s{margin-top:6px;display:inline-flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}
+.ml-s{color:var(--muted)}.ml-s.ok{color:var(--green)}.ml-b.err{color:var(--red);border-color:var(--red)}
+.ml-b .ic,.ml-s .ic{width:13px;height:13px}
+td>select[data-act="set-role"]+.ml-b,td>select[data-act="set-role"]+.ml-s{display:flex;width:max-content}

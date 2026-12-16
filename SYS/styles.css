@@ -602,3 +602,31 @@ tr.crit td:first-child{box-shadow:inset -4px 0 0 var(--red)}
 .tlink{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--goldsoft);color:var(--golddk);font-size:12.5px;font-weight:600;text-decoration:none;border:1px solid transparent;transition:border-color .15s,transform .15s}
 .tlink:hover{border-color:var(--gold);transform:translateY(-1px)}
 .tlink .ic{width:13px;height:13px}
+/* ===== 1.4.0: سلة المحذوفات، التراجع، PDF، ساعات العمل، أرشيف الإصدارات ===== */
+.toast.undo{gap:10px;padding-inline-end:8px;position:relative;overflow:hidden}
+.toast .undo-b{display:inline-flex;align-items:center;gap:5px;margin-inline-start:6px;border:1px solid #ffffff59;background:#ffffff1f;color:#fff;border-radius:8px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer;min-height:36px}
+.toast .undo-b:hover{background:var(--gold);border-color:var(--gold);color:var(--pri)}
+.toast .undo-b .ic{width:15px;height:15px}
+.toast .undo-bar{position:absolute;inset-inline:0;bottom:0;height:3px;background:var(--gold);transform-origin:left;animation:undoBar 10s linear forwards}
+@keyframes undoBar{to{transform:scaleX(0)}}
+.pdf-box{position:fixed;top:0;left:-12000px;width:718px;background:#fff;z-index:-1}
+.pdfdoc{width:100%;box-sizing:border-box;padding:8px 6px;background:#fff;color:#1b2333;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-size:13px;line-height:1.7}
+.pdfdoc *{letter-spacing:0!important}
+.pdfdoc table{width:100%;border-collapse:collapse;font-size:12px}.pdfdoc td,.pdfdoc th{border-bottom:1px solid #e3e7ee;padding:6px 8px;text-align:start}
+.pdfdoc .pfoot{margin-top:18px;padding-top:8px;border-top:1px solid #e3e7ee;font-size:11px;color:#687287;text-align:center}
+.act-b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.act-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:6px 0 14px}
+.act-sum>div{padding:10px 12px;border-radius:12px;background:var(--soft);display:flex;flex-direction:column}
+.act-sum small{color:var(--muted);font-size:12px}.act-sum b{font-size:18px;color:var(--pri);font-variant-numeric:tabular-nums}
+.act-h{margin:14px 0 6px;font-size:14px}.act-h small{font-weight:400}
+.actc,.actd{width:100%;height:auto;direction:ltr;display:block}
+.actc .ab{fill:light-dark(#9fb3d4,#5d77a6);transform-box:fill-box;transform-origin:bottom;animation:abIn .5s cubic-bezier(.2,.8,.2,1) both}.actc .ab.hi{fill:var(--pri)}
+@keyframes abIn{from{transform:scaleY(0)}}
+.ag{stroke:var(--line)}.at{font-size:10.5px;fill:var(--muted)}.av{font-size:10px;fill:var(--ink);font-weight:700}
+.ad{cursor:pointer}.ad rect{fill:light-dark(#d9e1ee,#2a3a5c);transition:fill .15s}.ad:hover rect{fill:var(--gold)}.ad.on rect{fill:var(--pri)}
+.ad:focus-visible{outline:2px solid var(--gold)}
+.act-note{font-size:12px;margin-top:10px}
+@media(max-width:640px){.act-sum{grid-template-columns:1fr 1fr}}
+.pdfdoc .kpis{grid-template-columns:repeat(3,1fr)}.pdfdoc .rhead{flex-wrap:wrap}
+.clog-help{margin-top:-4px;font-size:12.5px}
+.clog h4 .clog-open{margin-inline-start:auto;font-weight:600}

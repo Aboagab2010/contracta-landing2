@@ -125,6 +125,20 @@ service cloud.firestore {
       allow delete: if col in ['reports', 'wps', 'logframe', 'orgs', 'events', 'indicators', 'deliverables', 'meetings', 'snapshots'] && canManage(resource.data.projectId);
     }
 
+    // سلة المحذوفات: نسخة من العنصر قبل حذفه. يقرأ مدير المكتب الكل، ومدير المشروع ما حذفه هو
+    match /trash/{id} {
+      allow read: if isPMO() || (role() == 'pm' && resource.data.deletedBy == request.auth.uid);
+      allow create: if role() in ['pmo', 'pm'] && request.resource.data.deletedBy == request.auth.uid;
+      allow delete: if isPMO() || (role() == 'pm' && resource.data.deletedBy == request.auth.uid);
+    }
+
+    // ساعات العمل: كل مستخدم يكتب سجله اليومي فقط، ويقرأ الجميع مدير المكتب
+    match /activity/{id} {
+      allow read: if isPMO() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create, update: if isActive() && request.resource.data.uid == request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.date;
+    }
+
     // سجل التغييرات: يكتبه كل مستخدم مفعّل باسمه، ويقرؤه مدير المكتب ومديرو المشاريع والإدارة العليا، ولا يُعدَّل ولا يُحذف
     match /logs/{id} {
       allow create: if isActive() && request.resource.data.by == request.auth.uid;

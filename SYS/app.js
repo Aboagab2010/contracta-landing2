@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 const CHANGELOG = [
+  {v: '1.4.0', d: '2026-12-16', items: ['سلة المحذوفات: كل ما يُحذف يُنقل إليها ويمكن استعادته خلال 30 يوماً، والمشروع يُستعاد بكل بنوده', 'زر «تراجع» يظهر بعد حذف أي عنصر لإلغاء الحذف فوراً', 'تنزيل تقارير الحالة بصيغة PDF مباشرة', 'أرشيف الإصدارات: فتح أي إصدار سابق من هذه النافذة', 'ساعات عمل كل مستخدم خلال اليوم بمخطط بياني في صفحة المستخدمين (لمدير المكتب)']},
   {v: '1.3.0', d: '2026-12-16', items: ['روابط الملفات والمستندات في بطاقة المهمة (رابط أو أكثر)، وتظهر تحت اسم المهمة في الخطة وقائمة المهام ولوحة كانبان وبوابة الجهات', 'التاريخ والوقت أعلى بطاقة المستخدم: اليوم والشهر كتابة، والتاريخ الميلادي، والتاريخ الهجري، والساعة بالثواني']},
   {v: '1.2.4', d: '2026-12-16', items: ['ترتيب منطقة الشعار في القائمة الجانبية، ومحاذاة الاسم الإنجليزي ليطابق عرض الاسم العربي']},
   {v: '1.2.3', d: '2026-12-16', items: ['الضغط على أي تنبيه ينقلك إلى موضعه داخل المشروع مباشرة ويُبرزه: المهمة في مرحلتها، أو الخطر، أو الإجراء، أو التقرير، أو الفعالية، أو التسليم', 'أرقام بطاقات لوحة المؤشرات تعود لحجمها الكامل دائماً بعد حركة العدّاد']},
@@ -17,7 +18,8 @@ const CHANGELOG = [
 ];
 function showChangelog() {
   openModal(`<h3>سجل التحديثات</h3><p class="muted" style="margin-top:0">الإصدار الحالي <b dir="ltr">v${APP_VERSION}</b></p>
-  <div class="clog">${CHANGELOG.map((c, k) => `<section${k === 0 ? ' class="cur"' : ''}><h4><span class="tag${k === 0 ? ' gold' : ''}" dir="ltr">v${c.v}</span>${c.d ? ` <small class="muted">${fmtD(c.d)}</small>` : ''}${k === 0 ? ' <small class="c-green">الحالي</small>' : ''}</h4><ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('')}</div>
+  <p class="muted clog-help">لفتح إصدار سابق اضغط «فتح هذا الإصدار»؛ يُفتح في تبويب جديد على البيانات نفسها، وفيه زر للعودة إلى الإصدار الحالي.</p>
+  <div class="clog">${CHANGELOG.map((c, k) => `<section${k === 0 ? ' class="cur"' : ''}><h4><span class="tag${k === 0 ? ' gold' : ''}" dir="ltr">v${c.v}</span>${c.d ? ` <small class="muted">${fmtD(c.d)}</small>` : ''}${k === 0 ? ' <small class="c-green">الحالي</small>' : `<a class="btn sm clog-open" href="v/${esc(c.v)}/" target="_blank" rel="noopener">فتح هذا الإصدار</a>`}</h4><ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('')}</div>
   <div class="mact"><button class="btn" data-close>إغلاق</button></div>`, null, true);
 }
 const TH = Object.assign({svAmber:-5, svRed:-15, cpiAmber:0.95, cpiRed:0.85, endingSoonDays:14, staleDays:14}, CFG.thresholds || {});
@@ -71,7 +73,7 @@ const CHILD = ['meetings', 'tasks', 'risks', 'actions', 'reports', 'wps', 'indic
 const PARTNER_COLS = ['tasks', 'actions', 'requests', 'submissions'];
 const REQST = {open: 'مطلوب', submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
 const SUBST = {submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
-const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations'];
+const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations', 'trash', 'activity'];
 const MTYPE = {team:'اجتماع الفريق', steering:'لجنة التوجيه', partner:'مع الجهة الشريكة', other:'أخرى'};
 const COLL = {requests:'تسليم مطلوب', submissions:'تسليم', projects:'مشروع', tasks:'مهمة', risks:'خطر / قضية', actions:'إجراء', reports:'تقرير حالة', wps:'حزمة عمل', indicators:'مؤشر', events:'فعالية', orgs:'جمعية', deliverables:'تقرير مجدول', logframe:'الإطار المنطقي', meetings:'اجتماع', users:'مستخدم'};
 const KEYL = {status:'الحالة', progress:'الإنجاز', title:'العنوان', name:'الاسم', dueDate:'الاستحقاق', startDate:'البداية', endDate:'النهاية', assigneeId:'المسؤول', ownerId:'المسؤول', managerId:'مدير المشروع', memberIds:'الفريق', stage:'المرحلة', note:'ملاحظات', notes:'ملاحظات', phaseId:'المرحلة', role:'الدور', achieved:'المحقق', target:'المستهدف', attended:'الحضور', invited:'المدعوون', attendees:'الحاضرون', date:'التاريخ', due:'موعد التسليم', mitigation:'خطة المعالجة', probability:'الاحتمال', impact:'الأثر', knowPre:'المعرفي القبلي', knowPost:'المعرفي البعدي', readyPre:'الجاهزية القبلي', readyPost:'الجاهزية البعدي', unitDone:'الوحدة', sessionDone:'الجلسة', offerSubmitted:'العرض', awarded:'الترسية', budget:'الميزانية', spent:'المصروف', phases:'المراحل', milestone:'معلم', weight:'الوزن', link:'الرابط', regOpen:'التسجيل العام', phone:'الجوال', links: 'روابط الملفات', foundationDone:'أتمت التأسيس', accountEmail:'بريد حساب الجمعية', invitedAt:'تاريخ الدعوة', attN:'فعاليات مدعوة إليها', attA:'فعاليات حضرتها', org:'الجهة', details:'التفاصيل', link:'الرابط', reviewNote:'ملاحظة المراجعة', field:'المجال', city:'المحافظة', contactName:'الممثل', email:'البريد', regNo:'رقم الترخيص', opportunity:'المنافسة', docsLink:'رابط المستندات', type:'النوع', presenter:'المقدم', source:'المصدر', code:'الرمز', description:'الوصف', sponsor:'الجهة الراعية', priority:'الأولوية'};
@@ -263,7 +265,7 @@ function recs(p) {
 }
 
 /* ---------- سجل التغييرات ---------- */
-const NOLOG = new Set(['logs', 'snapshots', 'registrations']);
+const NOLOG = new Set(['logs', 'snapshots', 'registrations', 'trash', 'activity']);
 const SKIPK = new Set(['updatedAt', 'updatedBy', 'access', 'createdAt', 'createdBy', 'completedAt', 'roster', 'invitedAt', 'attN', 'attA']);
 const ALLV = Object.assign({}, PST, PHASES, AST, RST, RTYPE, PRI, OST, EVT, EVST, DST, WPST, TST, ROLES);
 const short = v => {
@@ -288,7 +290,7 @@ const Demo = {
     S.data = d && d.projects && d.indicators ? d : seed();
     COLS.forEach(c => { S.data[c] = S.data[c] || []; });
     S.me = S.data.users.find(u => u.id === me) || null;
-    COLS.forEach(c => S.loaded.add(c));
+    COLS.forEach(c => S.loaded.add(c)); demoActivity();
     S.ready = true; render();
   },
   save() { try { localStorage.setItem(DKEY, JSON.stringify(S.data)); } catch (e) {} },
@@ -296,6 +298,8 @@ const Demo = {
   async add(col, obj) { const o = {id: uid(), ...clean(obj)}; S.data[col].push(o); this.log(logEntry(col, o.id, 'create', null, o)); this.save(); render(); return o.id; },
   async update(col, id, patch) { const o = S.data[col].find(x => x.id === id); if (o) { this.log(logEntry(col, id, 'update', {...o}, clean(patch))); Object.assign(o, clean(patch)); } this.save(); render(); },
   async remove(col, id) { const o = S.data[col].find(x => x.id === id); this.log(logEntry(col, id, 'delete', o, null)); S.data[col] = S.data[col].filter(x => x.id !== id); this.save(); render(); },
+  async put(col, id, obj) { S.data[col] = (S.data[col] || []).filter(x => x.id !== id); const o = {id, ...clean(obj)}; S.data[col].push(o); this.log(logEntry(col, id, 'create', null, o)); this.save(); render(); },
+  async track(day, mins) { const id = S.me.id + '_' + day; let a = S.data.activity.find(x => x.id === id); if (!a) { a = {id, uid: S.me.id, date: day, h: {}}; S.data.activity.push(a); } Object.entries(mins).forEach(([h, m]) => { a.h[h] = (a.h[h] || 0) + m; }); this.save(); },
   async set(col, id, obj) { if (!S.data[col]) return; const o = S.data[col].find(x => x.id === id); if (o) Object.assign(o, obj); else S.data[col].push({id, ...obj}); this.save(); },
   async register(data) { S.data.registrations.push({id: uid(), ...data}); this.save(); },
   async createAccount(email, inv) {
@@ -381,6 +385,10 @@ const FB = {
       listen('logs', F.query(F.collection(db, 'logs'), F.orderBy('at', 'desc'), F.limit(500)));
       listen('registrations', F.collection(db, 'registrations'));
     }
+    if (r === 'pmo') {
+      listen('trash', F.collection(db, 'trash'));
+      listen('activity', F.query(F.collection(db, 'activity'), F.where('date', '>=', addDays(todayStr(), -31))));
+    } else if (r === 'pm') listen('trash', F.query(F.collection(db, 'trash'), F.where('deletedBy', '==', me)));
     if (seesAll()) ['projects', ...CHILD].forEach(c => listen(c, F.collection(db, c)));
     else if (r === 'pm') {
       // مدير المشروع: مشاريعه التي يديرها أو هو عضو فيها فقط
@@ -405,6 +413,8 @@ const FB = {
   async update(col, id, patch) { const before = (S.data[col] || []).find(x => x.id === id), p = clean(patch); await this.F.updateDoc(this.F.doc(this.db, col, id), p); this.log(logEntry(col, id, 'update', before, p)); },
   async remove(col, id) { const before = (S.data[col] || []).find(x => x.id === id); await this.F.deleteDoc(this.F.doc(this.db, col, id)); this.log(logEntry(col, id, 'delete', before, null)); },
   async set(col, id, obj) { await this.F.setDoc(this.F.doc(this.db, col, id), clean(obj), {merge: true}); },
+  async put(col, id, obj) { const o = clean(obj); await this.F.setDoc(this.F.doc(this.db, col, id), o); this.log(logEntry(col, id, 'create', null, o)); },
+  async track(day, mins) { const F = this.F, h = {}; Object.entries(mins).forEach(([k, m]) => { h[k] = F.increment(m); }); await F.setDoc(F.doc(this.db, 'activity', S.me.id + '_' + day), {uid: S.me.id, date: day, name: S.me.name || '', h}, {merge: true}); },
   async register(data) { await this.F.setDoc(this.F.doc(this.db, 'registrations', uid()), clean(data)); },
   async createAccount(email, inv) {
     await this.F.setDoc(this.F.doc(this.db, 'invites', email), clean({...inv, email, createdAt: nowISO(), createdBy: S.me.id}));
@@ -525,6 +535,34 @@ function formModal({title, fields, values = {}, submit = 'حفظ'}) {
   });
 }
 
+let pdfP = null;
+function loadPdf() {
+  if (window.html2pdf) return Promise.resolve(window.html2pdf);
+  if (!pdfP) pdfP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; sc.onload = () => res(window.html2pdf); sc.onerror = () => { pdfP = null; rej(new Error('تعذّر تحميل أداة PDF. تحقق من الاتصال وحاول مجدداً')); }; document.head.appendChild(sc); });
+  return pdfP;
+}
+const fileSafe = n => String(n).replace(/[\\/:*?"<>|#&'()]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'تقرير';
+async function exportPdf(title, html, name) {
+  busy(1);
+  const box = document.createElement('div');
+  box.className = 'pdf-box';
+  box.innerHTML = `<div class="rep pdfdoc" dir="rtl"><div class="phead">${CFG.logo ? `<img src="${esc(CFG.logo)}" alt="">` : ''}<div><b>${esc(CFG.orgName || '')}</b><span>${esc(CFG.appName || '')}</span></div><span class="pdate">${fmtD(todayStr())}</span></div><h1 class="ptitle">${esc(title)}</h1>${html}<div class="pfoot">${esc(CFG.appName || '')} · v${APP_VERSION}</div></div>`;
+  document.body.appendChild(box);
+  try {
+    const h2p = await loadPdf();
+    rtlCanvas(true);
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    await h2p().set({margin: [10, 10, 12, 10], filename: fileSafe(name || title) + '.pdf', image: {type: 'jpeg', quality: 0.95}, html2canvas: {scale: 2, useCORS: true, backgroundColor: '#ffffff', letterRendering: false}, jsPDF: {unit: 'mm', format: 'a4', orientation: 'portrait'}, pagebreak: {mode: ['avoid-all', 'css']}}).from(box.firstElementChild).save();
+    toast('نُزّل ملف PDF');
+  } catch (e) { console.error(e); toast(errMsg(e), 'err'); }
+  finally { rtlCanvas(false); box.remove(); busy(-1); }
+}
+/* محرّك PDF يرسم النص من اليسار لليمين، فنرسم المقاطع العربية باتجاه RTL لتبقى علامات الترقيم في مكانها */
+function rtlCanvas(on) {
+  const P = CanvasRenderingContext2D.prototype;
+  if (on && !P._ft0) { P._ft0 = P.fillText; P.fillText = function (t, x, y, w) { if (/[\u0600-\u06FF]/.test(t)) { const d = this.direction, a = this.textAlign; this.direction = 'rtl'; this.textAlign = 'left'; const r = w === undefined ? P._ft0.call(this, t, x, y) : P._ft0.call(this, t, x, y, w); this.direction = d; this.textAlign = a; return r; } return w === undefined ? P._ft0.call(this, t, x, y) : P._ft0.call(this, t, x, y, w); }; }
+  else if (!on && P._ft0) { P.fillText = P._ft0; delete P._ft0; }
+}
 function printHtml(title, html) {
   $('#print-root').innerHTML = `<div class="rep"><div class="phead">${CFG.logo ? `<img src="${esc(CFG.logo)}" alt="">` : ''}<div><b>${esc(CFG.orgName || '')}</b><span>${esc(CFG.appName || '')}</span></div><span class="pdate">${fmtD(todayStr())}</span></div><h1 class="ptitle">${esc(title)}</h1>${html}<div class="pfoot">${esc(CFG.orgName || '')} · ${esc(CFG.appName || '')} · طُبع في ${fmtD(todayStr())}</div></div>`;
   document.body.classList.add('printing');
@@ -585,10 +623,13 @@ const IC = {
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>'
 };
 const icon = (k, cls = '') => IC[k] ? `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${IC[k]}</svg>` : '';
-const NAVI = {dashboard: 'grid', executive: 'brief', calendar: 'cal', projects: 'folder', tasks: 'tasks', risks: 'risk', actions: 'actions', alerts: 'bell', reports: 'report', users: 'users'};
+const NAVI = {dashboard: 'grid', executive: 'brief', calendar: 'cal', projects: 'folder', tasks: 'tasks', risks: 'risk', actions: 'actions', alerts: 'bell', reports: 'report', users: 'users', trash: 'trash'};
 function btnIcon(act) {
   if (/^(export|export-last)$/.test(act)) return 'download';
   if (/^print-/.test(act)) return 'print';
+  if (act === 'pdf-report') return 'download';
+  if (act === 'trash-restore') return 'history';
+  if (act === 'trash-purge') return 'trash';
   if (act === 'new-report') return 'report';
   if (/^(add-|new-)/.test(act)) return 'plus';
   if (/^(edit-|my-profile)/.test(act)) return act === 'my-profile' ? 'user' : 'edit';
@@ -636,7 +677,7 @@ function heatMap(risks) {
 /* ---------- التوجيه والإطار ---------- */
 const NAV = [
   ['dashboard', 'لوحة المؤشرات'], ['executive', 'الملخص التنفيذي'], ['calendar', 'التقويم'], ['projects', 'المشاريع'], ['tasks', 'المهام والمعالم'],
-  ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['alerts', 'التنبيهات'], ['reports', 'تقارير الحالة'], ['users', 'المستخدمون', () => isPMO()]
+  ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['alerts', 'التنبيهات'], ['reports', 'تقارير الحالة'], ['users', 'المستخدمون', () => isPMO()], ['trash', 'سلة المحذوفات', () => isPMO() || role() === 'pm']
 ];
 const PNAV = [['portal', 'بوابتي'], ['ptasks', 'المهام المطلوبة'], ['deliveries', 'التسليمات'], ['calendar', 'التقويم']];
 Object.assign(NAVI, {portal: 'grid', ptasks: 'tasks', deliveries: 'upload'});
@@ -676,7 +717,7 @@ function render() {
   if (r.v === 'register') { app.innerHTML = registerView(r.id); return; }
   if (!S.me) { app.innerHTML = loginView(); return; }
   if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(role())) { app.innerHTML = pendingView(); return; }
-  const V = isPartner() ? {portal: portalView, ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView} : {dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView()};
+  const V = isPartner() ? {portal: portalView, ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView} : {dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() || role() === 'pm' ? trashView() : dashboardView()};
   const key = r.v + (r.id || '') + (r.v === 'project' ? S.ui.ptab : '');
   S.ui.anim = key !== S.ui.lastKey; S.ui.lastKey = key;
   app.innerHTML = shell(r, (V[r.v] || (isPartner() ? portalView : dashboardView))());
@@ -689,7 +730,7 @@ function render() {
   bindWhatIf(app);
   const gt = $('.g-today');
   if (gt && S.ui.gScroll !== key + (S.ui.gz || '')) { S.ui.gScroll = key + (S.ui.gz || ''); const w = gt.closest('.g-wrap'); w.scrollLeft = 0; const off = gt.getBoundingClientRect().left - w.getBoundingClientRect().left - w.clientWidth / 2; w.scrollLeft += off; }
-  setTimeout(() => { ensureSnapshots(); syncPublic(); syncAccess(); }, 0);
+  setTimeout(() => { ensureSnapshots(); syncPublic(); syncAccess(); purgeOldTrash(); }, 0);
   if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch (e) {} } }
 }
 
@@ -745,6 +786,109 @@ function motionFx(app, pageKey) {
   const done = () => { on.classList.remove('arriving'); g.remove(); };
   g.addEventListener('transitionend', e => { if (e.propertyName === 'left' || e.propertyName === 'top') done(); });
   setTimeout(done, 600);
+}
+
+/* ---------- سلة المحذوفات والتراجع ---------- */
+const TRASH_CACHE = new Map();
+const TRASH_DAYS = 30;
+const stripId = o => { const {id, ...r} = o || {}; return r; };
+async function softDelete(col, id, title) {
+  const x = col === 'projects' ? proj(id) : findIn(col, id); if (!x) throw new Error('العنصر غير موجود');
+  const pid = col === 'projects' ? id : (x.projectId || '');
+  const kids = col === 'projects' ? CHILD.flatMap(c => S.data[c].filter(k => k.projectId === id).map(k => ({col: c, id: k.id, data: stripId(k)}))) : [];
+  const rec = {col, docId: id, title: String(title || x.title || x.name || '').slice(0, 200), projectId: pid, projectName: (proj(pid) || {}).name || '', data: stripId(x), kids, deletedAt: nowISO(), deletedBy: S.me.id, byName: S.me.name || ''};
+  const tid = await B().add('trash', rec);
+  TRASH_CACHE.set(tid, {...rec, id: tid});
+  for (const k of kids) await B().remove(k.col, k.id);
+  await B().remove(col, id);
+  return tid;
+}
+async function restoreTrash(tid) {
+  const t = S.data.trash.find(x => x.id === tid) || TRASH_CACHE.get(tid); if (!t) throw new Error('لم يعد العنصر موجوداً في السلة');
+  if (t.col !== 'projects' && t.projectId && !proj(t.projectId)) throw new Error('مشروع هذا العنصر محذوف. استعد المشروع أولاً');
+  await B().put(t.col, t.docId, t.data);
+  for (const k of (t.kids || [])) await B().put(k.col, k.id, k.data);
+  await B().remove('trash', tid); TRASH_CACHE.delete(tid);
+}
+async function trashFlow(col, id, title, msg) {
+  if (!await confirmBox(msg || `حذف «${title}»؟ يُنقل إلى سلة المحذوفات ويمكنك استعادته.`)) return false;
+  let tid = null;
+  const ok = await run(async () => { tid = await softDelete(col, id, title); });
+  if (ok && tid) toastUndo(`حُذف «${String(title).slice(0, 40)}» ونُقل إلى سلة المحذوفات`, () => restoreTrash(tid));
+  return ok;
+}
+function toastUndo(msg, fn) {
+  const el = document.createElement('div');
+  el.className = 'toast undo'; el.setAttribute('role', 'status');
+  el.innerHTML = icon('check') + `<span>${esc(msg)}</span><button type="button" class="undo-b">${icon('history')}تراجع</button><i class="undo-bar"></i>`;
+  $('#toasts').appendChild(el);
+  const t = setTimeout(() => el.remove(), 10000);
+  const b = el.querySelector('button');
+  b.onclick = async () => { b.disabled = true; clearTimeout(t); el.querySelector('span').textContent = 'جارٍ الاستعادة…'; try { busy(1); await fn(); el.remove(); toast('تم التراجع واستُعيد العنصر'); } catch (e) { el.remove(); toast(errMsg(e), 'err'); } finally { busy(-1); } };
+  b.focus({preventScroll: true});
+}
+function purgeOldTrash() {
+  if (!isPMO() || !S.loaded.has('trash') || purgeOldTrash.done) return; purgeOldTrash.done = 1;
+  const lim = addDays(todayStr(), -TRASH_DAYS);
+  S.data.trash.filter(t => (t.deletedAt || '').slice(0, 10) < lim).forEach(t => B().remove('trash', t.id).catch(e => console.warn('purge', e)));
+}
+function trashView() {
+  const list = S.data.trash.slice().sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)));
+  const age = t => diffDays(todayStr(), (t.deletedAt || '').slice(0, 10));
+  return `<div class="head"><div><h1>سلة المحذوفات</h1><p>${isPMO() ? 'كل ما حُذف من المنصة' : 'ما حذفته أنت'}. يبقى العنصر هنا ${TRASH_DAYS} يوماً ثم يُحذف نهائياً.</p></div></div>
+  <section class="panel">${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>العنصر</th><th>النوع</th><th>المشروع</th><th>حذفه</th><th>تاريخ الحذف</th><th>يُحذف نهائياً بعد</th><th></th></tr></thead><tbody>
+  ${list.map(t => `<tr><td><b>${esc(t.title || '—')}</b>${(t.kids || []).length ? `<br><small class="muted">ومعه ${t.kids.length} بنداً تابعاً</small>` : ''}</td><td>${esc(COLL[t.col] || t.col)}</td><td>${esc(t.col === 'projects' ? '—' : t.projectName || '—')}</td><td>${esc(t.byName || userName(t.deletedBy))}</td>
+  <td class="n">${t.deletedAt ? new Date(t.deletedAt).toLocaleString('en-GB', {dateStyle: 'short', timeStyle: 'short'}) : ''}</td><td class="n">${Math.max(0, TRASH_DAYS - age(t))} يوماً</td>
+  <td class="acts"><button class="btn sm pri" data-act="trash-restore" data-id="${esc(t.id)}">استعادة</button>${isPMO() ? `<button class="btn sm del" data-act="trash-purge" data-id="${esc(t.id)}">حذف نهائي</button>` : ''}</td></tr>`).join('')}
+  </tbody></table></div>` : `<div class="empty">${icon('check', 'big')}<p>السلة فارغة</p></div>`}</section>`;
+}
+
+/* ---------- ساعات العمل: الوقت النشط داخل المنصة بالدقيقة لكل ساعة ---------- */
+const WT = {last: Date.now(), pend: {}, day: ''};
+['pointerdown', 'keydown', 'wheel', 'touchstart', 'mousemove'].forEach(ev => addEventListener(ev, () => { WT.last = Date.now(); }, {passive: true, capture: true}));
+setInterval(() => {
+  if (!S.me || !S.ready || role() === 'pending' || document.visibilityState !== 'visible' || Date.now() - WT.last > 5 * 60000) return;
+  const d = new Date(), day = dstr(d), h = pad(d.getHours());
+  if (WT.day && day !== WT.day) flushAct();
+  WT.day = day; WT.pend[h] = (WT.pend[h] || 0) + 1;
+}, 60000);
+async function flushAct() {
+  const p = WT.pend; if (!S.me || !WT.day || !Object.keys(p).length) return;
+  WT.pend = {};
+  try { await B().track(WT.day, p); } catch (e) { console.warn('track', e); Object.entries(p).forEach(([h, m]) => { WT.pend[h] = (WT.pend[h] || 0) + m; }); }
+}
+setInterval(flushAct, 5 * 60000);
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAct(); });
+addEventListener('pagehide', flushAct);
+const actOf = (uid, day) => S.data.activity.find(a => a.uid === uid && a.date === day);
+const actMins = a => a ? Object.values(a.h || {}).reduce((x, y) => x + (+y || 0), 0) : 0;
+const hm = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? `${h} س${r ? ' ' + r + ' د' : ''}` : `${r} د`; };
+function activityProfile(uid) {
+  const u = user(uid); if (!u) return;
+  const t0 = todayStr(), day = S.ui.actDay || t0, a = actOf(uid, day), hrs = a ? a.h || {} : {};
+  const hs = Object.keys(hrs).filter(k => +hrs[k] > 0).map(Number), lo = hs.length ? Math.min(7, ...hs) : 7, hi = hs.length ? Math.max(18, ...hs) : 18;
+  const W = 640, H = 210, L = 34, B2 = 26, T = 14, n = hi - lo + 1, bw = (W - L - 8) / n;
+  const bars = Array.from({length: n}, (_, k) => { const h = lo + k, m = Math.min(60, +hrs[pad(h)] || 0), bh = m / 60 * (H - T - B2), x = L + k * bw;
+    return `<g><rect x="${(x + 3).toFixed(1)}" y="${(H - B2 - bh).toFixed(1)}" width="${(bw - 6).toFixed(1)}" height="${bh.toFixed(1)}" rx="4" class="ab${m >= 45 ? ' hi' : ''}" style="animation-delay:${k * 25}ms"><title>${pad(h)}:00 – ${pad(h + 1)}:00 · ${m} دقيقة</title></rect>${m ? `<text x="${(x + bw / 2).toFixed(1)}" y="${(H - B2 - bh - 4).toFixed(1)}" text-anchor="middle" class="av">${m}</text>` : ''}<text x="${(x + bw / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" class="at">${h > 12 ? h - 12 : h}${h < 12 ? 'ص' : 'م'}</text></g>`; }).join('');
+  const grid = [0, 15, 30, 45, 60].map(v => { const y = H - B2 - v / 60 * (H - T - B2); return `<line x1="${L}" x2="${W - 4}" y1="${y}" y2="${y}" class="ag"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" class="at">${v}</text>`; }).join('');
+  const days = Array.from({length: 14}, (_, k) => addDays(t0, k - 13)), tot = days.map(d => actMins(actOf(uid, d))), mx = Math.max(60, ...tot);
+  const wk = days.slice(-7).map(d => actMins(actOf(uid, d))), wkAvg = wk.reduce((x, y) => x + y, 0) / 7;
+  const dbars = days.map((d, k) => { const m = tot[k], bh = m / mx * 90, x = 6 + k * 45; return `<g class="ad${d === day ? ' on' : ''}" data-act="act-day" data-id="${esc(uid)}" data-day="${d}" role="button" tabindex="0"><title>${fmtD(d)} · ${hm(m)}</title><rect x="${x}" y="${100 - bh}" width="34" height="${Math.max(bh, 1)}" rx="4"/><text x="${x + 17}" y="${96 - bh}" text-anchor="middle" class="av">${m ? (m / 60).toFixed(1) : ''}</text><text x="${x + 17}" y="116" text-anchor="middle" class="at">${fmtD(d).slice(0, 5)}</text></g>`; }).join('');
+  const total = actMins(a);
+  openModal(`<h3>ساعات عمل ${esc(u.name)}</h3><p class="muted" style="margin-top:0">${esc(ROLES[u.role] || '')}${u.org ? ' · ' + esc(u.org) : ''}</p>
+  <div class="act-sum"><div><small>${day === t0 ? 'اليوم' : fmtD(day)}</small><b>${hm(total)}</b></div><div><small>بداية ونهاية النشاط</small><b>${hs.length ? `${pad(Math.min(...hs))}:00 – ${pad(Math.max(...hs) + 1)}:00` : '—'}</b></div><div><small>متوسط آخر 7 أيام</small><b>${hm(wkAvg)}</b></div><div><small>مجموع آخر 7 أيام</small><b>${hm(wk.reduce((x, y) => x + y, 0))}</b></div></div>
+  <h4 class="act-h">التوزيع خلال ${day === t0 ? 'اليوم' : 'يوم ' + fmtD(day)} (دقائق نشاط في كل ساعة)</h4>
+  ${total ? `<svg class="actc" viewBox="0 0 ${W} ${H}" role="img" aria-label="دقائق النشاط في كل ساعة">${grid}${bars}</svg>` : `<div class="empty"><p>لا يوجد نشاط مسجّل في هذا اليوم</p></div>`}
+  <h4 class="act-h">آخر 14 يوماً (ساعات) <small class="muted">اضغط أي يوم لعرض تفاصيله</small></h4>
+  <svg class="actd" viewBox="0 0 640 122" role="img" aria-label="ساعات النشاط في آخر 14 يوماً">${dbars}</svg>
+  <p class="muted act-note">يُحسب الوقت النشط داخل المنصة فقط: الصفحة مفتوحة أمام المستخدم مع تفاعل (نقر أو كتابة أو تمرير) خلال آخر 5 دقائق. العمل خارج المنصة لا يظهر هنا.</p>
+  <div class="mact"><button class="btn" data-close>إغلاق</button></div>`, () => { S.ui.actDay = ''; }, true);
+}
+function demoActivity() {
+  if (S.mode !== 'demo' || S.data.activity.length) return;
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  S.data.users.filter(u => u.role !== 'pending').forEach(u => { for (let k = 0; k < 14; k++) { const d = addDays(todayStr(), -k), wd = parseD(d).getDay(); if (wd === 5 || wd === 6) continue; const h = {}, st = rnd(7, 9), en = rnd(14, 17); for (let x = st; x <= en; x++) if (Math.random() > .15) h[pad(x)] = rnd(10, 60); S.data.activity.push({id: u.id + '_' + d, uid: u.id, date: d, h}); } });
+  Demo.save();
 }
 
 /* ---------- الدخول ---------- */
@@ -1133,7 +1277,7 @@ function projActions(p, m, can) {
 }
 function reportRows(list, showProj) {
   return `<div class="scroll"><table class="stack"><thead><tr><th>التقرير</th>${showProj ? '<th>المشروع</th>' : ''}<th>المؤشر</th><th>الإنجاز</th><th>أعدّه</th><th></th></tr></thead><tbody>
-  ${list.map(r => `<tr><td><b>تقرير ${esc(RTYPES[r.type] || '')}</b><br><small class="muted">${fmtD(r.periodStart)} – ${fmtD(r.date)}</small></td>${showProj ? `<td>${projLink(r.projectId)}</td>` : ''}<td>${ragPill(r.rag || 'green')}</td><td class="n">${pct((r.metrics || {}).actual)}</td><td>${esc(userName(r.createdBy))}</td><td class="acts"><button class="btn sm" data-act="view-report" data-id="${esc(r.id)}">عرض</button>${canManage(proj(r.projectId)) ? ` <button class="btn sm del" data-act="del-report" data-id="${esc(r.id)}">حذف</button>` : ''}</td></tr>`).join('')}
+  ${list.map(r => `<tr><td><b>تقرير ${esc(RTYPES[r.type] || '')}</b><br><small class="muted">${fmtD(r.periodStart)} – ${fmtD(r.date)}</small></td>${showProj ? `<td>${projLink(r.projectId)}</td>` : ''}<td>${ragPill(r.rag || 'green')}</td><td class="n">${pct((r.metrics || {}).actual)}</td><td>${esc(userName(r.createdBy))}</td><td class="acts"><button class="btn sm" data-act="view-report" data-id="${esc(r.id)}">عرض</button><button class="btn sm" data-act="pdf-report" data-id="${esc(r.id)}" title="تنزيل PDF">PDF</button>${canManage(proj(r.projectId)) ? ` <button class="btn sm del" data-act="del-report" data-id="${esc(r.id)}">حذف</button>` : ''}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
 
@@ -1225,7 +1369,7 @@ function projLogframe(p, m, can) {
 const childAdd = (col, p, v, msg) => run(() => B().add(col, {...v, projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id}), msg);
 const childUpd = (col, id, v, msg) => run(() => B().update(col, id, {...v, updatedAt: nowISO(), updatedBy: S.me.id}), msg);
 const findIn = (col, id) => S.data[col].find(x => x.id === id);
-async function delChild(col, id, label) { const x = findIn(col, id); if (x && await confirmBox(`حذف «${x[label] || x.title || x.name}»؟`)) run(() => B().remove(col, id), 'حُذف'); }
+async function delChild(col, id, label) { const x = findIn(col, id); if (x) trashFlow(col, id, x[label] || x.title || x.name || ''); }
 
 async function savePhase(p, phId) {
   const ph = (p.phases || []).find(x => x.id === phId);
@@ -2311,10 +2455,11 @@ function usersView() {
   const us = S.data.users.slice().sort((a, b) => (a.role === 'pending' ? 0 : 1) - (b.role === 'pending' ? 0 : 1) || byName(a, b));
   return `<div class="head"><div><h1>المستخدمون والصلاحيات</h1><p>${S.mode === 'demo' ? 'في الوضع الفعلي يسجّل المستخدم حسابه بنفسه، ثم تحدد دوره هنا.' : 'يسجّل المستخدم حسابه بنفسه، ثم يظهر هنا «بانتظار التفعيل» لتحدد دوره.'}</p></div>
   <div class="tools">${S.mode === 'demo' ? '<button class="btn pri" data-act="add-user">مستخدم تجريبي جديد</button>' : ''}</div></div>
-  <section class="panel"><div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الجهة (للجمعيات)</th><th>المشاريع</th><th></th></tr></thead><tbody>
+  <section class="panel"><div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الجهة (للجمعيات)</th><th>المشاريع</th><th>نشاط اليوم</th><th></th></tr></thead><tbody>
   ${us.map(u => `<tr><td><b>${esc(u.name)}</b>${u.role === 'pending' ? ' <span class="pill c-amber">جديد</span>' : ''}</td><td dir="ltr" style="text-align:end">${esc(u.email)}</td>
   <td><select data-act="set-role" data-id="${esc(u.id)}" aria-label="الدور"${u.id === S.me.id ? ' disabled' : ''}>${opts(ROLES).map(([k, l]) => `<option value="${k}"${u.role === k ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
   <td>${esc(u.org || '—')}</td><td class="n">${S.data.projects.filter(p => projAccess(p).includes(u.id)).length}</td>
+  <td class="n">${u.role === 'pending' ? '<span class="muted">—</span>' : `<button class="btn sm act-b" data-act="act-profile" data-id="${esc(u.id)}" title="عرض ساعات العمل">${icon('clock', 'sm')}${hm(actMins(actOf(u.id, todayStr())))}</button>`}</td>
   <td class="acts"><button class="btn sm" data-act="edit-user" data-id="${esc(u.id)}">تعديل</button>${u.id !== S.me.id ? ` <button class="btn sm del" data-act="del-user" data-id="${esc(u.id)}">حذف</button>` : ''}</td></tr>`).join('')}
   </tbody></table></div></section>`;
 }
@@ -2365,12 +2510,7 @@ async function saveProject(p) {
 }
 async function delProject(p) {
   const n = CHILD.reduce((a, c) => a + S.data[c].filter(x => x.projectId === p.id).length, 0);
-  if (!await confirmBox(`حذف مشروع «${p.name}» وكل ما يتبعه (${n} سجل)؟ لا يمكن التراجع.`)) return;
-  const ok = await run(async () => {
-    for (const col of CHILD) for (const x of S.data[col].filter(x => x.projectId === p.id)) await B().remove(col, x.id);
-    await B().remove('projects', p.id);
-  }, 'حُذف المشروع');
-  if (ok) go('projects');
+  if (await trashFlow('projects', p.id, p.name, `حذف مشروع «${p.name}» وكل ما يتبعه (${n} سجل)؟ يُنقل إلى سلة المحذوفات ويمكنك استعادته.`)) go('projects');
 }
 async function pickProject(title) {
   const ps = visibleProjects().filter(p => canManage(p) && p.status !== 'done' && p.status !== 'cancelled');
@@ -2524,7 +2664,7 @@ function reportHtml(r) {
 }
 const findRep = id => S.data.reports.find(x => x.id === id) || (S.ui.lastRep && S.ui.lastRep.id === id ? S.ui.lastRep : null);
 function viewReport(r) {
-  openModal(`<div class="rep">${reportHtml(r)}</div><div class="mact"><button class="btn pri" data-act="print-report" data-id="${esc(r.id)}">طباعة / PDF</button><button class="btn" data-act="copy-report" data-id="${esc(r.id)}">نسخ النص</button><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(reportText(r))}" target="_blank" rel="noopener">إرسال بواتساب</a><button class="btn" data-close>إغلاق</button></div>`, null, true);
+  openModal(`<div class="rep">${reportHtml(r)}</div><div class="mact"><button class="btn pri" data-act="pdf-report" data-id="${esc(r.id)}">تنزيل PDF</button><button class="btn" data-act="print-report" data-id="${esc(r.id)}">طباعة</button><button class="btn" data-act="copy-report" data-id="${esc(r.id)}">نسخ النص</button><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(reportText(r))}" target="_blank" rel="noopener">إرسال بواتساب</a><button class="btn" data-close>إغلاق</button></div>`, null, true);
 }
 function reportText(r) {
   const p = proj(r.projectId) || {};
@@ -2627,19 +2767,24 @@ const ACT = {
   'send-mail': () => { const r = S.ui.rem || {}; openExt(`mailto:${r.email || ''}?subject=${encodeURIComponent(r.subj || '')}&body=${encodeURIComponent($('#rem-t').value)}`); },
   'copy-rem': async () => { try { await navigator.clipboard.writeText($('#rem-t').value); toast('نُسخ النص'); } catch (e) { toast('تعذّر النسخ', 'err'); } },
   'edit-task': d => saveTask(S.data.tasks.find(x => x.id === d.id)),
-  'del-task': async d => { const t = S.data.tasks.find(x => x.id === d.id); if (t && await confirmBox(`حذف المهمة «${t.title}»؟`)) run(() => B().remove('tasks', t.id), 'حُذفت'); },
+  'del-task': d => { const t = S.data.tasks.find(x => x.id === d.id); if (t) trashFlow('tasks', t.id, t.title); },
   'add-risk': d => saveRisk(null, d.id),
   'edit-risk': d => saveRisk(S.data.risks.find(x => x.id === d.id)),
-  'del-risk': async d => { const r = S.data.risks.find(x => x.id === d.id); if (r && await confirmBox(`حذف «${r.title}»؟`)) run(() => B().remove('risks', r.id), 'حُذف'); },
+  'del-risk': d => { const r = S.data.risks.find(x => x.id === d.id); if (r) trashFlow('risks', r.id, r.title); },
   'add-action': d => saveAction(null, d.id),
   'edit-action': d => saveAction(S.data.actions.find(x => x.id === d.id)),
   'done-action': d => run(() => B().update('actions', d.id, {status: 'done', completedAt: todayStr(), updatedAt: nowISO(), updatedBy: S.me.id}), 'أُغلق الإجراء'),
-  'del-action': async d => { const a = S.data.actions.find(x => x.id === d.id); if (a && await confirmBox(`حذف الإجراء «${a.title}»؟`)) run(() => B().remove('actions', a.id), 'حُذف'); },
+  'del-action': d => { const a = S.data.actions.find(x => x.id === d.id); if (a) trashFlow('actions', a.id, a.title); },
   'new-report': d => newReport(d.id, d.type || 'weekly'),
   'view-report': d => { const r = S.data.reports.find(x => x.id === d.id); if (r) viewReport(r); },
   'print-report': d => { const r = findRep(d.id); if (r) printHtml('تقرير حالة المشروع', reportHtml(r)); },
+  'pdf-report': d => { const r = findRep(d.id); if (r) { const p = proj(r.projectId) || {}; exportPdf('تقرير حالة المشروع', reportHtml(r), `تقرير ${RTYPES[r.type] || ''} - ${p.code || p.name || ''} - ${r.date || todayStr()}`); } },
   'copy-report': async d => { const r = findRep(d.id); try { await navigator.clipboard.writeText(reportText(r)); toast('نُسخ نص التقرير'); } catch (e) { toast('تعذّر النسخ في هذا المتصفح', 'err'); } },
-  'del-report': async d => { if (await confirmBox('حذف هذا التقرير؟')) run(() => B().remove('reports', d.id), 'حُذف التقرير'); },
+  'del-report': d => { const r = S.data.reports.find(x => x.id === d.id); if (r) trashFlow('reports', r.id, `تقرير ${RTYPES[r.type] || ''} ${fmtD(r.date)}`.replace(/\s+/g, ' ')); },
+  'trash-restore': async d => { if (await run(() => restoreTrash(d.id), 'استُعيد العنصر إلى مكانه')) render(); },
+  'trash-purge': async d => { const t = S.data.trash.find(x => x.id === d.id); if (t && await confirmBox(`حذف «${t.title}» نهائياً؟ لا يمكن استعادته بعد ذلك.`, 'حذف نهائي')) run(() => B().remove('trash', t.id), 'حُذف نهائياً'); },
+  'act-profile': d => activityProfile(d.id),
+  'act-day': d => { S.ui.actDay = d.day; activityProfile(d.id); },
   'print-exec': () => printHtml(`الملخص التنفيذي — ${fmtD(todayStr())}`, executiveHtml()),
   'add-user': () => saveUser(null),
   'edit-user': d => saveUser(user(d.id)),

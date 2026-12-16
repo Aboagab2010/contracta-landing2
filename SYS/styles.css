@@ -668,3 +668,4 @@ tr.crit td:first-child{box-shadow:inset -4px 0 0 var(--red)}
 .chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:var(--goldsoft);border:1px solid var(--gold);margin-bottom:16px}
 @media(max-width:640px){.th-logo{grid-template-columns:1fr}}
+.logo-wait{height:58px}

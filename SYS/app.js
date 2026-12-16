@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.5.1';
 const CHANGELOG = [
+  {v: '1.5.1', d: '2026-12-17', items: ['شعار الثيم يظهر نسخة بيضاء تلقائية بلا صندوق على القائمة الداكنة، مع خيار البطاقة البيضاء أو الشعار كما هو']},
   {v: '1.5.0', d: '2026-12-17', items: ['الثيمات: شعار وألوان خاصة بجهة أو مستخدمين محددين، تُستخرج الألوان من الشعار تلقائياً', 'إشعار قبول بالبريد للحساب الجديد عند تفعيله', 'رقم الإصدار وسجل التحديثات لمدير مكتب المشاريع فقط', 'إزالة بريدين من قائمة مدراء المكتب التلقائية']},
   {v: '1.4.1', d: '2026-12-16', items: ['التاريخ الميلادي والهجري والساعة في صف واحد أعلى الصفحة بدل القائمة الجانبية', 'سلة المحذوفات تظهر لمدير مكتب المشاريع فقط']},
   {v: '1.4.0', d: '2026-12-16', items: ['سلة المحذوفات: كل ما يُحذف يُنقل إليها ويمكن استعادته خلال 30 يوماً، والمشروع يُستعاد بكل بنوده', 'زر «تراجع» يظهر بعد حذف أي عنصر لإلغاء الحذف فوراً', 'تنزيل تقارير الحالة بصيغة PDF مباشرة', 'أرشيف الإصدارات: فتح أي إصدار سابق من هذه النافذة', 'ساعات عمل كل مستخدم خلال اليوم بمخطط بياني في صفحة المستخدمين (لمدير المكتب)']},
@@ -831,9 +832,37 @@ function applyTheme() {
   if (t) Object.entries(themeVars(t)).forEach(([v, x]) => st.setProperty(v, x));
   const mt = $('meta[name="theme-color"]'); if (mt) mt.content = t ? themeVars(t)['--side'] : '#17345e';
 }
+/* نسخة بيضاء من الشعار للقائمة الداكنة: الخلفية البيضاء تُزال، والأجزاء الداكنة والرمادية تصبح بيضاء، والألوان المميزة تبقى */
+const LIGHT = new Map();
+const logoMode = t => t.logoMode || (t.logoCard === false ? 'plain' : 'white');
+function lightLogo(src) {
+  if (LIGHT.has(src)) return LIGHT.get(src);
+  const p = readImg(src).then(img => {
+    const sc = Math.min(1, 640 / Math.max(img.naturalWidth || 640, img.naturalHeight || 1)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round((img.naturalWidth || 640) * sc)); c.height = Math.max(1, Math.round((img.naturalHeight || 200) * sc));
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+    const d = x.getImageData(0, 0, c.width, c.height), px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const a = px[i + 3]; if (!a) continue;
+      const col = [px[i], px[i + 1], px[i + 2]], L = lum(col), S = sat(col);
+      if (S < .35 || L < .045) { const k = Math.max(0, Math.min(1, (.93 - L) / .7)); px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(a * k); }
+      else px[i + 3] = Math.round(a * Math.max(0, Math.min(1, (.97 - L) / .25)));
+    }
+    x.putImageData(d, 0, 0);
+    const out = c.toDataURL('image/png'); LIGHT.set(src, out); return out;
+  }).catch(() => src);
+  LIGHT.set(src, p); return p;
+}
+const lightNow = src => { const v = LIGHT.get(src); if (typeof v === 'string') return v; if (!v) lightLogo(src).then(() => scheduleRender()); return ''; };
+function themeLogoHtml(t, cls) {
+  const m = logoMode(t);
+  if (m === 'card') return `<div class="logocard th${cls ? ' ' + cls : ''}"><img src="${esc(t.logo)}" alt="${esc(t.name)}"></div>`;
+  const src = m === 'white' ? lightNow(t.logo) : t.logo;
+  return src ? `<img class="logo-plain${cls ? ' ' + cls : ''}" src="${esc(src)}" alt="${esc(t.name)}">` : `<div class="logo-plain logo-wait${cls ? ' ' + cls : ''}" aria-hidden="true"></div>`;
+}
 function sideLogo() {
   const t = activeTheme();
-  if (t && t.logo) return t.logoCard === false ? `<img class="logo-plain" src="${esc(t.logo)}" alt="${esc(t.name)}">` : `<div class="logocard th"><img src="${esc(t.logo)}" alt="${esc(t.name)}"></div>`;
+  if (t && t.logo) return themeLogoHtml(t);
   return LOGO_L ? `<img class="logo-plain" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : '';
 }
 const printLogo = () => { const t = activeTheme(); return t && t.logo ? t.logo : CFG.logo || ''; };
@@ -864,7 +893,7 @@ function themesView() {
   const who = t => [...(t.orgs || []).map(o => `<span class="tag">${icon('building', 'sm')}${esc(o)}</span>`), ...(t.users || []).map(u => `<span class="tag">${esc(userName(u))}</span>`)].join('') || '<span class="muted">غير مرتبط بأحد بعد</span>';
   return `<div class="head"><div><h1>الثيمات</h1><p>ثيم خاص بجهة أو مستخدمين محددين: شعارها وألوانها تظهر لهم فقط. ثيمك أنت لا يتغير.</p></div><div class="tools"><button class="btn pri" data-act="theme-new">ثيم جديد</button></div></div>
   ${S.ui.previewTheme ? `<div class="banner">${icon('eye', 'sm')}تعاين الآن ثيم «${esc((th.find(t => t.id === S.ui.previewTheme) || {}).name || '')}» كما يراه أصحابه. <button class="btn sm" data-act="theme-preview" data-id="${esc(S.ui.previewTheme)}">إنهاء المعاينة</button></div>` : ''}
-  ${th.length ? `<div class="th-grid">${th.map(t => { const v = themeVars(t); return `<section class="panel th-card"><div class="th-prev" style="--ts:${v['--side']};--ta:${v['--gold']}"><div class="th-side">${t.logo ? `<div class="${t.logoCard === false ? 'th-lp' : 'th-lc'}"><img src="${esc(t.logo)}" alt=""></div>` : ''}<i></i><i class="on"></i><i></i></div><div class="th-main"><b></b><span></span><span></span><em></em></div></div>
+  ${th.length ? `<div class="th-grid">${th.map(t => { const v = themeVars(t); return `<section class="panel th-card"><div class="th-prev" style="--ts:${v['--side']};--ta:${v['--gold']}"><div class="th-side">${t.logo ? `<div class="${logoMode(t) === 'card' ? 'th-lc' : 'th-lp'}"><img src="${esc(logoMode(t) === 'white' ? lightNow(t.logo) || t.logo : t.logo)}" alt=""></div>` : ''}<i></i><i class="on"></i><i></i></div><div class="th-main"><b></b><span></span><span></span><em></em></div></div>
     <h3>${esc(t.name)}</h3><div class="th-sw"><span style="background:${v['--side']}" title="لون القائمة"></span><span style="background:${v['--gold']}" title="لون التمييز"></span><code dir="ltr">${esc(t.side)} · ${esc(t.accent)}</code></div>
     <div class="th-who">${who(t)}</div>
     <div class="acts"><button class="btn sm${S.ui.previewTheme === t.id ? ' pri' : ''}" data-act="theme-preview" data-id="${esc(t.id)}">${S.ui.previewTheme === t.id ? 'إنهاء المعاينة' : 'معاينة'}</button><button class="btn sm" data-act="theme-edit" data-id="${esc(t.id)}">تعديل</button><button class="btn sm del" data-act="theme-del" data-id="${esc(t.id)}">حذف</button></div></section>`; }).join('')}</div>`
@@ -880,7 +909,7 @@ async function themeForm(t) {
   <div class="wide th-logo"><div class="th-drop" id="th-drop">${v.logo ? `<img src="${esc(v.logo)}" alt="">` : `${icon('upload', 'big')}<b>ارفع شعار الجهة</b><small class="muted">SVG أو PNG أو JPG. تُستخرج الألوان منه تلقائياً</small>`}<input type="file" id="th-file" accept="image/svg+xml,image/png,image/jpeg,image/webp" aria-label="ملف الشعار"></div>
   <div class="th-cols"><label>لون القائمة الجانبية والعناوين<span class="th-ci"><input type="color" id="th-side" value="${esc(v.side)}"><code id="th-side-t" dir="ltr">${esc(v.side)}</code></span></label>
   <label>لون التمييز (الأزرار والخطوط والأيقونات)<span class="th-ci"><input type="color" id="th-acc" value="${esc(v.accent)}"><code id="th-acc-t" dir="ltr">${esc(v.accent)}</code></span></label>
-  <label>خلفية الشعار في القائمة<select id="th-card"><option value="1"${v.logoCard !== false ? ' selected' : ''}>بطاقة بيضاء (للشعارات الملونة أو الداكنة)</option><option value="0"${v.logoCard === false ? ' selected' : ''}>بدون خلفية (للشعارات البيضاء)</option></select></label>
+  <label>طريقة عرض الشعار في القائمة<select id="th-card"><option value="white"${logoMode(v) === 'white' ? ' selected' : ''}>نسخة بيضاء تلقائية بلا خلفية (مستحسن)</option><option value="plain"${logoMode(v) === 'plain' ? ' selected' : ''}>الشعار كما هو بلا خلفية (للشعارات البيضاء أصلاً)</option><option value="card"${logoMode(v) === 'card' ? ' selected' : ''}>داخل بطاقة بيضاء</option></select></label>
   <button type="button" class="btn sm" id="th-auto"${v.logo ? '' : ' disabled'}>${icon('palette', 'sm')}إعادة استخراج الألوان من الشعار</button></div></div>
   <div class="wide th-live" id="th-live"></div>
   <fieldset class="wide th-as"><legend>يظهر لـ</legend>
@@ -891,7 +920,8 @@ async function themeForm(t) {
   let logo = v.logo, img = logo ? await readImg(logo).catch(() => null) : null;
   const side = $('#th-side'), acc = $('#th-acc');
   const live = () => { const tv = themeVars({side: side.value, accent: acc.value}); $('#th-side-t').textContent = side.value; $('#th-acc-t').textContent = acc.value;
-    $('#th-live').innerHTML = `<div class="th-prev big" style="--ts:${tv['--side']};--ta:${tv['--gold']}"><div class="th-side">${logo ? `<div class="${$('#th-card').value === '0' ? 'th-lp' : 'th-lc'}"><img src="${esc(logo)}" alt=""></div>` : ''}<i></i><i class="on"></i><i></i><i></i></div><div class="th-main"><b></b><span></span><span></span><em></em></div></div><small class="muted">معاينة مصغّرة. تباين النص مضبوط تلقائياً ليبقى مقروءاً.</small>`; };
+    const lm = $('#th-card').value, lsrc = logo && lm === 'white' ? (typeof LIGHT.get(logo) === 'string' ? LIGHT.get(logo) : (lightLogo(logo).then(() => $('#th-live') && live()), logo)) : logo;
+    $('#th-live').innerHTML = `<div class="th-prev big" style="--ts:${tv['--side']};--ta:${tv['--gold']}"><div class="th-side">${logo ? `<div class="${lm === 'card' ? 'th-lc' : 'th-lp'}"><img src="${esc(lsrc)}" alt=""></div>` : ''}<i></i><i class="on"></i><i></i><i></i></div><div class="th-main"><b></b><span></span><span></span><em></em></div></div><small class="muted">معاينة مصغّرة. تباين النص مضبوط تلقائياً ليبقى مقروءاً.</small>`; };
   [side, acc, $('#th-card')].forEach(el => el.addEventListener('input', live)); live();
   const setLogo = async f => { try { const r = await fileToLogo(f); logo = r.url; img = r.img; $('#th-drop').innerHTML = `<img src="${esc(logo)}" alt=""><input type="file" id="th-file" accept="image/svg+xml,image/png,image/jpeg,image/webp" aria-label="ملف الشعار">`; $('#th-file').onchange = e => e.target.files[0] && setLogo(e.target.files[0]); const c = logoColors(img); side.value = c.side; acc.value = c.accent; $('#th-auto').disabled = false; live(); toast('استُخرجت ألوان الهوية من الشعار، ويمكنك تعديلها'); } catch (e) { toast(errMsg(e), 'err'); } };
   $('#th-file').onchange = e => e.target.files[0] && setLogo(e.target.files[0]);
@@ -900,7 +930,7 @@ async function themeForm(t) {
   $('#thf').onsubmit = async e => {
     e.preventDefault();
     const name = $('#th-name').value.trim(); if (!name) { $('#th-name').focus(); toast('اكتب اسم الثيم', 'err'); return; }
-    const rec = {name, logo: logo || '', logoCard: $('#th-card').value !== '0', side: side.value, accent: acc.value, orgs: $$('[name="th-org"]:checked').map(x => x.value), users: $$('[name="th-user"]:checked').map(x => x.value), updatedAt: nowISO()};
+    const rec = {name, logo: logo || '', logoMode: $('#th-card').value, logoCard: $('#th-card').value === 'card', side: side.value, accent: acc.value, orgs: $$('[name="th-org"]:checked').map(x => x.value), users: $$('[name="th-user"]:checked').map(x => x.value), updatedAt: nowISO()};
     const taken = S.data.themes.filter(x => !t || x.id !== t.id).flatMap(x => [...(x.users || []).filter(u => rec.users.includes(u)).map(u => userName(u)), ...(x.orgs || []).filter(o => rec.orgs.includes(o))]);
     if (taken.length && !await confirmBox(`مرتبط بثيم آخر أيضاً: ${[...new Set(taken)].join('، ')}. سيظهر لهم أول ثيم يطابقهم. متابعة؟`)) return;
     closeModal();

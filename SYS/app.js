@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.5.2';
 const CHANGELOG = [
+  {v: '1.5.2', d: '2026-12-17', items: ['الثيم المخصّص يظهر فوراً عند فتح المنصة، دون ظهور الألوان الأصلية لثوانٍ']},
   {v: '1.5.1', d: '2026-12-17', items: ['شعار الثيم يظهر نسخة بيضاء تلقائية بلا صندوق على القائمة الداكنة، مع خيار البطاقة البيضاء أو الشعار كما هو']},
   {v: '1.5.0', d: '2026-12-17', items: ['الثيمات: شعار وألوان خاصة بجهة أو مستخدمين محددين، تُستخرج الألوان من الشعار تلقائياً', 'إشعار قبول بالبريد للحساب الجديد عند تفعيله', 'رقم الإصدار وسجل التحديثات لمدير مكتب المشاريع فقط', 'إزالة بريدين من قائمة مدراء المكتب التلقائية']},
   {v: '1.4.1', d: '2026-12-16', items: ['التاريخ الميلادي والهجري والساعة في صف واحد أعلى الصفحة بدل القائمة الجانبية', 'سلة المحذوفات تظهر لمدير مكتب المشاريع فقط']},
@@ -722,6 +723,7 @@ let rq = 0;
 function scheduleRender() { if (rq) return; rq = requestAnimationFrame(() => { rq = 0; render(); }); }
 function render() {
   if (rq) { cancelAnimationFrame(rq); rq = 0; }
+  applyTheme();
   const app = $('#app'), ae = document.activeElement, fid = ae && ae.id && app.contains(ae) ? ae.id : null;
   let caret = null; try { caret = fid ? ae.selectionStart : null; } catch (e) {}
   MC.clear();
@@ -736,7 +738,6 @@ function render() {
   app.innerHTML = shell(r, (V[r.v] || (isPartner() ? portalView : dashboardView))());
   decorate(app);
   motionFx(app, r.v + (r.id || ''));
-  applyTheme();
   fitBrand(app);
   tickClock();
   if (!fitBrand.f && document.fonts) { fitBrand.f = 1; document.fonts.ready.then(() => fitBrand(document)); }
@@ -823,14 +824,29 @@ function activeTheme() {
   if (!S.me || isPMO()) return null;
   return th.find(t => (t.users || []).includes(S.me.id)) || (myOrg() ? th.find(t => (t.orgs || []).includes(myOrg())) : null) || null;
 }
-let themeKey = '';
+/* يُحفظ ثيم المستخدم في المتصفح ليُطبَّق فوراً عند الفتح التالي، قبل وصول البيانات من Firebase */
+const TCACHE_K = 'pmo-theme';
+const tCache = () => { try { return JSON.parse(localStorage.getItem(TCACHE_K) || 'null'); } catch (e) { return null; } };
+const tCacheSet = v => { try { if (v) localStorage.setItem(TCACHE_K, JSON.stringify(v)); else localStorage.removeItem(TCACHE_K); } catch (e) { /* مساحة المتصفح ممتلئة: نكتفي بعدم الحفظ */ } };
+const cachedFor = () => { const c = tCache(); return c && S.me && c.uid === S.me.id && !S.loaded.has('themes') && !isPMO() ? c : null; };
+let themeKey = null;
+function setVars(vars) {
+  const st = document.documentElement.style;
+  ['--side', '--side2', '--pri', '--gold', '--golddk', '--goldsoft'].forEach(v => st.removeProperty(v));
+  if (vars) Object.entries(vars).forEach(([v, x]) => st.setProperty(v, x));
+  const mt = $('meta[name="theme-color"]'); if (mt) mt.content = vars ? vars['--side'] : '#17345e';
+}
 function applyTheme() {
+  if (!S.me) return;
+  const c = cachedFor();
+  if (c) { if (themeKey !== 'c:' + c.id) { themeKey = 'c:' + c.id; setVars(c.vars); } return; }
   const t = activeTheme(), k = t ? t.id + (t.updatedAt || '') : '';
-  if (k === themeKey) return; themeKey = k;
-  const st = document.documentElement.style, V = ['--side', '--side2', '--pri', '--gold', '--golddk', '--goldsoft'];
-  V.forEach(v => st.removeProperty(v));
-  if (t) Object.entries(themeVars(t)).forEach(([v, x]) => st.setProperty(v, x));
-  const mt = $('meta[name="theme-color"]'); if (mt) mt.content = t ? themeVars(t)['--side'] : '#17345e';
+  if (k !== themeKey) { themeKey = k; setVars(t ? themeVars(t) : null); }
+  if (isPMO() || !S.loaded.has('themes')) return;
+  if (!t) { if (tCache()) tCacheSet(null); return; }
+  const logo = !t.logo ? '' : logoMode(t) === 'white' ? lightNow(t.logo) : t.logo, prev = tCache();
+  if (t.logo && !logo) return;
+  if (!prev || prev.uid !== S.me.id || prev.k !== k || prev.logo !== logo) tCacheSet({uid: S.me.id, id: t.id, k, name: t.name, vars: themeVars(t), mode: logoMode(t), logo});
 }
 /* نسخة بيضاء من الشعار للقائمة الداكنة: الخلفية البيضاء تُزال، والأجزاء الداكنة والرمادية تصبح بيضاء، والألوان المميزة تبقى */
 const LIGHT = new Map();
@@ -861,6 +877,8 @@ function themeLogoHtml(t, cls) {
   return src ? `<img class="logo-plain${cls ? ' ' + cls : ''}" src="${esc(src)}" alt="${esc(t.name)}">` : `<div class="logo-plain logo-wait${cls ? ' ' + cls : ''}" aria-hidden="true"></div>`;
 }
 function sideLogo() {
+  const c = cachedFor();
+  if (c) return !c.logo ? '' : c.mode === 'card' ? `<div class="logocard th"><img src="${esc(c.logo)}" alt="${esc(c.name)}"></div>` : `<img class="logo-plain" src="${esc(c.logo)}" alt="${esc(c.name)}">`;
   const t = activeTheme();
   if (t && t.logo) return themeLogoHtml(t);
   return LOGO_L ? `<img class="logo-plain" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : '';
@@ -2849,7 +2867,7 @@ async function saveUser(u) {
 const ACT = {
   'demo-login': d => Demo.loginAs(d.id),
   'demo-reset': async () => { if (await confirmBox('استبدال كل البيانات الحالية في هذا المتصفح بالبيانات النموذجية؟', 'إعادة')) { Demo.reset(); toast('أُعيدت البيانات النموذجية'); } },
-  logout: () => B().logout(),
+  logout: () => { tCacheSet(null); setVars(null); themeKey = null; return B().logout(); },
   google: () => run(() => FB.google()),
   'toggle-signup': () => { S.ui.signup = !S.ui.signup; render(); },
   forgot: async () => {

@@ -1,0 +1,3106 @@
+/* نظام إدارة مكتب المشاريع (PMO) — يعمل بلا أدوات بناء، على GitHub Pages أو Firebase Hosting */
+(() => {
+'use strict';
+const CFG = window.PMO_CONFIG || {};
+const LOGO_L = CFG.logoLight || CFG.logo || '';
+/* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
+const APP_VERSION = '1.6.2';
+const CHANGELOG = [
+  {v: '1.6.2', d: '2026-12-17', items: ['إشعار القبول نص جاهز يُرسل عبر الواتساب أو البريد أو يُنسخ، ويُفتح تلقائياً عند تفعيل حساب جديد', 'إخفاء زر الإشعار عن حسابك أنت']},
+  {v: '1.6.1', d: '2026-12-17', items: ['«إيقاف الحساب» بدل الحذف: المستخدم الموقوف لا يستطيع الدخول ولا يُعاد إنشاء حسابه تلقائياً، مع زر إعادة التفعيل والحذف النهائي']},
+  {v: '1.6.0', d: '2026-12-17', items: ['إشعار القبول بالبريد عبر Firebase (إضافة Trigger Email)، مع حالة الإرسال وزر إعادة الإرسال في صفحة المستخدمين']},
+  {v: '1.5.2', d: '2026-12-17', items: ['الثيم المخصّص يظهر فوراً عند فتح المنصة، دون ظهور الألوان الأصلية لثوانٍ']},
+  {v: '1.5.1', d: '2026-12-17', items: ['شعار الثيم يظهر نسخة بيضاء تلقائية بلا صندوق على القائمة الداكنة، مع خيار البطاقة البيضاء أو الشعار كما هو']},
+  {v: '1.5.0', d: '2026-12-17', items: ['الثيمات: شعار وألوان خاصة بجهة أو مستخدمين محددين، تُستخرج الألوان من الشعار تلقائياً', 'إشعار قبول بالبريد للحساب الجديد عند تفعيله', 'رقم الإصدار وسجل التحديثات لمدير مكتب المشاريع فقط', 'إزالة بريدين من قائمة مدراء المكتب التلقائية']},
+  {v: '1.4.1', d: '2026-12-16', items: ['التاريخ الميلادي والهجري والساعة في صف واحد أعلى الصفحة بدل القائمة الجانبية', 'سلة المحذوفات تظهر لمدير مكتب المشاريع فقط']},
+  {v: '1.4.0', d: '2026-12-16', items: ['سلة المحذوفات: كل ما يُحذف يُنقل إليها ويمكن استعادته خلال 30 يوماً، والمشروع يُستعاد بكل بنوده', 'زر «تراجع» يظهر بعد حذف أي عنصر لإلغاء الحذف فوراً', 'تنزيل تقارير الحالة بصيغة PDF مباشرة', 'أرشيف الإصدارات: فتح أي إصدار سابق من هذه النافذة', 'ساعات عمل كل مستخدم خلال اليوم بمخطط بياني في صفحة المستخدمين (لمدير المكتب)']},
+  {v: '1.3.0', d: '2026-12-16', items: ['روابط الملفات والمستندات في بطاقة المهمة (رابط أو أكثر)، وتظهر تحت اسم المهمة في الخطة وقائمة المهام ولوحة كانبان وبوابة الجهات', 'التاريخ والوقت أعلى بطاقة المستخدم: اليوم والشهر كتابة، والتاريخ الميلادي، والتاريخ الهجري، والساعة بالثواني']},
+  {v: '1.2.4', d: '2026-12-16', items: ['ترتيب منطقة الشعار في القائمة الجانبية، ومحاذاة الاسم الإنجليزي ليطابق عرض الاسم العربي']},
+  {v: '1.2.3', d: '2026-12-16', items: ['الضغط على أي تنبيه ينقلك إلى موضعه داخل المشروع مباشرة ويُبرزه: المهمة في مرحلتها، أو الخطر، أو الإجراء، أو التقرير، أو الفعالية، أو التسليم', 'أرقام بطاقات لوحة المؤشرات تعود لحجمها الكامل دائماً بعد حركة العدّاد']},
+  {v: '1.2.2', d: '2026-12-15', items: ['إصلاح: مدير المشروع لا يرى مهام مشروعه بعد تغيير مدير المشروع', 'إصلاح تلقائي لصلاحيات بنود المشاريع عند دخول مدير المكتب', 'إصلاح: الأرقام صغيرة في بطاقات لوحة المؤشرات عند أول تحميل']},
+  {v: '1.2.1', d: '2026-12-15', items: ['مدير المشروع يرى المشاريع التي يديرها أو هو عضو فيها فقط، ومدير المكتب والإدارة العليا يريان كل المشاريع']},
+  {v: '1.2.0', d: '2026-12-15', items: ['شعار بلا خلفية بيضاء في القائمة الجانبية وصفحة الدخول', 'اسم المنصة: منصة إدارة المشاريع | Project Management Platform', 'رقم الإصدار وسجل التحديثات (هذه النافذة)', 'أيقونات وأرقام أكبر في الصف العلوي من لوحة المؤشرات', 'تحميل التحديثات الجديدة تلقائياً دون الحاجة إلى Ctrl+Shift+R']},
+  {v: '1.1.0', d: '', items: ['بوابة خاصة للجهات الشريكة والجمعيات المستفيدة مع رفع التسليمات', 'إنشاء حساب للجمعية تلقائياً عند قبول تسجيلها', 'قسم مجمّع لتسليمات الجمعيات وتسميات عربية في سجل التغييرات', 'أيقونات خطية وحركات للبطاقات والتبويبات', 'أدوات القرار: قائمة القرارات، مصفوفة المحفظة، عبء الفريق، المهام المعطِّلة، محاكي ماذا لو، الـ14 يوماً، مسودة التقرير، اتجاه الصحة', 'استيراد المشاريع ومراحلها ومهامها من Excel', 'صورة مصغرة عند مشاركة رابط المنصة']},
+  {v: '1.0.0', d: '', items: ['إطلاق المنصة: المشاريع والمراحل والمهام والمخاطر والإجراءات وتقارير الحالة', 'لوحة المؤشرات والملخص التنفيذي والتنبيهات والتوصيات الاستباقية', 'مخطط جانت ولوحة كانبان والتقويم والبحث السريع Ctrl+K', 'سجل الجمعيات والحضور والاجتماعات والتصدير إلى Excel وPDF']}
+];
+function showChangelog() {
+  openModal(`<h3>سجل التحديثات</h3><p class="muted" style="margin-top:0">الإصدار الحالي <b dir="ltr">v${APP_VERSION}</b></p>
+  <p class="muted clog-help">لفتح إصدار سابق اضغط «فتح هذا الإصدار»؛ يُفتح في تبويب جديد على البيانات نفسها، وفيه زر للعودة إلى الإصدار الحالي.</p>
+  <div class="clog">${CHANGELOG.map((c, k) => `<section${k === 0 ? ' class="cur"' : ''}><h4><span class="tag${k === 0 ? ' gold' : ''}" dir="ltr">v${c.v}</span>${c.d ? ` <small class="muted">${fmtD(c.d)}</small>` : ''}${k === 0 ? ' <small class="c-green">الحالي</small>' : `<a class="btn sm clog-open" href="v/${esc(c.v)}/" target="_blank" rel="noopener">فتح هذا الإصدار</a>`}</h4><ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('')}</div>
+  <div class="mact"><button class="btn" data-close>إغلاق</button></div>`, null, true);
+}
+const TH = Object.assign({svAmber:-5, svRed:-15, cpiAmber:0.95, cpiRed:0.85, endingSoonDays:14, staleDays:14}, CFG.thresholds || {});
+const CUR = CFG.currency || 'ر.س';
+const SDK = CFG.firebaseSdkVersion || '10.14.1';
+
+/* ---------- أدوات عامة ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const pad = n => String(n).padStart(2, '0');
+const dstr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const todayStr = () => dstr(today());
+const parseD = s => { if (!s) return null; const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return y ? new Date(y, m - 1, d) : null; };
+const addDays = (s, n) => { const d = parseD(s) || today(); d.setDate(d.getDate() + n); return dstr(d); };
+const diffDays = (a, b) => Math.round((parseD(a) - parseD(b)) / 86400000);
+const fmtD = s => { const d = parseD(s); return d ? `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}` : '—'; };
+const localDate = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? String(iso).slice(0, 10) : dstr(d); };
+const num = n => Math.round(Number(n) || 0).toLocaleString('en-US');
+const money = n => `${num(n)} ${CUR}`;
+const pct = n => `\u2066${Math.round(Number(n) || 0)}%\u2069`;
+const signed = n => `\u2066${n > 0 ? '+' : ''}${Math.round(n)}\u2069`;
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+const nowISO = () => new Date().toISOString();
+const clean = o => JSON.parse(JSON.stringify(o));
+
+/* ---------- التسميات ---------- */
+const ROLES = {pmo:'مدير مكتب المشاريع', pm:'مدير مشروع', member:'عضو فريق', partner:'جهة شريكة', assoc:'جمعية مستفيدة', exec:'الإدارة العليا', pending:'بانتظار التفعيل', disabled:'حساب موقوف'};
+const PHASES = {init:'البدء', plan:'التخطيط', exec:'التنفيذ', close:'الإغلاق'};
+const PST = {active:'نشط', hold:'متوقف', done:'مكتمل', cancelled:'ملغى'};
+const TST = {todo:'لم تبدأ', doing:'قيد التنفيذ', blocked:'متعثرة', done:'مكتملة'};
+const AST = {open:'مفتوح', done:'منجز'};
+const RST = {open:'مفتوح', closed:'مغلق'};
+const RTYPE = {risk:'خطر', issue:'قضية'};
+const PRI = {high:'عالية', medium:'متوسطة', low:'منخفضة'};
+const RAG = {green:'على المسار', amber:'يحتاج انتباه', red:'متعثر', hold:'متوقف', done:'مكتمل'};
+const RTYPES = {weekly:'أسبوعي', monthly:'شهري'};
+const PHST = {todo:'لم تبدأ', doing:'جارية', done:'مكتملة'};
+const WPST = {todo:'لم تبدأ', doing:'جارية', done:'مكتملة'};
+const OST = {registered:'مسجلة', accepted:'مقبولة', foundation:'التأسيس المعرفي', enablement:'البناء والتمكين', application:'التطبيق العملي', graduated:'متخرجة', excluded:'مستبعدة / منسحبة'};
+const ORDER = ['registered', 'accepted', 'foundation', 'enablement', 'application', 'graduated'];
+const EVT = {workshop:'ورشة', hosting:'استضافة', meeting:'لقاء', measure:'قياس'};
+const EVST = {planned:'مجدولة', done:'منفذة', cancelled:'ملغاة'};
+const DST = {todo:'لم يبدأ', doing:'قيد الإعداد', done:'مُسلّم'};
+const PRIORITY_FIELDS = CFG.priorityFields || ['الصحة', 'التقنية', 'الثقافة', 'السياحة', 'البيئة', 'الترفيه', 'الرياضة'];
+const FIELDS = [...PRIORITY_FIELDS, 'الخدمات الاجتماعية', 'التعليم والتدريب', 'الأسرة والطفولة', 'الإسكان والتنمية', 'الدعوة والإرشاد', 'أخرى'];
+const LV = {high:'red', medium:'amber', low:'green'};
+const CHILD = ['meetings', 'tasks', 'risks', 'actions', 'reports', 'wps', 'indicators', 'events', 'orgs', 'deliverables', 'logframe', 'snapshots', 'requests', 'submissions'];
+const PARTNER_COLS = ['tasks', 'actions', 'requests', 'submissions'];
+const REQST = {open: 'مطلوب', submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
+const SUBST = {submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
+const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations', 'trash', 'activity', 'themes', 'mail'];
+const MTYPE = {team:'اجتماع الفريق', steering:'لجنة التوجيه', partner:'مع الجهة الشريكة', other:'أخرى'};
+const COLL = {themes:'ثيم', requests:'تسليم مطلوب', submissions:'تسليم', projects:'مشروع', tasks:'مهمة', risks:'خطر / قضية', actions:'إجراء', reports:'تقرير حالة', wps:'حزمة عمل', indicators:'مؤشر', events:'فعالية', orgs:'جمعية', deliverables:'تقرير مجدول', logframe:'الإطار المنطقي', meetings:'اجتماع', users:'مستخدم'};
+const KEYL = {status:'الحالة', progress:'الإنجاز', title:'العنوان', name:'الاسم', dueDate:'الاستحقاق', startDate:'البداية', endDate:'النهاية', assigneeId:'المسؤول', ownerId:'المسؤول', managerId:'مدير المشروع', memberIds:'الفريق', stage:'المرحلة', note:'ملاحظات', notes:'ملاحظات', phaseId:'المرحلة', role:'الدور', achieved:'المحقق', target:'المستهدف', attended:'الحضور', invited:'المدعوون', attendees:'الحاضرون', date:'التاريخ', due:'موعد التسليم', mitigation:'خطة المعالجة', probability:'الاحتمال', impact:'الأثر', knowPre:'المعرفي القبلي', knowPost:'المعرفي البعدي', readyPre:'الجاهزية القبلي', readyPost:'الجاهزية البعدي', unitDone:'الوحدة', sessionDone:'الجلسة', offerSubmitted:'العرض', awarded:'الترسية', budget:'الميزانية', spent:'المصروف', phases:'المراحل', milestone:'معلم', weight:'الوزن', link:'الرابط', regOpen:'التسجيل العام', phone:'الجوال', links: 'روابط الملفات', foundationDone:'أتمت التأسيس', accountEmail:'بريد حساب الجمعية', invitedAt:'تاريخ الدعوة', attN:'فعاليات مدعوة إليها', attA:'فعاليات حضرتها', org:'الجهة', details:'التفاصيل', link:'الرابط', reviewNote:'ملاحظة المراجعة', field:'المجال', city:'المحافظة', contactName:'الممثل', email:'البريد', regNo:'رقم الترخيص', opportunity:'المنافسة', docsLink:'رابط المستندات', type:'النوع', presenter:'المقدم', source:'المصدر', code:'الرمز', description:'الوصف', sponsor:'الجهة الراعية', priority:'الأولوية'};
+const opts = o => Object.entries(o);
+
+/* ---------- الحالة ---------- */
+const S = {
+  mode: CFG.firebase && CFG.firebase.apiKey ? 'firebase' : 'demo',
+  me: null, ready: false, loaded: new Set(), pub: {},
+  data: Object.fromEntries(COLS.map(c => [c, []])),
+  ui: {ptab: 'overview'}
+};
+
+/* ---------- الصلاحيات ---------- */
+const role = () => (S.me && S.me.role) || '';
+const isPMO = () => role() === 'pmo';
+const isStaff = () => ['pmo', 'pm', 'exec'].includes(role());
+const seesAll = () => ['pmo', 'exec'].includes(role());
+const canCreateProject = () => isPMO();
+const canManage = p => !!p && (isPMO() || (role() === 'pm' && p.managerId === S.me.id));
+const canUpdateOwn = (item, key) => !!item && role() !== 'exec' && (item[key] === S.me.id || ((role() === 'partner' || role() === 'assoc') && !!item.org && item.org === (S.me.org || '').trim()));
+const canWork = p => !!p && (canManage(p) || (role() === 'member' && (p.memberIds || []).includes(S.me.id)));
+const projAccess = p => [...new Set([p.managerId, ...(p.memberIds || [])].filter(Boolean))];
+
+/* ---------- البيانات المرئية ---------- */
+const visibleProjects = () => seesAll() ? S.data.projects : role() === 'pm' ? S.data.projects.filter(p => p.managerId === S.me.id || (p.memberIds || []).includes(S.me.id)) : role() === 'assoc' ? S.data.projects.filter(p => p.id === S.me.projectId) : S.data.projects.filter(p => (p.memberIds || []).includes(S.me.id));
+const visibleIds = () => new Set(visibleProjects().map(p => p.id));
+const isPartner = () => role() === 'partner' || role() === 'assoc';
+const isAssoc = () => role() === 'assoc';
+const myOrg = () => (S.me && S.me.org || '').trim();
+const vis = col => { const ids = visibleIds(); const l = S.data[col].filter(x => ids.has(x.projectId)); if (!isPartner()) return l; if (PARTNER_COLS.includes(col)) return l.filter(x => x.org && x.org === myOrg()); if (col === 'orgs' && isAssoc()) return l.filter(x => x.id === S.me.orgRef); return []; };
+const assocNames = pid => new Set(S.data.orgs.filter(o => !pid || o.projectId === pid).map(o => o.name.trim()));
+const partnerOrgs = () => [...new Set([...S.data.users.filter(u => u.role === 'partner' && u.org).map(u => u.org.trim()), ...S.data.tasks.map(t => t.org), ...S.data.actions.map(a => a.org), ...S.data.requests.map(r => r.org)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
+const canPartnerEdit = x => isPartner() && !!x && !!x.org && x.org === myOrg();
+const proj = id => S.data.projects.find(p => p.id === id);
+const user = id => S.data.users.find(u => u.id === id);
+const userName = id => !id ? '—' : String(id).startsWith('n:') ? String(id).slice(2) : (user(id) || {}).name || '—';
+const teamOpts = (p, cur) => { const ids = projAccess(p); if (cur && !ids.includes(cur)) ids.push(cur); return ids.map(id => [id, userName(id)]); };
+const tasksOf = pid => S.data.tasks.filter(t => t.projectId === pid);
+const risksOf = pid => S.data.risks.filter(t => t.projectId === pid);
+const actionsOf = pid => S.data.actions.filter(t => t.projectId === pid);
+const of = col => pid => S.data[col].filter(x => x.projectId === pid);
+const orgsOf = of('orgs'), eventsOf = of('events'), indsOf = of('indicators'), delsOf = of('deliverables'), wpsOf = of('wps'), lfOf = of('logframe');
+const rank = o => ORDER.indexOf(o.stage);
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const AUTO = {
+  reg: ['عدد الجمعيات المسجلة', pid => orgsOf(pid).length],
+  acc: ['المقبولة فأعلى', pid => orgsOf(pid).filter(o => rank(o) >= 1).length],
+  fdone: ['أتمت التأسيس', pid => orgsOf(pid).filter(o => o.foundationDone || rank(o) >= 3).length],
+  enb: ['انتقلت للتمكين', pid => orgsOf(pid).filter(o => rank(o) >= 3).length],
+  app: ['انتقلت للتطبيق', pid => orgsOf(pid).filter(o => rank(o) >= 4).length],
+  grad: ['المتخرجة', pid => orgsOf(pid).filter(o => rank(o) >= 5).length],
+  ws: ['الورش المنفذة', pid => eventsOf(pid).filter(e => e.type === 'workshop' && e.status === 'done').length],
+  att: ['متوسط الحضور في الفعاليات المنفذة', pid => { const ev = eventsOf(pid).filter(e => e.status === 'done' && +e.invited > 0); const inv = ev.reduce((a, e) => a + +e.invited, 0); return inv ? Math.round(ev.reduce((a, e) => a + +e.attended, 0) / inv * 100) : 0; }],
+  units: ['وحدات الإسناد المؤسسة', pid => orgsOf(pid).filter(o => o.unitDone).length],
+  sessions: ['الجلسات الاستشارية المنفذة', pid => orgsOf(pid).filter(o => o.sessionDone).length],
+  offers: ['الجمعيات المقدِّمة لعروض', pid => orgsOf(pid).filter(o => o.offerSubmitted).length],
+  awards: ['الترسيات', pid => orgsOf(pid).filter(o => o.awarded).length],
+  reps: ['التقارير المسلّمة', pid => delsOf(pid).filter(d => d.status === 'done').length],
+  know: ['متوسط التحسن المعرفي (نقطة)', pid => { const v = avg(orgsOf(pid).filter(o => o.knowPre !== '' && o.knowPost !== '' && o.knowPost != null && o.knowPre != null && +o.knowPost > 0).map(o => +o.knowPost - +o.knowPre)); return v == null ? 0 : Math.round(v * 10) / 10; }],
+  ready: ['متوسط تحسن الجاهزية (نقطة)', pid => { const v = avg(orgsOf(pid).filter(o => +o.readyPost > 0).map(o => +o.readyPost - +o.readyPre)); return v == null ? 0 : Math.round(v * 10) / 10; }]
+};
+const indVal = i => i.auto && AUTO[i.auto] ? AUTO[i.auto][1](i.projectId) : +i.achieved || 0;
+const indPct = i => +i.target > 0 ? clamp(indVal(i) / +i.target * 100, 0, 100) : null;
+const indFmt = (i, v) => i.unit === 'pct' ? pct(v) : num(v);
+function phaseInfo(p, ph) {
+  const ts = tasksOf(p.id).filter(t => t.phaseId === ph.id), t0 = todayStr();
+  const w = ts.reduce((a, x) => a + (+x.weight || 1), 0);
+  const prog = ts.length ? ts.reduce((a, x) => a + (+x.weight || 1) * (x.status === 'done' ? 100 : +x.progress || 0), 0) / w : (ph.end < t0 ? 100 : 0);
+  const st = ts.length ? (ts.every(x => x.status === 'done') ? 'done' : ts.some(x => x.status !== 'todo' || +x.progress > 0) ? 'doing' : 'todo') : (ph.end < t0 ? 'done' : ph.start <= t0 ? 'doing' : 'todo');
+  return {ts, prog, st, late: st !== 'done' && ph.end && ph.end < t0, current: ph.start <= t0 && ph.end >= t0};
+}
+const score = r => (+r.probability || 1) * (+r.impact || 1);
+const level = s => s >= 15 ? 'high' : s >= 8 ? 'medium' : 'low';
+const byName = (a, b) => String(a.name || a.title).localeCompare(String(b.name || b.title), 'ar');
+
+/* ---------- المؤشرات ---------- */
+const MC = new Map();
+function M(p) {
+  if (MC.has(p.id)) return MC.get(p.id);
+  const ts = tasksOf(p.id), t0 = todayStr(), t = today();
+  let actual;
+  if (ts.length) {
+    const w = ts.reduce((a, x) => a + (+x.weight || 1), 0);
+    actual = ts.reduce((a, x) => a + (+x.weight || 1) * (x.status === 'done' ? 100 : clamp(+x.progress || 0, 0, 100)), 0) / w;
+  } else actual = clamp(+p.progress || 0, 0, 100);
+  if (p.status === 'done') actual = 100;
+  const s = parseD(p.startDate), e = parseD(p.endDate);
+  let planned = 0;
+  const dated = ts.filter(x => x.startDate && x.dueDate);
+  if (dated.length && dated.length >= ts.length / 2) {
+    const w = dated.reduce((a, x) => a + (+x.weight || 1), 0);
+    planned = dated.reduce((a, x) => { const xs = parseD(x.startDate), xe = parseD(x.dueDate); xe.setDate(xe.getDate() + 1); return a + (+x.weight || 1) * (t <= xs ? 0 : t >= xe ? 100 : (t - xs) / (xe - xs) * 100); }, 0) / w;
+  } else if (s && e && e > s) planned = t <= s ? 0 : t >= e ? 100 : (t - s) / (e - s) * 100;
+  const sv = actual - planned;
+  const budget = +p.budget || 0, spent = +p.spent || 0, ev = budget * actual / 100;
+  const cpi = spent > 0 && budget > 0 ? ev / spent : null;
+  const eac = cpi ? budget / cpi : budget;
+  const risks = risksOf(p.id).filter(r => r.status !== 'closed');
+  const high = risks.filter(r => score(r) >= 15);
+  const overdue = ts.filter(x => x.status !== 'done' && x.dueDate && x.dueDate < t0);
+  const blocked = ts.filter(x => x.status === 'blocked');
+  const actsOverdue = actionsOf(p.id).filter(a => a.status !== 'done' && a.dueDate && a.dueDate < t0);
+  let forecastEnd = null, delay = 0;
+  if (s && e && actual > 0 && actual < 100 && planned >= 5 && p.status === 'active') {
+    const spi = actual / planned, fe = new Date(s);
+    fe.setDate(fe.getDate() + Math.round(((e - s) / 86400000) / Math.min(spi, 1.5)));
+    forecastEnd = dstr(fe); delay = diffDays(forecastEnd, p.endDate);
+  }
+  const daysLeft = p.endDate ? diffDays(p.endDate, t0) : null;
+  let rag;
+  if (p.status === 'done') rag = 'done';
+  else if (p.status === 'hold' || p.status === 'cancelled') rag = 'hold';
+  else if (sv <= TH.svRed || (cpi !== null && cpi < TH.cpiRed) || high.length >= 2 || (daysLeft !== null && daysLeft < 0 && actual < 100)) rag = 'red';
+  else if (sv <= TH.svAmber || (cpi !== null && cpi < TH.cpiAmber) || high.length >= 1 || overdue.length > 0) rag = 'amber';
+  else rag = 'green';
+  const m = {actual, planned, sv, budget, spent, ev, cpi, eac, risks, high, overdue, blocked, actsOverdue, forecastEnd, delay, daysLeft, rag, tasks: ts};
+  MC.set(p.id, m);
+  return m;
+}
+
+function alerts(pid) {
+  const out = [], t0 = todayStr();
+  const ps = visibleProjects().filter(p => p.status === 'active' && (!pid || p.id === pid));
+  const ids = new Set(ps.map(p => p.id));
+  ps.forEach(p => {
+    const m = M(p);
+    if (m.sv <= TH.svAmber) out.push({go: {tab: 'overview'}, lv: m.sv <= TH.svRed ? 'high' : 'medium', kind: 'تأخر', pid: p.id, text: `متأخر عن الخطة بـ ${Math.round(-m.sv)} نقطة (الفعلي ${pct(m.actual)} مقابل المخطط ${pct(m.planned)})`});
+    if (m.budget > 0 && m.spent > m.budget) out.push({go: {tab: 'overview'}, lv: 'high', kind: 'تكلفة', pid: p.id, text: `تجاوز الميزانية: المصروف ${money(m.spent)} من ${money(m.budget)}`});
+    else if (m.cpi !== null && m.cpi < TH.cpiAmber) out.push({go: {tab: 'overview'}, lv: m.cpi < TH.cpiRed ? 'high' : 'medium', kind: 'تكلفة', pid: p.id, text: `انحراف التكلفة: مؤشر أداء التكلفة ${m.cpi.toFixed(2)}، والتكلفة المتوقعة عند الإكمال ${money(m.eac)}`});
+    if (m.daysLeft !== null && m.daysLeft < 0 && m.actual < 100) out.push({go: {tab: 'overview'}, lv: 'high', kind: 'موعد', pid: p.id, text: `تجاوز تاريخ الانتهاء بـ ${-m.daysLeft} يوم والإنجاز ${pct(m.actual)}`});
+    else if (m.daysLeft !== null && m.daysLeft <= TH.endingSoonDays && m.actual < 85) out.push({go: {tab: 'overview'}, lv: 'medium', kind: 'موعد', pid: p.id, text: `يتبقى ${m.daysLeft} يوم على الانتهاء والإنجاز ${pct(m.actual)} فقط`});
+    m.high.forEach(r => out.push({go: {tab: 'risks', ref: r.id}, lv: 'high', kind: RTYPE[r.type] || 'خطر', pid: p.id, text: `${RTYPE[r.type] || 'خطر'} عالٍ مفتوح: ${r.title} (الدرجة ${score(r)})`}));
+  });
+  S.data.tasks.filter(t => ids.has(t.projectId) && t.status !== 'done').forEach(t => {
+    if (t.dueDate && t.dueDate < t0) { const n = diffDays(t0, t.dueDate); out.push({go: {tab: 'plan', ref: t.id, ph: t.phaseId}, lv: n > 7 ? 'high' : 'medium', kind: 'مهمة', pid: t.projectId, text: `المهمة «${t.title}» متأخرة ${n} يوم (المسؤول: ${userName(t.assigneeId)})`}); }
+    else if (t.milestone && t.dueDate && diffDays(t.dueDate, t0) <= 7) out.push({go: {tab: 'plan', ref: t.id, ph: t.phaseId}, lv: 'medium', kind: 'معلم', pid: t.projectId, text: `المعلم «${t.title}» يستحق خلال ${diffDays(t.dueDate, t0)} يوم`});
+    if (t.status === 'doing' && t.updatedAt && diffDays(t0, localDate(t.updatedAt)) >= TH.staleDays) out.push({go: {tab: 'plan', ref: t.id, ph: t.phaseId}, lv: 'low', kind: 'تحديث', pid: t.projectId, text: `المهمة «${t.title}» لم تُحدَّث منذ ${diffDays(t0, localDate(t.updatedAt))} يوم`});
+  });
+  S.data.actions.filter(a => ids.has(a.projectId) && a.status !== 'done' && a.dueDate && a.dueDate < t0).forEach(a =>
+    out.push({go: {tab: 'actions', ref: a.id}, lv: 'medium', kind: 'إجراء', pid: a.projectId, text: `الإجراء «${a.title}» متأخر ${diffDays(t0, a.dueDate)} يوم (المسؤول: ${userName(a.ownerId)})`}));
+  ps.forEach(p => (p.phases || []).forEach(ph => { const i = phaseInfo(p, ph); if (i.late) out.push({go: {tab: 'plan', ph: ph.id}, lv: 'medium', kind: 'مرحلة', pid: p.id, text: `انتهى موعد مرحلة «${ph.name}» (${fmtD(ph.end)}) وإنجازها ${pct(i.prog)}`}); }));
+  S.data.deliverables.filter(d => ids.has(d.projectId) && d.status !== 'done' && d.due).forEach(d => {
+    const n = diffDays(d.due, t0);
+    if (n < 0) out.push({go: {tab: 'reports', ref: d.id}, lv: 'high', kind: 'تقرير', pid: d.projectId, text: `تجاوز «${d.title}» موعد التسليم (${fmtD(d.due)}) بـ ${-n} يوم`});
+    else if (n <= 7) out.push({go: {tab: 'reports', ref: d.id}, lv: n <= 2 ? 'high' : 'medium', kind: 'تقرير', pid: d.projectId, text: `يُسلَّم «${d.title}» ${n === 0 ? 'اليوم' : 'خلال ' + n + ' يوم'} (${DST[d.status]})`});
+  });
+  S.data.submissions.filter(x => ids.has(x.projectId) && x.status === 'submitted').forEach(x => out.push({go: {tab: 'orgs', ref: x.id}, lv: 'medium', kind: 'تسليم', pid: x.projectId, text: `تسليم بانتظار المراجعة من ${x.org}: «${x.title}»`}));
+  S.data.requests.filter(q => ids.has(q.projectId) && (q.status || 'open') !== 'accepted' && q.due && q.due < t0).forEach(q => out.push({go: {tab: 'orgs'}, lv: 'medium', kind: 'تسليم', pid: q.projectId, text: `تأخر تسليم «${q.title}» من ${q.org} (${diffDays(t0, q.due)} يوم)`}));
+  S.data.events.filter(e => ids.has(e.projectId) && e.date).forEach(e => {
+    const n = diffDays(e.date, t0);
+    if (e.status === 'planned' && n < 0) out.push({go: {tab: 'events', ref: e.id}, lv: 'medium', kind: 'فعالية', pid: e.projectId, text: `مضى موعد «${e.title}» (${fmtD(e.date)}) ولم تُسجَّل منفذة`});
+    else if (e.status === 'planned' && n <= 3) out.push({go: {tab: 'events', ref: e.id}, lv: 'low', kind: 'فعالية', pid: e.projectId, text: `«${e.title}» ${n === 0 ? 'اليوم' : 'بعد ' + n + ' يوم'} · المقدم: ${e.presenter || 'غير محدد'}`});
+    if (e.status === 'done' && +e.invited > 0 && +e.attended / +e.invited * 100 < (CFG.attendanceMin || 80)) out.push({go: {tab: 'events', ref: e.id}, lv: 'medium', kind: 'حضور', pid: e.projectId, text: `حضور «${e.title}» ${pct(+e.attended / +e.invited * 100)} أقل من المستهدف ${CFG.attendanceMin || 80}%`});
+  });
+  const o = {high: 0, medium: 1, low: 2};
+  return out.sort((a, b) => o[a.lv] - o[b.lv]);
+}
+
+function recs(p) {
+  const m = M(p), r = [];
+  if (p.status !== 'active') return r;
+  if (m.sv <= TH.svRed) r.push({lv: 'high', t: 'إعداد خطة تعافٍ خلال أسبوع: إعادة جدولة المهام الحرجة، وتعزيز الموارد عليها، ورفع الوضع للإدارة.'});
+  else if (m.sv <= TH.svAmber) r.push({lv: 'medium', t: 'عقد اجتماع متابعة مع الفريق لتحديد أسباب التأخر ومعالجة العوائق قبل أن يتسع الانحراف.'});
+  if (m.delay > 7) r.push({lv: m.delay > 30 ? 'high' : 'medium', t: `بالوتيرة الحالية يُتوقع الإنجاز في ${fmtD(m.forecastEnd)}، أي بتأخير ${m.delay} يوم. راجِع النطاق أو الموارد أو اطلب التمديد مبكراً.`});
+  if (m.cpi !== null && m.cpi < TH.cpiAmber) r.push({lv: m.cpi < TH.cpiRed ? 'high' : 'medium', t: `مراجعة بنود الصرف وتحديث توقع التكلفة: المتوقع عند الإكمال ${money(m.eac)} مقابل ميزانية ${money(m.budget)}.`});
+  if (m.overdue.length >= 3) r.push({lv: 'high', t: `تصعيد ${m.overdue.length} مهام متأخرة إلى مدير المشروع وإعادة إسناد ما يلزم.`});
+  else if (m.overdue.length) r.push({lv: 'medium', t: `متابعة المهام المتأخرة (${m.overdue.length}) مع المسؤولين عنها هذا الأسبوع.`});
+  if (m.blocked.length) r.push({lv: 'medium', t: `رفع عوائق المهام المتعثرة: ${m.blocked.map(x => '«' + x.title + '»').join('، ')}.`});
+  const noMit = m.risks.filter(x => score(x) >= 8 && !String(x.mitigation || '').trim());
+  if (noMit.length) r.push({lv: noMit.some(x => score(x) >= 15) ? 'high' : 'medium', t: `وضع خطة معالجة لـ ${noMit.length === 1 ? '«' + noMit[0].title + '»' : noMit.length + ' من المخاطر والقضايا'} التي ليس لها خطة.`});
+  if (m.actsOverdue.length) r.push({lv: 'medium', t: `مراجعة ${m.actsOverdue.length} من الإجراءات المتأخرة في اجتماع الحالة القادم.`});
+  const last = S.data.reports.filter(x => x.projectId === p.id).map(x => x.date).sort().pop();
+  if (!last || diffDays(todayStr(), last) > 7) r.push({lv: 'low', t: `إصدار تقرير حالة أسبوعي (${last ? 'آخر تقرير قبل ' + diffDays(todayStr(), last) + ' يوم' : 'لم يصدر تقرير بعد'}).`});
+  if (m.daysLeft !== null && m.daysLeft >= 0 && m.daysLeft <= TH.endingSoonDays && m.actual >= 85) r.push({lv: 'low', t: 'التحضير للإغلاق: محضر التسليم، والدروس المستفادة، وتقييم الشركاء.'});
+  const regI = indsOf(p.id).find(i => i.auto === 'reg'), regT = m.tasks.find(t => t.title.includes('فتح التسجيل') && t.status !== 'done');
+  if (regI && regT && indVal(regI) < +regI.target) {
+    const os = orgsOf(p.id), miss = PRIORITY_FIELDS.filter(f => !os.some(o => o.field === f));
+    const left = regT.dueDate ? diffDays(regT.dueDate, todayStr()) : null;
+    r.push({lv: left !== null && left <= 3 ? 'high' : 'medium', t: `المسجّل ${indVal(regI)} من ${regI.target} جمعية${left !== null ? ' ويتبقى ' + left + ' يوم على إغلاق التسجيل' : ''}. ${miss.length ? 'وجّه دعوات مباشرة في المجالات التي لم تسجل فيها أي جمعية: ' + miss.join('، ') + '.' : 'وجّه دعوات مباشرة للجمعيات ذات الأولوية التي لم تسجل.'}`});
+  }
+  const attI = AUTO.att[1](p.id);
+  if (eventsOf(p.id).some(e => e.status === 'done' && +e.invited > 0) && attI < (CFG.attendanceMin || 80)) r.push({lv: 'high', t: `متوسط الحضور ${pct(attI)} أقل من 80%: تواصل مع الجمعيات منخفضة الحضور قبل الفعالية القادمة، لأن الانتقال للتمكين يعتمد على الحضور.`});
+  delsOf(p.id).filter(d => d.status === 'todo' && d.due && diffDays(d.due, todayStr()) >= 0 && diffDays(d.due, todayStr()) <= 10).forEach(d => r.push({lv: 'medium', t: `ابدأ إعداد «${d.title}»؛ موعد تسليمه ${fmtD(d.due)}.`}));
+  const noOwner = m.risks.filter(x => !x.ownerId);
+  if (noOwner.length) r.push({lv: 'low', t: `تحديد مسؤول لـ ${noOwner.length} من المخاطر والقضايا المفتوحة.`});
+  const o = {high: 0, medium: 1, low: 2};
+  return r.sort((a, b) => o[a.lv] - o[b.lv]);
+}
+
+/* ---------- سجل التغييرات ---------- */
+const NOLOG = new Set(['logs', 'snapshots', 'registrations', 'trash', 'activity', 'mail']);
+const SKIPK = new Set(['updatedAt', 'updatedBy', 'access', 'createdAt', 'createdBy', 'completedAt', 'roster', 'invitedAt', 'attN', 'attA']);
+const ALLV = Object.assign({}, PST, PHASES, AST, RST, RTYPE, PRI, OST, EVT, EVST, DST, WPST, TST, ROLES);
+const short = v => {
+  let s = Array.isArray(v) ? v.map(x => user(x) ? userName(x) : (S.data.orgs.find(o => o.id === x) || {}).name || x).join('، ')
+    : typeof v === 'boolean' ? (v ? 'نعم' : 'لا') : v && typeof v === 'object' ? '…' : ALLV[v] || (user(v) || String(v || '').startsWith('n:') ? userName(v) : String(v ?? ''));
+  return s.length > 90 ? s.slice(0, 87) + '…' : s;
+};
+function logEntry(col, id, kind, before, after) {
+  if (NOLOG.has(col) || !S.me) return null;
+  const b = before || {}, a = after || {};
+  const changes = kind === 'update' ? Object.keys(a).filter(k => !SKIPK.has(k) && JSON.stringify(a[k] ?? '') !== JSON.stringify(b[k] ?? '')).slice(0, 12).map(k => ({k, from: short(b[k]), to: short(a[k])})) : [];
+  if (kind === 'update' && !changes.length) return null;
+  return {projectId: a.projectId || b.projectId || (col === 'projects' ? id : ''), col, docId: id, kind, title: a.title || a.name || b.title || b.name || '', changes, by: S.me.id, byName: S.me.name, at: nowISO()};
+}
+
+/* ---------- الخلفية: الوضع التجريبي ---------- */
+const DKEY = 'pmo-demo-v4';
+const Demo = {
+  async init() {
+    let d = null, me = null;
+    try { d = JSON.parse(localStorage.getItem(DKEY) || 'null'); me = localStorage.getItem(DKEY + '-me'); } catch (e) {}
+    S.data = d && d.projects && d.indicators ? d : seed();
+    COLS.forEach(c => { S.data[c] = S.data[c] || []; });
+    S.me = S.data.users.find(u => u.id === me) || null;
+    COLS.forEach(c => S.loaded.add(c)); demoActivity();
+    S.ready = true; render();
+  },
+  save() { try { localStorage.setItem(DKEY, JSON.stringify(S.data)); } catch (e) {} },
+  log(e) { if (e) { S.data.logs.unshift({id: uid(), ...e}); S.data.logs.length = Math.min(S.data.logs.length, 1000); } },
+  async add(col, obj) { const o = {id: uid(), ...clean(obj)}; S.data[col].push(o); this.log(logEntry(col, o.id, 'create', null, o)); this.save(); render(); return o.id; },
+  async update(col, id, patch) { const o = S.data[col].find(x => x.id === id); if (o) { this.log(logEntry(col, id, 'update', {...o}, clean(patch))); Object.assign(o, clean(patch)); } this.save(); render(); },
+  async remove(col, id) { const o = S.data[col].find(x => x.id === id); this.log(logEntry(col, id, 'delete', o, null)); S.data[col] = S.data[col].filter(x => x.id !== id); this.save(); render(); },
+  async idToken() { return null; },
+  async put(col, id, obj) { S.data[col] = (S.data[col] || []).filter(x => x.id !== id); const o = {id, ...clean(obj)}; S.data[col].push(o); this.log(logEntry(col, id, 'create', null, o)); this.save(); render(); },
+  async track(day, mins) { const id = S.me.id + '_' + day; let a = S.data.activity.find(x => x.id === id); if (!a) { a = {id, uid: S.me.id, date: day, h: {}}; S.data.activity.push(a); } Object.entries(mins).forEach(([h, m]) => { a.h[h] = (a.h[h] || 0) + m; }); this.save(); },
+  async set(col, id, obj) { if (!S.data[col]) return; const o = S.data[col].find(x => x.id === id); if (o) Object.assign(o, obj); else S.data[col].push({id, ...obj}); this.save(); },
+  async register(data) { S.data.registrations.push({id: uid(), ...data}); this.save(); },
+  async createAccount(email, inv) {
+    if (S.data.users.some(u => (u.email || '').toLowerCase() === email)) { const u = S.data.users.find(x => (x.email || '').toLowerCase() === email); Object.assign(u, {role: inv.role, org: inv.org, orgRef: inv.orgRef, projectId: inv.projectId}); this.save(); return false; }
+    S.data.users.push({id: uid(), name: inv.name, email, phone: inv.phone || '', role: inv.role, org: inv.org, orgRef: inv.orgRef, projectId: inv.projectId, createdAt: nowISO()}); this.save(); return true;
+  },
+  async publicInfo(pid) { const p = proj(pid); return p ? {title: p.name, open: !!p.regOpen} : null; },
+  async batchEach(ops) { await this.batch(ops); return {fail: 0}; },
+  async batch(ops) { ops.forEach(({col, id, patch}) => { const o = S.data[col].find(x => x.id === id); if (o) Object.assign(o, clean(patch)); }); this.save(); render(); },
+  async loginAs(id) { S.ui = {ptab: 'overview'}; S.me = S.data.users.find(u => u.id === id) || null; try { localStorage.setItem(DKEY + '-me', id); } catch (e) {} go('dashboard'); render(); },
+  async logout() { S.me = null; try { localStorage.removeItem(DKEY + '-me'); } catch (e) {} render(); },
+  reset() { const id = S.me && S.me.id; S.data = seed(); this.save(); S.me = S.data.users.find(u => u.id === id) || null; render(); }
+};
+
+/* ---------- الخلفية: Firebase ---------- */
+const FB = {
+  unsubs: [], meUnsub: null, pendingName: '',
+  async init() {
+    try {
+      const base = `https://www.gstatic.com/firebasejs/${SDK}/`;
+      const [Ap, Au, Fs] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+      this.A = Au; this.F = Fs; this.Ap = Ap;
+      const app = Ap.initializeApp(CFG.firebase);
+      this.auth = Au.getAuth(app);
+      this.auth.languageCode = 'ar';
+      this.db = Fs.getFirestore(app);
+      Au.onAuthStateChanged(this.auth, u => this.onUser(u));
+    } catch (e) {
+      console.error(e);
+      $('#app').innerHTML = `<div class="boot"><div><b>تعذّر الاتصال بـ Firebase</b><p class="muted">${esc(e.message)}</p><p class="muted">تأكد من إعدادات config.js ومن اتصال الإنترنت.</p></div></div>`;
+    }
+  },
+  stop() { this.unsubs.forEach(f => { try { f(); } catch (e) {} }); this.unsubs = []; },
+  async onUser(u) {
+    this.stop(); if (this.meUnsub) { this.meUnsub(); this.meUnsub = null; }
+    COLS.forEach(c => { S.data[c] = []; }); S.loaded.clear();
+    S.ui = {ptab: 'overview'};
+    if (!u) { S.me = null; S.ready = true; render(); return; }
+    const F = this.F, ref = F.doc(this.db, 'users', u.uid);
+    try {
+      const snap = await F.getDoc(ref), email = (u.email || '').toLowerCase();
+      let inv = null;
+      if (!snap.exists() || (snap.data() || {}).role === 'pending') { try { const is = await F.getDoc(F.doc(this.db, 'invites', email)); if (is.exists()) inv = is.data(); } catch (e) { console.warn('invite', e); } }
+      const invFields = inv ? {role: inv.role, org: inv.org, orgRef: inv.orgRef, projectId: inv.projectId} : null;
+      if (!snap.exists()) {
+        const admin = (CFG.adminEmails || []).map(x => x.toLowerCase()).includes(email);
+        await F.setDoc(ref, {name: this.pendingName || (inv && inv.name) || u.displayName || email.split('@')[0], email, role: admin ? 'pmo' : 'pending', org: '', phone: (inv && inv.phone) || '', createdAt: nowISO(), ...(!admin && invFields ? invFields : {})});
+      } else if (invFields) await F.updateDoc(ref, {...invFields, updatedAt: nowISO()});
+    } catch (e) { toast(errMsg(e), 'err'); }
+    this.meUnsub = F.onSnapshot(ref, s => {
+      const prev = S.me && S.me.role;
+      S.me = {id: u.uid, ...(s.data() || {role: 'pending', name: u.email})};
+      S.ready = true;
+      if (prev !== S.me.role) this.subscribe();
+      render();
+    }, e => toast(errMsg(e), 'err'));
+  },
+  subscribe() {
+    this.stop();
+    const F = this.F, db = this.db, r = role(), me = S.me.id;
+    if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(r)) return;
+    const listen = (col, q) => this.unsubs.push(F.onSnapshot(q, snap => {
+      S.data[col] = snap.docs.map(d => ({id: d.id, ...d.data()})); S.loaded.add(col); scheduleRender();
+    }, e => toast(errMsg(e), 'err')));
+    if (r === 'assoc') {
+      const one = (col, id) => this.unsubs.push(F.onSnapshot(F.doc(db, col, id), d => { S.data[col] = d.exists() ? [{id: d.id, ...d.data()}] : []; S.loaded.add(col); scheduleRender(); }, e => console.warn(col, e)));
+      S.data.users = [S.me];
+      let mgr = '';
+      if (S.me.projectId) {
+        this.unsubs.push(F.onSnapshot(F.doc(db, 'projects', S.me.projectId), d => {
+          S.data.projects = d.exists() ? [{id: d.id, ...d.data()}] : []; S.loaded.add('projects');
+          const m = d.exists() && d.data().managerId;
+          if (m && m !== mgr) { mgr = m; this.unsubs.push(F.onSnapshot(F.doc(db, 'users', m), u => { S.data.users = [S.me, ...(u.exists() ? [{id: u.id, ...u.data()}] : [])]; scheduleRender(); }, e => console.warn('pm', e))); }
+          scheduleRender();
+        }, e => console.warn('projects', e))); this.unsubs.push(F.onSnapshot(F.doc(db, 'public', S.me.projectId), d => { S.pub[S.me.projectId] = d.exists() ? d.data() : false; scheduleRender(); }, e => console.warn('public', e))); }
+      if (S.me.orgRef) one('orgs', S.me.orgRef);
+      CHILD.filter(c => !PARTNER_COLS.includes(c) && c !== 'orgs').forEach(c => S.loaded.add(c));
+      if (myOrg()) PARTNER_COLS.forEach(c => listen(c, F.query(F.collection(db, c), F.where('org', '==', myOrg()))));
+      return;
+    }
+    listen('users', F.collection(db, 'users'));
+    if (isStaff()) {
+      listen('logs', F.query(F.collection(db, 'logs'), F.orderBy('at', 'desc'), F.limit(500)));
+      listen('registrations', F.collection(db, 'registrations'));
+    }
+    if (r === 'pmo') { listen('themes', F.collection(db, 'themes')); if (CFG.mailVia === 'firebase') listen('mail', F.query(F.collection(db, 'mail'), F.orderBy('createdAt', 'desc'), F.limit(300))); }
+    else if (r !== 'pending') {
+      const tp = {u: [], o: []}, tm = () => { const m = new Map(); [...tp.u, ...tp.o].forEach(x => m.set(x.id, x)); S.data.themes = [...m.values()]; S.loaded.add('themes'); scheduleRender(); };
+      this.unsubs.push(F.onSnapshot(F.query(F.collection(db, 'themes'), F.where('users', 'array-contains', me)), sn => { tp.u = sn.docs.map(d => ({id: d.id, ...d.data()})); tm(); }, e => console.warn('themes', e)));
+      if (myOrg()) this.unsubs.push(F.onSnapshot(F.query(F.collection(db, 'themes'), F.where('orgs', 'array-contains', myOrg())), sn => { tp.o = sn.docs.map(d => ({id: d.id, ...d.data()})); tm(); }, e => console.warn('themes', e)));
+    }
+    if (r === 'pmo') {
+      listen('trash', F.collection(db, 'trash'));
+      listen('activity', F.query(F.collection(db, 'activity'), F.where('date', '>=', addDays(todayStr(), -31))));
+    }
+    if (seesAll()) ['projects', ...CHILD].forEach(c => listen(c, F.collection(db, c)));
+    else if (r === 'pm') {
+      // مدير المشروع: مشاريعه التي يديرها أو هو عضو فيها فقط
+      const part = {a: [], b: []}, merge = () => { const m = new Map(); [...part.a, ...part.b].forEach(x => m.set(x.id, x)); S.data.projects = [...m.values()]; };
+      let got = 0;
+      [['a', F.where('managerId', '==', me)], ['b', F.where('memberIds', 'array-contains', me)]].forEach(([k, w]) => this.unsubs.push(F.onSnapshot(F.query(F.collection(db, 'projects'), w), snap => {
+        part[k] = snap.docs.map(d => ({id: d.id, ...d.data()})); merge(); if (++got >= 2) S.loaded.add('projects'); scheduleRender();
+      }, e => toast(errMsg(e), 'err'))));
+      CHILD.forEach(c => listen(c, F.query(F.collection(db, c), F.where('access', 'array-contains', me))));
+    } else if (r === 'partner') {
+      listen('projects', F.query(F.collection(db, 'projects'), F.where('memberIds', 'array-contains', me)));
+      CHILD.filter(c => !PARTNER_COLS.includes(c)).forEach(c => S.loaded.add(c));
+      if (myOrg()) PARTNER_COLS.forEach(c => listen(c, F.query(F.collection(db, c), F.where('org', '==', myOrg()))));
+      else PARTNER_COLS.forEach(c => S.loaded.add(c));
+    } else {
+      listen('projects', F.query(F.collection(db, 'projects'), F.where('memberIds', 'array-contains', me)));
+      CHILD.forEach(c => listen(c, F.query(F.collection(db, c), F.where('access', 'array-contains', me))));
+    }
+  },
+  log(e) { if (e) this.F.setDoc(this.F.doc(this.db, 'logs', uid()), e).catch(err => console.warn('log', err)); },
+  async add(col, obj) { const id = uid(), o = clean(obj); await this.F.setDoc(this.F.doc(this.db, col, id), o); this.log(logEntry(col, id, 'create', null, o)); return id; },
+  async update(col, id, patch) { const before = (S.data[col] || []).find(x => x.id === id), p = clean(patch); await this.F.updateDoc(this.F.doc(this.db, col, id), p); this.log(logEntry(col, id, 'update', before, p)); },
+  async remove(col, id) { const before = (S.data[col] || []).find(x => x.id === id); await this.F.deleteDoc(this.F.doc(this.db, col, id)); this.log(logEntry(col, id, 'delete', before, null)); },
+  async set(col, id, obj) { await this.F.setDoc(this.F.doc(this.db, col, id), clean(obj), {merge: true}); },
+  async idToken() { return this.auth.currentUser ? this.auth.currentUser.getIdToken() : null; },
+  async put(col, id, obj) { const o = clean(obj); await this.F.setDoc(this.F.doc(this.db, col, id), o); this.log(logEntry(col, id, 'create', null, o)); },
+  async track(day, mins) { const F = this.F, h = {}; Object.entries(mins).forEach(([k, m]) => { h[k] = F.increment(m); }); await F.setDoc(F.doc(this.db, 'activity', S.me.id + '_' + day), {uid: S.me.id, date: day, name: S.me.name || '', h}, {merge: true}); },
+  async register(data) { await this.F.setDoc(this.F.doc(this.db, 'registrations', uid()), clean(data)); },
+  async createAccount(email, inv) {
+    await this.F.setDoc(this.F.doc(this.db, 'invites', email), clean({...inv, email, createdAt: nowISO(), createdBy: S.me.id}));
+    if (!this.app2) { this.app2 = this.Ap.initializeApp(CFG.firebase, 'invites'); this.auth2 = this.A.initializeAuth(this.app2, {persistence: this.A.inMemoryPersistence}); this.auth2.languageCode = 'ar'; }
+    const pw = Array.from(crypto.getRandomValues(new Uint8Array(18)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#'[b % 61]).join('');
+    let created = true;
+    try { await this.A.createUserWithEmailAndPassword(this.auth2, email, pw); }
+    catch (e) { if (e.code === 'auth/email-already-in-use') created = false; else throw e; }
+    finally { try { await this.A.signOut(this.auth2); } catch (e) {} }
+    await this.A.sendPasswordResetEmail(this.auth, email, {url: location.href.split('#')[0]});
+    return created;
+  },
+  async publicInfo(pid) { const s = await this.F.getDoc(this.F.doc(this.db, 'public', pid)); return s.exists() ? s.data() : null; },
+  async batchEach(ops) {
+    let fail = 0; const by = {};
+    ops.forEach(o => (by[o.col] = by[o.col] || []).push(o));
+    for (const list of Object.values(by)) { try { await this.batch(list); } catch (e) { fail += list.length; console.warn('batch', list[0].col, e); } }
+    return {fail};
+  },
+  async batch(ops) {
+    for (let i = 0; i < ops.length; i += 400) {
+      const b = this.F.writeBatch(this.db);
+      ops.slice(i, i + 400).forEach(o => b.update(this.F.doc(this.db, o.col, o.id), clean(o.patch)));
+      await b.commit();
+    }
+  },
+  login(email, pw) { return this.A.signInWithEmailAndPassword(this.auth, email, pw); },
+  async signup(name, email, pw) { this.pendingName = name; const c = await this.A.createUserWithEmailAndPassword(this.auth, email, pw); try { await this.A.updateProfile(c.user, {displayName: name}); } catch (e) {} },
+  google() { return this.A.signInWithPopup(this.auth, new this.A.GoogleAuthProvider()); },
+  reset(email) { return this.A.sendPasswordResetEmail(this.auth, email); },
+  logout() { return this.A.signOut(this.auth); }
+};
+const B = () => S.mode === 'firebase' ? FB : Demo;
+
+function errMsg(e) {
+  const c = (e && e.code) || '';
+  const map = {
+    'auth/invalid-credential': 'البريد أو كلمة المرور غير صحيحة', 'auth/wrong-password': 'كلمة المرور غير صحيحة', 'auth/user-not-found': 'لا يوجد حساب بهذا البريد',
+    'auth/email-already-in-use': 'هذا البريد مسجل مسبقاً، استخدم تسجيل الدخول', 'auth/weak-password': 'كلمة المرور ضعيفة، استخدم 6 أحرف على الأقل',
+    'auth/invalid-email': 'صيغة البريد غير صحيحة', 'auth/popup-closed-by-user': 'أُغلقت نافذة Google قبل الإكمال', 'auth/popup-blocked': 'المتصفح منع نافذة Google، اسمح بالنوافذ المنبثقة',
+    'auth/unauthorized-domain': 'هذا النطاق غير مضاف في Firebase: أضفه من Authentication ← Settings ← Authorized domains',
+    'auth/too-many-requests': 'محاولات كثيرة، حاول بعد قليل', 'auth/network-request-failed': 'تعذّر الاتصال بالإنترنت',
+    'permission-denied': 'ليست لديك صلاحية لهذا الإجراء', 'unavailable': 'الخدمة غير متاحة مؤقتاً، تحقق من الاتصال'
+  };
+  return map[c] || (e && e.message) || 'حدث خطأ غير متوقع';
+}
+let busyN = 0;
+const busy = d => { busyN = Math.max(0, busyN + d); document.body.classList.toggle('busy', busyN > 0); };
+async function run(fn, ok) {
+  busy(1);
+  try { await fn(); if (ok) toast(ok); return true; }
+  catch (e) { console.error(e); toast(errMsg(e), 'err'); return false; }
+  finally { busy(-1); }
+}
+
+/* ---------- واجهة عامة: رسائل ونوافذ ---------- */
+function toast(msg, kind) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (kind === 'err' ? ' err' : '');
+  el.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+  el.innerHTML = icon(kind === 'err' ? 'info' : 'check') + `<span>${esc(msg)}</span>`;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), kind === 'err' ? 6000 : 3000);
+}
+let modalCancel = null;
+function openModal(html, onCancel, wide) {
+  if (!$('#modal-root').innerHTML) S.lastFocus = document.activeElement;
+  $('#modal-root').innerHTML = `<div class="ov" data-ov><div class="mbox${wide ? ' wide' : ''}" role="dialog" aria-modal="true">${html}</div></div>`;
+  modalCancel = onCancel || null;
+  decorate($('#modal-root'));
+  const f = $('#modal-root input:not([type=hidden]):not([disabled]), #modal-root select, #modal-root textarea, #modal-root button');
+  if (f) f.focus();
+}
+function closeModal(cancel) {
+  $('#modal-root').innerHTML = '';
+  const lf = S.lastFocus; S.lastFocus = null;
+  setTimeout(() => { if (lf && document.body.contains(lf)) lf.focus(); }, 0);
+  const c = modalCancel; modalCancel = null;
+  if (cancel && c) c();
+}
+function confirmBox(text, ok = 'حذف') {
+  return new Promise(res => {
+    openModal(`<h3>تأكيد</h3><p>${esc(text)}</p><div class="mact"><button class="btn pri" id="cf-ok">${esc(ok)}</button><button class="btn" data-close>إلغاء</button></div>`, () => res(false));
+    $('#cf-ok').onclick = () => { modalCancel = null; closeModal(); res(true); };
+  });
+}
+function fieldHtml(f, v) {
+  const id = 'f_' + f.k, req = f.req ? ' required' : '', cls = f.wide ? ' class="wide"' : '';
+  const hint = f.hint ? `<span class="hint">${esc(f.hint)}</span>` : '';
+  if (f.type === 'check') return `<label class="ck${f.wide ? ' wide' : ''}"><input type="checkbox" id="${id}"${v ? ' checked' : ''}> ${esc(f.label)}</label>`;
+  let input;
+  if (f.type === 'textarea') input = `<textarea id="${id}"${req}>${esc(v)}</textarea>`;
+  else if (f.type === 'select') input = `<select id="${id}"${req}>${f.empty ? `<option value="">${esc(f.empty)}</option>` : ''}${f.options.map(([k, l]) => `<option value="${esc(k)}"${String(v ?? '') === String(k) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  else if (f.type === 'multi') input = `<div class="checks" id="${id}">${f.options.length ? f.options.map(([k, l]) => `<label><input type="checkbox" value="${esc(k)}"${(v || []).includes(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('') : '<span class="muted">لا توجد خيارات</span>'}</div>`;
+  else if (f.type === 'range') input = `<div class="prog"><input type="range" min="0" max="100" step="5" id="${id}" value="${+v || 0}" oninput="this.nextElementSibling.textContent=this.value+'%'"><span>${+v || 0}%</span></div>`;
+  else input = `<input type="${f.type || 'text'}" id="${id}" value="${esc(v)}"${req}${f.type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ''}>`;
+  return `<label${cls}>${esc(f.label)}${f.req ? ' *' : ''}${input}${hint}</label>`;
+}
+function formModal({title, fields, values = {}, submit = 'حفظ'}) {
+  return new Promise(res => {
+    openModal(`<form id="mf" novalidate><h3>${esc(title)}</h3><div class="fgrid">${fields.map(f => fieldHtml(f, values[f.k])).join('')}</div><p class="err" id="mf-err"></p><div class="mact"><button class="btn pri" type="submit">${esc(submit)}</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`, () => res(null));
+    $('#mf').onsubmit = e => {
+      e.preventDefault();
+      const out = {};
+      for (const f of fields) {
+        const el = $('#f_' + f.k);
+        if (f.type === 'multi') out[f.k] = $$('input:checked', el).map(i => i.value);
+        else if (f.type === 'check') out[f.k] = el.checked;
+        else if (f.type === 'range') out[f.k] = Number(el.value) || 0;
+        else if (f.type === 'number') out[f.k] = el.value === '' ? '' : Number(el.value);
+        else out[f.k] = el.value.trim();
+        if (f.req && (out[f.k] === '' || out[f.k] == null)) { $('#mf-err').textContent = `الحقل «${f.label}» مطلوب`; el.focus(); return; }
+      }
+      const s = fields.find(f => f.k === 'startDate'), d = fields.find(f => f.k === 'endDate' || f.k === 'dueDate');
+      if (s && d && out[s.k] && out[d.k] && out[d.k] < out[s.k]) { $('#mf-err').textContent = 'تاريخ النهاية قبل تاريخ البداية'; return; }
+      modalCancel = null; closeModal(); res(out);
+    };
+  });
+}
+
+let pdfP = null;
+function loadPdf() {
+  if (window.html2pdf) return Promise.resolve(window.html2pdf);
+  if (!pdfP) pdfP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; sc.onload = () => res(window.html2pdf); sc.onerror = () => { pdfP = null; rej(new Error('تعذّر تحميل أداة PDF. تحقق من الاتصال وحاول مجدداً')); }; document.head.appendChild(sc); });
+  return pdfP;
+}
+const fileSafe = n => String(n).replace(/[\\/:*?"<>|#&'()]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'تقرير';
+async function exportPdf(title, html, name) {
+  busy(1);
+  const box = document.createElement('div');
+  box.className = 'pdf-box';
+  box.innerHTML = `<div class="rep pdfdoc" dir="rtl"><div class="phead">${printLogo() ? `<img src="${esc(printLogo())}" alt="">` : ''}<div><b>${esc(CFG.orgName || '')}</b><span>${esc(CFG.appName || '')}</span></div><span class="pdate">${fmtD(todayStr())}</span></div><h1 class="ptitle">${esc(title)}</h1>${html}<div class="pfoot">${esc(CFG.appName || '')} · v${APP_VERSION}</div></div>`;
+  document.body.appendChild(box);
+  try {
+    const h2p = await loadPdf();
+    rtlCanvas(true);
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    await h2p().set({margin: [10, 10, 12, 10], filename: fileSafe(name || title) + '.pdf', image: {type: 'jpeg', quality: 0.95}, html2canvas: {scale: 2, useCORS: true, backgroundColor: '#ffffff', letterRendering: false}, jsPDF: {unit: 'mm', format: 'a4', orientation: 'portrait'}, pagebreak: {mode: ['avoid-all', 'css']}}).from(box.firstElementChild).save();
+    toast('نُزّل ملف PDF');
+  } catch (e) { console.error(e); toast(errMsg(e), 'err'); }
+  finally { rtlCanvas(false); box.remove(); busy(-1); }
+}
+/* محرّك PDF يرسم النص من اليسار لليمين، فنرسم المقاطع العربية باتجاه RTL لتبقى علامات الترقيم في مكانها */
+function rtlCanvas(on) {
+  const P = CanvasRenderingContext2D.prototype;
+  if (on && !P._ft0) { P._ft0 = P.fillText; P.fillText = function (t, x, y, w) { if (/[\u0600-\u06FF]/.test(t)) { const d = this.direction, a = this.textAlign; this.direction = 'rtl'; this.textAlign = 'left'; const r = w === undefined ? P._ft0.call(this, t, x, y) : P._ft0.call(this, t, x, y, w); this.direction = d; this.textAlign = a; return r; } return w === undefined ? P._ft0.call(this, t, x, y) : P._ft0.call(this, t, x, y, w); }; }
+  else if (!on && P._ft0) { P.fillText = P._ft0; delete P._ft0; }
+}
+function printHtml(title, html) {
+  $('#print-root').innerHTML = `<div class="rep"><div class="phead">${printLogo() ? `<img src="${esc(printLogo())}" alt="">` : ''}<div><b>${esc(CFG.orgName || '')}</b><span>${esc(CFG.appName || '')}</span></div><span class="pdate">${fmtD(todayStr())}</span></div><h1 class="ptitle">${esc(title)}</h1>${html}<div class="pfoot">${esc(CFG.orgName || '')} · ${esc(CFG.appName || '')} · طُبع في ${fmtD(todayStr())}</div></div>`;
+  document.body.classList.add('printing');
+  setTimeout(() => {
+    try { window.print(); } catch (e) { toast('الطباعة غير متاحة في هذه المعاينة، وتعمل بعد نشر النظام'); }
+    setTimeout(() => document.body.classList.remove('printing'), 500);
+  }, 200);
+}
+/* ---------- الأيقونات (SVG بخط واحد) ---------- */
+const IC = {
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  brief: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+  cal: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  tasks: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/>',
+  risk: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  actions: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  report: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 18v-3M12 18v-6M16 18v-2"/>',
+  users: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 12 0v1M16 3.1a4 4 0 0 1 0 7.8M22 21v-1a6 6 0 0 0-4-5.7"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+  print: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+  msg: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  check: '<path d="m5 12 5 5L20 7"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+  inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  trash: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  arrowup: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  flag: '<path d="M4 22V4M4 4h13l-2 4 2 4H4"/>',
+  team: '<circle cx="12" cy="7" r="3"/><circle cx="5" cy="10" r="2"/><circle cx="19" cy="10" r="2"/><path d="M7 21v-2a5 5 0 0 1 10 0v2M2 21v-1a3 3 0 0 1 4-2.8M22 21v-1a3 3 0 0 0-4-2.8"/>',
+  gauge: '<path d="M3.3 17a10 10 0 1 1 17.4 0"/><path d="m12 14 4.5-4.5"/><circle cx="12" cy="14" r="1.6"/>',
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
+  wallet: '<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M3 7h16a2 2 0 0 1 2 2v3h-5a2 2 0 0 0 0 4h5"/>',
+  coins: '<circle cx="8" cy="8" r="6"/><path d="M18.1 10.4A6 6 0 1 1 10.3 18M7 6h1v4"/>',
+  alarm: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3"/>',
+  calok: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M9 15.5l2 2 4-4"/>',
+  layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+  map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',
+  building: '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18z"/><path d="M6 12H4a2 2 0 0 0-2 2v8h4M18 9h2a2 2 0 0 1 2 2v11h-4M10 6h4M10 10h4M10 14h4M10 18h4"/>',
+  present: '<path d="M2 3h20M4 3v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3M12 16v5M8 21h8"/><path d="m8 11 3-3 2 2 3-3"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M8 17v-4M13 17V8M18 17v-7"/>',
+  chats: '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
+  handshake: '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.9-3.9a3 3 0 0 0-4.2 0l-.9.9a1 1 0 1 1-3-3l2.8-2.8a5.8 5.8 0 0 1 7.1-.9l.5.3a2 2 0 0 0 1.4.3L21 4"/><path d="m21 3 1 11h-2M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3M3 4h8"/>',
+  box: '<path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"/><path d="M3.3 7 12 12l8.7-5M12 22V12M7.5 4.3l9 5.2"/>',
+  tree: '<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  palette: '<circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 2a10 10 0 0 0 0 20 2 2 0 0 0 2-2c0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3a2 2 0 0 1 2-2h2.4A5.6 5.6 0 0 0 22 10c0-4.4-4.5-8-10-8z"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>'
+};
+const icon = (k, cls = '') => IC[k] ? `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${IC[k]}</svg>` : '';
+const NAVI = {dashboard: 'grid', executive: 'brief', calendar: 'cal', projects: 'folder', tasks: 'tasks', risks: 'risk', actions: 'actions', alerts: 'bell', reports: 'report', users: 'users', trash: 'trash', themes: 'palette'};
+function btnIcon(act) {
+  if (/^(export|export-last)$/.test(act)) return 'download';
+  if (/^print-/.test(act)) return 'print';
+  if (act === 'pdf-report') return 'download';
+  if (act === 'trash-restore') return 'history';
+  if (act === 'trash-purge') return 'trash';
+  if (act === 'new-report') return 'report';
+  if (/^(add-|new-)/.test(act)) return 'plus';
+  if (/^(edit-|my-profile)/.test(act)) return act === 'my-profile' ? 'user' : 'edit';
+  if (/^del-/.test(act)) return 'trash';
+  return {'invite-org': 'user', 'bulk-req': 'upload', submit: 'upload', 'rev-ok': 'check', 'rev-back': 'info', remind: 'msg', logout: 'out', 'import-orgs': 'upload', 'import-seed': 'upload', 'import-projects': 'upload', 'reg-link': 'link', promote: 'arrowup', scores: 'target', att: 'team', 'done-action': 'check', 'reg-accept': 'check', 'send-wa': 'msg', 'demo-reset': 'clock', 'view-report': 'report', 'view-meet': 'report', changelog: 'history'}[act] || '';
+}
+function decorate(root) {
+  $$('button[data-act], a.btn', root).forEach(b => {
+    if (b.querySelector('.ic') || !(b.classList.contains('btn') || b.closest('.me'))) return;
+    const k = b.tagName === 'A' ? (b.classList.contains('wa') ? 'msg' : 'link') : btnIcon(b.dataset.act);
+    if (k) b.insertAdjacentHTML('afterbegin', icon(k));
+  });
+}
+
+/* ---------- عناصر عرض مشتركة ---------- */
+const ragPill = r => `<span class="pill c-${r}"><span class="dot b-${r}"></span>${RAG[r]}</span>`;
+const ragDot = r => `<span class="dot b-${r}" title="${RAG[r]}"></span>`;
+const LVN = {high: 'أولوية عالية', medium: 'أولوية متوسطة', low: 'أولوية منخفضة'};
+const lvDot = lv => `<span class="dot b-${LV[lv]}" role="img" aria-label="${LVN[lv]}" title="${LVN[lv]}"></span>`;
+const progBar = (v, plan) => `<div class="prog"><div class="bar" style="flex:1"><i style="width:${clamp(v, 0, 100)}%"></i>${plan != null ? `<em style="inset-inline-start:${clamp(plan, 0, 100)}%" title="المخطط ${pct(plan)}"></em>` : ''}</div><span>${pct(v)}</span></div>`;
+const statusTag = (map, v) => `<span class="tag">${esc(map[v] || v || '—')}</span>`;
+const projLink = pid => { const p = proj(pid); return p ? `<a href="#project-${esc(p.id)}">${esc(p.name)}</a>` : '—'; };
+const empty = t => `<div class="empty">${icon('inbox', 'big')}<p>${esc(t)}</p></div>`;
+const sel = (key, map, all) => `<select id="flt-${key}" data-filter="${key}"><option value="">${esc(all)}</option>${(Array.isArray(map) ? map : opts(map)).map(([k, l]) => `<option value="${esc(k)}"${S.ui[key] === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+const projOpts = () => visibleProjects().slice().sort(byName).map(p => [p.id, p.name]);
+function alertList(list, limit) {
+  if (!list.length) return empty('لا توجد تنبيهات حالياً');
+  return `<ul class="list">${list.slice(0, limit || list.length).map(a => `<li>${lvDot(a.lv)}<div><a href="#project-${esc(a.pid)}" data-act="goto-alert" data-id="${esc(a.pid)}" data-tab="${esc((a.go || {}).tab || 'overview')}" data-ref="${esc((a.go || {}).ref || '')}" data-ph="${esc((a.go || {}).ph || '')}" title="انتقل إلى موضع التنبيه">${esc(a.text)}</a><small>${esc(a.kind)} · ${esc((proj(a.pid) || {}).name || '')}</small></div></li>`).join('')}</ul>`;
+}
+function recList(list) {
+  if (!list.length) return empty('لا توصيات: المشروع يسير وفق الخطة');
+  return `<ul class="list">${list.map(r => `<li>${lvDot(r.lv)}<div>${esc(r.t)}</div></li>`).join('')}</ul>`;
+}
+function heatMap(risks) {
+  const cnt = {}; risks.forEach(r => { const k = (+r.probability || 1) + '-' + (+r.impact || 1); cnt[k] = (cnt[k] || 0) + 1; });
+  let h = '';
+  for (let p = 5; p >= 1; p--) {
+    h += `<span class="ax">${p}</span>`;
+    for (let i = 1; i <= 5; i++) { const s = p * i; h += `<div class="h-${s >= 15 ? 'high' : s >= 8 ? 'med' : 'low'}" title="الاحتمال ${p} × الأثر ${i}">${cnt[p + '-' + i] || ''}</div>`; }
+  }
+  h += '<span></span>' + [1, 2, 3, 4, 5].map(i => `<span class="ax" style="text-align:center">${i}</span>`).join('');
+  return `<div class="heat">${h}</div><div class="legend"><span>العمودي: الاحتمال</span><span>الأفقي: الأثر</span><span><span class="dot b-red"></span>عالٍ (15+)</span><span><span class="dot b-amber"></span>متوسط (8–14)</span><span><span class="dot b-green"></span>منخفض</span></div>`;
+}
+
+/* ---------- التوجيه والإطار ---------- */
+const NAV = [
+  ['dashboard', 'لوحة المؤشرات'], ['executive', 'الملخص التنفيذي'], ['calendar', 'التقويم'], ['projects', 'المشاريع'], ['tasks', 'المهام والمعالم'],
+  ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['alerts', 'التنبيهات'], ['reports', 'تقارير الحالة'], ['users', 'المستخدمون', () => isPMO()], ['themes', 'الثيمات', () => isPMO()], ['trash', 'سلة المحذوفات', () => isPMO()]
+];
+const PNAV = [['portal', 'بوابتي'], ['ptasks', 'المهام المطلوبة'], ['deliveries', 'التسليمات'], ['calendar', 'التقويم']];
+Object.assign(NAVI, {portal: 'grid', ptasks: 'tasks', deliveries: 'upload'});
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1)) || (isPartner() ? 'portal' : 'dashboard');
+  if (isPartner()) return {v: PNAV.some(n => n[0] === h) ? h : 'portal'};
+  if (h.startsWith('project-')) return {v: 'project', id: h.slice(8)};
+  if (h.startsWith('org-')) return {v: 'org', id: h.slice(4)};
+  if (h.startsWith('register-')) return {v: 'register', id: h.slice(9)};
+  return {v: NAV.some(n => n[0] === h) ? h : 'dashboard'};
+}
+const go = v => { if (location.hash.slice(1) !== v) location.hash = v; };
+
+function shell(r, content) {
+  const nAlerts = isPartner() ? 0 : alerts().filter(a => a.lv === 'high').length;
+  const cur = r.v === 'project' || r.v === 'org' ? 'projects' : r.v;
+  const nRet = isPartner() ? vis('submissions').filter(x => x.status === 'returned').length : 0;
+  const links = (isPartner() ? PNAV : NAV).filter(n => !n[2] || n[2]()).map(([k, l]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(NAVI[k])}<span>${l}</span>${k === 'alerts' && nAlerts ? `<span class="cnt" aria-label="${nAlerts} تنبيهات عالية">${nAlerts}</span>` : ''}${k === 'deliveries' && nRet ? `<span class="cnt" aria-label="${nRet} تسليمات معادة">${nRet}</span>` : ''}</a>`).join('');
+
+  const demo = S.mode === 'demo' ? `<div class="demo noprint"><b>وضع تجريبي</b><span>البيانات نموذجية ومحفوظة في هذا المتصفح فقط. لتشغيله فعلياً أضف إعدادات Firebase في config.js.</span><button class="btn sm" data-act="demo-reset">إعادة البيانات النموذجية</button></div>` : '';
+  return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${sideLogo()}<div class="bname"><b>${isAssoc() ? 'بوابة الجمعية' : isPartner() ? 'بوابة الجهات الشريكة' : esc(CFG.appName || 'منصة إدارة المشاريع')}</b><small${isPartner() ? '' : ' class="en" dir="ltr"'}>${esc(isPartner() ? myOrg() : CFG.appNameEn || CFG.orgName || '')}</small></div></div>
+  <nav id="sidenav" aria-label="القائمة الرئيسية">${links}</nav>
+  <div class="me"><div><b>${esc(S.me.name)}</b><small>${esc(ROLES[role()] || '')}${S.me.org ? ' · ' + esc(S.me.org) : ''}</small></div><button data-act="my-profile">ملفي</button><button data-act="logout">${S.mode === 'demo' ? 'تبديل المستخدم' : 'تسجيل الخروج'}</button>${isPMO() ? `<button class="ver" data-act="changelog" title="سجل التحديثات">الإصدار <span dir="ltr">v${APP_VERSION}</span></button>` : ''}</div></aside>
+  <main id="main" tabindex="-1"><div class="topbar noprint"><div class="clock" aria-label="التاريخ والوقت"><span class="ck-i">${icon('cal', 'sm')}<b class="ck-day"></b></span><span class="ck-g"></span><span class="ck-h"></span><span class="ck-t">${icon('clock', 'sm')}<span class="ck-hms" dir="ltr"></span><small class="ck-ap"></small></span></div><button class="search" data-act="palette" aria-keyshortcuts="Control+K">${icon('search')}<span>ابحث أو أضف بسرعة…</span><kbd>Ctrl K</kbd></button></div>${demo}<div class="view${S.ui.anim ? ' enter' : ''}">${content}</div></main></div>`;
+}
+
+const SKEL = `<div class="layout skel" aria-busy="true" aria-label="جارٍ التحميل"><aside class="side"><i class="sk" style="height:70px;background:#ffffff22"></i>${'<i class="sk" style="height:34px;background:#ffffff18"></i>'.repeat(7)}</aside><main><i class="sk" style="height:40px;width:40%"></i><div class="kpis" style="margin-top:20px">${'<i class="sk" style="height:96px"></i>'.repeat(5)}</div><i class="sk" style="height:300px"></i></main></div>`;
+let rq = 0;
+function scheduleRender() { if (rq) return; rq = requestAnimationFrame(() => { rq = 0; render(); }); }
+function render() {
+  if (rq) { cancelAnimationFrame(rq); rq = 0; }
+  applyTheme();
+  const app = $('#app'), ae = document.activeElement, fid = ae && ae.id && app.contains(ae) ? ae.id : null;
+  let caret = null; try { caret = fid ? ae.selectionStart : null; } catch (e) {}
+  MC.clear();
+  if (!S.ready) { app.innerHTML = SKEL; return; }
+  const r = route();
+  if (r.v === 'register') { app.innerHTML = registerView(r.id); return; }
+  if (!S.me) { app.innerHTML = loginView(); return; }
+  if (role() === 'disabled') { app.innerHTML = disabledView(); return; }
+  if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(role())) { app.innerHTML = pendingView(); return; }
+  const V = isPartner() ? {portal: portalView, ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView} : {dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView(), themes: () => isPMO() ? themesView() : dashboardView()};
+  const key = r.v + (r.id || '') + (r.v === 'project' ? S.ui.ptab : '');
+  S.ui.anim = key !== S.ui.lastKey; S.ui.lastKey = key;
+  app.innerHTML = shell(r, (V[r.v] || (isPartner() ? portalView : dashboardView))());
+  decorate(app);
+  motionFx(app, r.v + (r.id || ''));
+  fitBrand(app);
+  tickClock();
+  if (!fitBrand.f && document.fonts) { fitBrand.f = 1; document.fonts.ready.then(() => fitBrand(document)); }
+  if (S.ui.hl) { const h = S.ui.hl; S.ui.hl = ''; setTimeout(() => flashTarget(h), 90); }
+  bindWhatIf(app);
+  const gt = $('.g-today');
+  if (gt && S.ui.gScroll !== key + (S.ui.gz || '')) { S.ui.gScroll = key + (S.ui.gz || ''); const w = gt.closest('.g-wrap'); w.scrollLeft = 0; const off = gt.getBoundingClientRect().left - w.getBoundingClientRect().left - w.clientWidth / 2; w.scrollLeft += off; }
+  setTimeout(() => { ensureSnapshots(); syncPublic(); syncAccess(); purgeOldTrash(); }, 0);
+  if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch (e) {} } }
+}
+
+
+/* الساعة والتاريخ أعلى بطاقة المستخدم: ميلادي وهجري (أم القرى)، تتحدث كل ثانية */
+const CKF = (() => { const mk = (loc, o) => { try { return new Intl.DateTimeFormat(loc, o); } catch (e) { return null; } };
+  return {day: mk('ar-SA-u-ca-gregory-nu-latn', {weekday: 'long', day: 'numeric', month: 'long'}), g: mk('ar-SA-u-ca-gregory-nu-latn', {day: '2-digit', month: '2-digit', year: 'numeric'}),
+    h: mk('ar-SA-u-ca-islamic-umalqura-nu-latn', {day: 'numeric', month: 'long', year: 'numeric'}), t: mk('ar-SA-u-nu-latn', {hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true})}; })();
+function tickClock() {
+  const els = $$('.clock'); if (!els.length) return;
+  const d = new Date(), f = (k, fb) => { try { return CKF[k] ? CKF[k].format(d) : fb; } catch (e) { return fb; } };
+  const day = f('day', d.toDateString()), g = f('g', dstr(d)).replace(/\u200f/g, '') + ' م', h = f('h', ''), t = f('t', d.toLocaleTimeString());
+  els.forEach(c => { c.querySelector('.ck-day').textContent = day; c.querySelector('.ck-g').textContent = g; c.querySelector('.ck-h').textContent = h ? h.replace(/\s*هـ$/, '') + ' هـ' : ''; const hms = t.match(/\d{1,2}:\d{2}:\d{2}/), ap = /م|PM/i.test(t) ? 'مساءً' : /ص|AM/i.test(t) ? 'صباحاً' : ''; c.querySelector('.ck-hms').textContent = hms ? hms[0] : t; c.querySelector('.ck-ap').textContent = ap; });
+}
+setInterval(tickClock, 1000);
+/* محاذاة الاسم الإنجليزي ليطابق عرض الاسم العربي تماماً */
+function fitBrand(root) {
+  $$('.bname', root).forEach(n => {
+    const ar = n.querySelector('b'), en = n.querySelector('small.en');
+    if (!ar || !en || !en.offsetWidth) return;
+    en.style.fontSize = ''; en.style.letterSpacing = '';
+    const w = ar.getBoundingClientRect().width, f = parseFloat(getComputedStyle(en).fontSize);
+    for (let k = 0; k < 3; k++) { const ew = en.getBoundingClientRect().width; if (!ew) return; en.style.fontSize = (parseFloat(en.style.fontSize || f) * w / ew).toFixed(2) + 'px'; }
+  });
+}
+function flashTarget(h) {
+  const el = h === 'tabs' ? $('.tabs') : h.startsWith('ph:') ? $(`[data-ph="${CSS.escape(h.slice(3))}"]`) : $(`[data-rid="${CSS.escape(h)}"]`);
+  if (!el) return;
+  el.scrollIntoView({behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center'});
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 2600);
+}
+/* ---------- الحركة: عدّاد الأرقام وانزلاق مؤشر التبويب ---------- */
+const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+function odometer(b) {
+  const txt = b.textContent, core = txt.replace(/[\u2066-\u2069]/g, '').trim();
+  if (!/^[-+]?\d[\d.,]*%?$/.test(core) || core.length > 8 || b.querySelector('*')) return;
+  let i = 0;
+  b.setAttribute('aria-label', core);
+  b.innerHTML = `<span class="odo-w" aria-hidden="true">${[...txt].map(ch => /\d/.test(ch) ? `<span class="odo"><span style="--d:${ch};animation-delay:${(i++) * 70}ms">${'0123456789'.split('').map(n => `<i>${n}</i>`).join('')}</span></span>` : esc(ch)).join('')}</span>`;
+  setTimeout(() => { if (b.isConnected) { b.textContent = txt; b.removeAttribute('aria-label'); } }, 1300 + i * 70);
+}
+function motionFx(app, pageKey) {
+  if (reduceMotion()) { S.ui.pillFrom = null; S.ui.odoKey = pageKey; return; }
+  if (S.ui.odoKey !== pageKey) { S.ui.odoKey = pageKey; $$('.kpis .kpi b', app).forEach(odometer); }
+  const from = S.ui.pillFrom; S.ui.pillFrom = null;
+  const bar = $('.tabs', app), on = bar && $('button.on', bar);
+  if (!from || !on || (from.x === on.offsetLeft && from.y === on.offsetTop)) return;
+  const g = document.createElement('i'); g.className = 'tab-ghost'; g.setAttribute('aria-hidden', 'true');
+  Object.assign(g.style, {left: from.x + 'px', top: from.y + 'px', width: from.w + 'px', height: from.h + 'px'});
+  bar.prepend(g); on.classList.add('arriving');
+  requestAnimationFrame(() => requestAnimationFrame(() => Object.assign(g.style, {left: on.offsetLeft + 'px', top: on.offsetTop + 'px', width: on.offsetWidth + 'px', height: on.offsetHeight + 'px'})));
+  const done = () => { on.classList.remove('arriving'); g.remove(); };
+  g.addEventListener('transitionend', e => { if (e.propertyName === 'left' || e.propertyName === 'top') done(); });
+  setTimeout(done, 600);
+}
+
+/* ---------- الثيمات: ألوان وشعار خاص بمستخدمين أو جهات محددة ---------- */
+const hex2rgb = h => { h = String(h || '').replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); const n = parseInt(h, 16); return isNaN(n) ? [0, 0, 0] : [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const rgb2hex = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; const [r, g, b] = c.map(f); return .2126 * r + .7152 * g + .0722 * b; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const darkenTo = (c, ratio, bg = [255, 255, 255]) => { let x = c; for (let k = 0; k < 40 && contrast(x, bg) < ratio; k++) x = mix(x, [0, 0, 0], .08); return x; };
+const sat = c => { const mx = Math.max(...c), mn = Math.min(...c); return mx ? (mx - mn) / mx : 0; };
+const hue = ([r, g, b]) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
+function themeVars(t) {
+  const side = hex2rgb(t.side || '#17345e'), acc = hex2rgb(t.accent || '#b19452');
+  const sideD = contrast(side, [255, 255, 255]) >= 4.5 ? side : darkenTo(side, 4.5);
+  return {'--side': rgb2hex(sideD), '--side2': rgb2hex(mix(sideD, [255, 255, 255], .14)), '--pri': `light-dark(${rgb2hex(darkenTo(side, 4.5))}, ${rgb2hex(mix(side, [255, 255, 255], .55))})`,
+    '--gold': rgb2hex(acc), '--golddk': rgb2hex(darkenTo(acc, 4.5)), '--goldsoft': `light-dark(${rgb2hex(mix(acc, [255, 255, 255], .86))}, ${rgb2hex(mix(acc, [19, 28, 46], .78))})`};
+}
+function activeTheme() {
+  const th = S.data.themes || [];
+  if (isPMO() && S.ui.previewTheme) return th.find(t => t.id === S.ui.previewTheme) || null;
+  if (!S.me || isPMO()) return null;
+  return th.find(t => (t.users || []).includes(S.me.id)) || (myOrg() ? th.find(t => (t.orgs || []).includes(myOrg())) : null) || null;
+}
+/* يُحفظ ثيم المستخدم في المتصفح ليُطبَّق فوراً عند الفتح التالي، قبل وصول البيانات من Firebase */
+const TCACHE_K = 'pmo-theme';
+const tCache = () => { try { return JSON.parse(localStorage.getItem(TCACHE_K) || 'null'); } catch (e) { return null; } };
+const tCacheSet = v => { try { if (v) localStorage.setItem(TCACHE_K, JSON.stringify(v)); else localStorage.removeItem(TCACHE_K); } catch (e) { /* مساحة المتصفح ممتلئة: نكتفي بعدم الحفظ */ } };
+const cachedFor = () => { const c = tCache(); return c && S.me && c.uid === S.me.id && !S.loaded.has('themes') && !isPMO() ? c : null; };
+let themeKey = null;
+function setVars(vars) {
+  const st = document.documentElement.style;
+  ['--side', '--side2', '--pri', '--gold', '--golddk', '--goldsoft'].forEach(v => st.removeProperty(v));
+  if (vars) Object.entries(vars).forEach(([v, x]) => st.setProperty(v, x));
+  const mt = $('meta[name="theme-color"]'); if (mt) mt.content = vars ? vars['--side'] : '#17345e';
+}
+function applyTheme() {
+  if (!S.me) return;
+  const c = cachedFor();
+  if (c) { if (themeKey !== 'c:' + c.id) { themeKey = 'c:' + c.id; setVars(c.vars); } return; }
+  const t = activeTheme(), k = t ? t.id + (t.updatedAt || '') : '';
+  if (k !== themeKey) { themeKey = k; setVars(t ? themeVars(t) : null); }
+  if (isPMO() || !S.loaded.has('themes')) return;
+  if (!t) { if (tCache()) tCacheSet(null); return; }
+  const logo = !t.logo ? '' : logoMode(t) === 'white' ? lightNow(t.logo) : t.logo, prev = tCache();
+  if (t.logo && !logo) return;
+  if (!prev || prev.uid !== S.me.id || prev.k !== k || prev.logo !== logo) tCacheSet({uid: S.me.id, id: t.id, k, name: t.name, vars: themeVars(t), mode: logoMode(t), logo});
+}
+/* نسخة بيضاء من الشعار للقائمة الداكنة: الخلفية البيضاء تُزال، والأجزاء الداكنة والرمادية تصبح بيضاء، والألوان المميزة تبقى */
+const LIGHT = new Map();
+const logoMode = t => t.logoMode || (t.logoCard === false ? 'plain' : 'white');
+function lightLogo(src) {
+  if (LIGHT.has(src)) return LIGHT.get(src);
+  const p = readImg(src).then(img => {
+    const sc = Math.min(1, 640 / Math.max(img.naturalWidth || 640, img.naturalHeight || 1)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round((img.naturalWidth || 640) * sc)); c.height = Math.max(1, Math.round((img.naturalHeight || 200) * sc));
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+    const d = x.getImageData(0, 0, c.width, c.height), px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const a = px[i + 3]; if (!a) continue;
+      const col = [px[i], px[i + 1], px[i + 2]], L = lum(col), S = sat(col);
+      if (S < .35 || L < .045) { const k = Math.max(0, Math.min(1, (.93 - L) / .7)); px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(a * k); }
+      else px[i + 3] = Math.round(a * Math.max(0, Math.min(1, (.97 - L) / .25)));
+    }
+    x.putImageData(d, 0, 0);
+    const out = c.toDataURL('image/png'); LIGHT.set(src, out); return out;
+  }).catch(() => src);
+  LIGHT.set(src, p); return p;
+}
+const lightNow = src => { const v = LIGHT.get(src); if (typeof v === 'string') return v; if (!v) lightLogo(src).then(() => scheduleRender()); return ''; };
+function themeLogoHtml(t, cls) {
+  const m = logoMode(t);
+  if (m === 'card') return `<div class="logocard th${cls ? ' ' + cls : ''}"><img src="${esc(t.logo)}" alt="${esc(t.name)}"></div>`;
+  const src = m === 'white' ? lightNow(t.logo) : t.logo;
+  return src ? `<img class="logo-plain${cls ? ' ' + cls : ''}" src="${esc(src)}" alt="${esc(t.name)}">` : `<div class="logo-plain logo-wait${cls ? ' ' + cls : ''}" aria-hidden="true"></div>`;
+}
+function sideLogo() {
+  const c = cachedFor();
+  if (c) return !c.logo ? '' : c.mode === 'card' ? `<div class="logocard th"><img src="${esc(c.logo)}" alt="${esc(c.name)}"></div>` : `<img class="logo-plain" src="${esc(c.logo)}" alt="${esc(c.name)}">`;
+  const t = activeTheme();
+  if (t && t.logo) return themeLogoHtml(t);
+  return LOGO_L ? `<img class="logo-plain" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : '';
+}
+const printLogo = () => { const t = activeTheme(); return t && t.logo ? t.logo : CFG.logo || ''; };
+/* استخراج لوني الهوية من الشعار: اللون الداكن الغالب للقائمة، واللون المميز للتمييز */
+function logoColors(img) {
+  const c = document.createElement('canvas'), W = 80, H = Math.max(1, Math.round(80 * img.naturalHeight / Math.max(1, img.naturalWidth)));
+  c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(img, 0, 0, W, H);
+  const px = x.getImageData(0, 0, W, H).data, bins = new Map();
+  for (let i = 0; i < px.length; i += 4) { if (px[i + 3] < 140) continue; const col = [px[i], px[i + 1], px[i + 2]], L = lum(col); if (L > .9) continue; const key = col.map(v => v >> 4).join(','); const b = bins.get(key) || {n: 0, s: [0, 0, 0]}; b.n++; b.s = b.s.map((v, j) => v + col[j]); bins.set(key, b); }
+  const cols = [...bins.values()].map(b => ({c: b.s.map(v => v / b.n), n: b.n})).sort((a, b) => b.n - a.n);
+  if (!cols.length) return {side: '#17345e', accent: '#b19452'};
+  const darks = cols.filter(o => lum(o.c) < .18), side = (darks[0] || cols[0]).c;
+  const acc = cols.filter(o => sat(o.c) > .28 && lum(o.c) > .06 && (Math.abs(hue(o.c) - hue(side)) > 28 || Math.abs(lum(o.c) - lum(side)) > .25) && o !== darks[0]).sort((a, b) => b.n * sat(b.c) - a.n * sat(a.c))[0];
+  return {side: rgb2hex(lum(side) < .18 ? side : darkenTo(side, 7)), accent: rgb2hex(acc ? acc.c : mix(side, [255, 255, 255], .45))};
+}
+const readImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('تعذّر قراءة الصورة')); i.src = src; });
+async function fileToLogo(f) {
+  if (f.size > 3 * 1024 * 1024) throw new Error('حجم الشعار كبير. الحد الأقصى 3 ميغابايت');
+  const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('تعذّر قراءة الملف')); r.readAsDataURL(f); });
+  const img = await readImg(url);
+  if (/svg/.test(f.type) && url.length < 250000) return {url, img};
+  const sc = Math.min(1, 520 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const out = c.toDataURL('image/png'); return {url: out.length < 600000 ? out : c.toDataURL('image/webp', .9), img};
+}
+function themesView() {
+  const th = S.data.themes.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+  const who = t => [...(t.orgs || []).map(o => `<span class="tag">${icon('building', 'sm')}${esc(o)}</span>`), ...(t.users || []).map(u => `<span class="tag">${esc(userName(u))}</span>`)].join('') || '<span class="muted">غير مرتبط بأحد بعد</span>';
+  return `<div class="head"><div><h1>الثيمات</h1><p>ثيم خاص بجهة أو مستخدمين محددين: شعارها وألوانها تظهر لهم فقط. ثيمك أنت لا يتغير.</p></div><div class="tools"><button class="btn pri" data-act="theme-new">ثيم جديد</button></div></div>
+  ${S.ui.previewTheme ? `<div class="banner">${icon('eye', 'sm')}تعاين الآن ثيم «${esc((th.find(t => t.id === S.ui.previewTheme) || {}).name || '')}» كما يراه أصحابه. <button class="btn sm" data-act="theme-preview" data-id="${esc(S.ui.previewTheme)}">إنهاء المعاينة</button></div>` : ''}
+  ${th.length ? `<div class="th-grid">${th.map(t => { const v = themeVars(t); return `<section class="panel th-card"><div class="th-prev" style="--ts:${v['--side']};--ta:${v['--gold']}"><div class="th-side">${t.logo ? `<div class="${logoMode(t) === 'card' ? 'th-lc' : 'th-lp'}"><img src="${esc(logoMode(t) === 'white' ? lightNow(t.logo) || t.logo : t.logo)}" alt=""></div>` : ''}<i></i><i class="on"></i><i></i></div><div class="th-main"><b></b><span></span><span></span><em></em></div></div>
+    <h3>${esc(t.name)}</h3><div class="th-sw"><span style="background:${v['--side']}" title="لون القائمة"></span><span style="background:${v['--gold']}" title="لون التمييز"></span><code dir="ltr">${esc(t.side)} · ${esc(t.accent)}</code></div>
+    <div class="th-who">${who(t)}</div>
+    <div class="acts"><button class="btn sm${S.ui.previewTheme === t.id ? ' pri' : ''}" data-act="theme-preview" data-id="${esc(t.id)}">${S.ui.previewTheme === t.id ? 'إنهاء المعاينة' : 'معاينة'}</button><button class="btn sm" data-act="theme-edit" data-id="${esc(t.id)}">تعديل</button><button class="btn sm del" data-act="theme-del" data-id="${esc(t.id)}">حذف</button></div></section>`; }).join('')}</div>`
+  : `<section class="panel"><div class="empty">${icon('palette', 'big')}<p>لا توجد ثيمات بعد. أنشئ ثيماً وارفع شعار الجهة، فتُستخرج ألوانها تلقائياً.</p></div></section>`}`;
+}
+async function themeForm(t) {
+  const orgs = [...new Set([...S.data.users.map(u => (u.org || '').trim()), ...S.data.orgs.map(o => (o.name || '').trim())].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
+  const us = S.data.users.filter(u => u.role !== 'pending' && u.id !== S.me.id).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+  const v = {name: '', logo: '', logoCard: true, side: '#17345e', accent: '#b19452', orgs: [], users: [], ...(t || {})};
+  openModal(`<h3>${t ? 'تعديل الثيم' : 'ثيم جديد'}</h3>
+  <form id="thf" class="form" novalidate>
+  <label class="wide">اسم الثيم *<input id="th-name" required value="${esc(v.name)}" placeholder="مثال: ثيم جمعية أفق للتطوير"></label>
+  <div class="wide th-logo"><div class="th-drop" id="th-drop">${v.logo ? `<img src="${esc(v.logo)}" alt="">` : `${icon('upload', 'big')}<b>ارفع شعار الجهة</b><small class="muted">SVG أو PNG أو JPG. تُستخرج الألوان منه تلقائياً</small>`}<input type="file" id="th-file" accept="image/svg+xml,image/png,image/jpeg,image/webp" aria-label="ملف الشعار"></div>
+  <div class="th-cols"><label>لون القائمة الجانبية والعناوين<span class="th-ci"><input type="color" id="th-side" value="${esc(v.side)}"><code id="th-side-t" dir="ltr">${esc(v.side)}</code></span></label>
+  <label>لون التمييز (الأزرار والخطوط والأيقونات)<span class="th-ci"><input type="color" id="th-acc" value="${esc(v.accent)}"><code id="th-acc-t" dir="ltr">${esc(v.accent)}</code></span></label>
+  <label>طريقة عرض الشعار في القائمة<select id="th-card"><option value="white"${logoMode(v) === 'white' ? ' selected' : ''}>نسخة بيضاء تلقائية بلا خلفية (مستحسن)</option><option value="plain"${logoMode(v) === 'plain' ? ' selected' : ''}>الشعار كما هو بلا خلفية (للشعارات البيضاء أصلاً)</option><option value="card"${logoMode(v) === 'card' ? ' selected' : ''}>داخل بطاقة بيضاء</option></select></label>
+  <button type="button" class="btn sm" id="th-auto"${v.logo ? '' : ' disabled'}>${icon('palette', 'sm')}إعادة استخراج الألوان من الشعار</button></div></div>
+  <div class="wide th-live" id="th-live"></div>
+  <fieldset class="wide th-as"><legend>يظهر لـ</legend>
+  <p class="muted">اختر جهة، فيظهر الثيم لكل مستخدم حقل «الجهة» في ملفه يطابق اسمها، أو اختر مستخدمين بعينهم.</p>
+  ${orgs.length ? `<div class="th-ck"><b>الجهات</b>${orgs.map(o => `<label class="chk"><input type="checkbox" name="th-org" value="${esc(o)}"${v.orgs.includes(o) ? ' checked' : ''}>${esc(o)}</label>`).join('')}</div>` : ''}
+  <div class="th-ck"><b>المستخدمون</b>${us.map(u => `<label class="chk"><input type="checkbox" name="th-user" value="${esc(u.id)}"${v.users.includes(u.id) ? ' checked' : ''}>${esc(u.name)} <small class="muted">${esc(ROLES[u.role] || '')}${u.org ? ' · ' + esc(u.org) : ''}</small></label>`).join('') || '<span class="muted">لا يوجد مستخدمون</span>'}</div></fieldset>
+  <div class="mact wide"><button class="btn pri" type="submit">حفظ الثيم</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`, null, true);
+  let logo = v.logo, img = logo ? await readImg(logo).catch(() => null) : null;
+  const side = $('#th-side'), acc = $('#th-acc');
+  const live = () => { const tv = themeVars({side: side.value, accent: acc.value}); $('#th-side-t').textContent = side.value; $('#th-acc-t').textContent = acc.value;
+    const lm = $('#th-card').value, lsrc = logo && lm === 'white' ? (typeof LIGHT.get(logo) === 'string' ? LIGHT.get(logo) : (lightLogo(logo).then(() => $('#th-live') && live()), logo)) : logo;
+    $('#th-live').innerHTML = `<div class="th-prev big" style="--ts:${tv['--side']};--ta:${tv['--gold']}"><div class="th-side">${logo ? `<div class="${lm === 'card' ? 'th-lc' : 'th-lp'}"><img src="${esc(lsrc)}" alt=""></div>` : ''}<i></i><i class="on"></i><i></i><i></i></div><div class="th-main"><b></b><span></span><span></span><em></em></div></div><small class="muted">معاينة مصغّرة. تباين النص مضبوط تلقائياً ليبقى مقروءاً.</small>`; };
+  [side, acc, $('#th-card')].forEach(el => el.addEventListener('input', live)); live();
+  const setLogo = async f => { try { const r = await fileToLogo(f); logo = r.url; img = r.img; $('#th-drop').innerHTML = `<img src="${esc(logo)}" alt=""><input type="file" id="th-file" accept="image/svg+xml,image/png,image/jpeg,image/webp" aria-label="ملف الشعار">`; $('#th-file').onchange = e => e.target.files[0] && setLogo(e.target.files[0]); const c = logoColors(img); side.value = c.side; acc.value = c.accent; $('#th-auto').disabled = false; live(); toast('استُخرجت ألوان الهوية من الشعار، ويمكنك تعديلها'); } catch (e) { toast(errMsg(e), 'err'); } };
+  $('#th-file').onchange = e => e.target.files[0] && setLogo(e.target.files[0]);
+  const dr = $('#th-drop'); dr.addEventListener('dragover', e => { e.preventDefault(); dr.classList.add('over'); }); dr.addEventListener('dragleave', () => dr.classList.remove('over')); dr.addEventListener('drop', e => { e.preventDefault(); dr.classList.remove('over'); if (e.dataTransfer.files[0]) setLogo(e.dataTransfer.files[0]); });
+  $('#th-auto').onclick = () => { if (img) { const c = logoColors(img); side.value = c.side; acc.value = c.accent; live(); } };
+  $('#thf').onsubmit = async e => {
+    e.preventDefault();
+    const name = $('#th-name').value.trim(); if (!name) { $('#th-name').focus(); toast('اكتب اسم الثيم', 'err'); return; }
+    const rec = {name, logo: logo || '', logoMode: $('#th-card').value, logoCard: $('#th-card').value === 'card', side: side.value, accent: acc.value, orgs: $$('[name="th-org"]:checked').map(x => x.value), users: $$('[name="th-user"]:checked').map(x => x.value), updatedAt: nowISO()};
+    const taken = S.data.themes.filter(x => !t || x.id !== t.id).flatMap(x => [...(x.users || []).filter(u => rec.users.includes(u)).map(u => userName(u)), ...(x.orgs || []).filter(o => rec.orgs.includes(o))]);
+    if (taken.length && !await confirmBox(`مرتبط بثيم آخر أيضاً: ${[...new Set(taken)].join('، ')}. سيظهر لهم أول ثيم يطابقهم. متابعة؟`)) return;
+    closeModal();
+    await run(() => t ? B().update('themes', t.id, rec) : B().add('themes', {...rec, createdAt: nowISO(), createdBy: S.me.id}), t ? 'حُفظ الثيم' : 'أُنشئ الثيم');
+  };
+}
+
+/* ---------- إشعار القبول بالبريد (عبر Google Apps Script) ---------- */
+/* الطريقة الأولى (Firebase): المنصة تكتب الرسالة في مجموعة mail، وإضافة «Trigger Email from Firestore» ترسلها */
+function approvalHtml(name, role) {
+  const url = location.origin + location.pathname, app = CFG.appName || 'منصة إدارة المشاريع';
+  return `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #e3e6ee;border-radius:14px;overflow:hidden"><div style="background:#17345e;color:#fff;padding:18px 22px;border-bottom:4px solid #b19452"><b style="font-size:18px">${esc(app)}</b><br><span style="opacity:.8;font-size:13px">${esc(CFG.appNameEn || '')}</span></div><div style="padding:22px;color:#14223a;line-height:1.9;font-size:15px"><p style="margin-top:0">مرحباً ${esc(name)}،</p><p>يسعدنا إبلاغك بأن حسابك في <b>${esc(app)}</b> قد فُعّل، وصلاحيتك: <b>${esc(role)}</b>.</p><p>تستطيع الدخول الآن بنفس الطريقة التي سجّلت بها:</p><p style="text-align:center;margin:24px 0"><a href="${esc(url)}" style="background:#17345e;color:#fff;text-decoration:none;padding:12px 28px;border-radius:10px;font-weight:bold;display:inline-block">الدخول إلى المنصة</a></p><p style="color:#5d6679;font-size:13px">إن لم تطلب هذا الحساب، تجاهل هذه الرسالة.</p></div><div style="background:#f4f5f8;color:#5d6679;font-size:12px;padding:12px 22px;text-align:center">${esc(CFG.orgName || '')}</div></div>`;
+}
+const mailOf = uid => S.data.mail.filter(m => m.uid === uid).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+function mailBadge(u) {
+  if (u.role === 'pending' || u.role === 'disabled' || (S.me && u.id === S.me.id)) return '';
+  if (CFG.mailVia !== 'firebase') return u.notifiedAt
+    ? `<button class="btn sm ml-b done" data-act="notify-approval" data-id="${esc(u.id)}" title="أُبلغ في ${esc(fmtD(String(u.notifiedAt).slice(0, 10)))}. اضغط لإعادة الإرسال">${icon('check', 'sm')}أُبلغ بالقبول</button>`
+    : `<button class="btn sm ml-b" data-act="notify-approval" data-id="${esc(u.id)}" title="رسالة قبول جاهزة للإرسال">${icon('msg', 'sm')}إشعار القبول</button>`;
+  const m = mailOf(u.id), st = m && m.delivery && m.delivery.state;
+  if (!m) return `<button class="btn sm ml-b" data-act="notify-approval" data-id="${esc(u.id)}" title="إرسال إشعار القبول بالبريد">${icon('msg', 'sm')}إرسال إشعار</button>`;
+  if (st === 'SUCCESS') return `<span class="ml-s ok" title="${esc(fmtD((m.createdAt || '').slice(0, 10)))}">${icon('check', 'sm')}أُرسل الإشعار</span>`;
+  if (st === 'ERROR') return `<button class="btn sm ml-b err" data-act="notify-approval" data-id="${esc(u.id)}" title="${esc(m.delivery.error || '')}">${icon('info', 'sm')}تعذّر الإرسال، أعد المحاولة</button>`;
+  return `<span class="ml-s" title="بانتظار إضافة البريد في Firebase">${icon('clock', 'sm')}قيد الإرسال</span>`;
+}
+/* الإشعار اليدوي: نص جاهز يُرسل عبر الواتساب أو البريد أو يُنسخ — بلا أي خدمة مدفوعة */
+const waPhone = ph => { let d = String(ph || '').replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('05') && d.length === 10) d = '966' + d.slice(1); else if (d.startsWith('5') && d.length === 9) d = '966' + d; return d.length >= 10 ? d : ''; };
+function approvalText(u, role) {
+  const url = location.origin + location.pathname, app = CFG.appName || 'منصة إدارة المشاريع';
+  return `مرحباً ${u.name || ''}،\n\nيسعدنا إبلاغك بأن حسابك في «${app}» قد فُعّل، وصلاحيتك: ${role}.\n\nتستطيع الدخول الآن بنفس الطريقة التي سجّلت بها (حساب Google أو البريد وكلمة المرور):\n${url}\n\nمع التحية،\n${S.me.name || ''}\n${CFG.orgName || ''}`;
+}
+function manualNotify(u, newRole) {
+  const role = ROLES[newRole] || newRole, txt = approvalText(u, role), ph = waPhone(u.phone);
+  const subj = `تم قبول حسابك في ${CFG.appName || 'منصة إدارة المشاريع'}`;
+  openModal(`<h3>إشعار قبول ${esc(u.name || '')}</h3><p class="muted" style="margin-top:0">رسالة جاهزة. أرسلها بالطريقة التي تناسبك، ويمكنك تعديل النص قبل الإرسال.</p>
+  <textarea id="nt-txt" class="nt-txt" rows="11" dir="rtl" aria-label="نص الإشعار">${esc(txt)}</textarea>
+  <div class="nt-to">${u.phone ? `${icon('msg', 'sm')}<span dir="ltr">${esc(u.phone)}</span>` : `<span class="muted">لا يوجد رقم جوال في ملفه، فسيطلب منك الواتساب اختيار جهة الاتصال.</span>`}${u.email ? ` · <span dir="ltr">${esc(u.email)}</span>` : ''}</div>
+  <div class="mact nt-act"><button class="btn pri nt-wa" id="nt-wa">${icon('msg', 'sm')}إرسال عبر الواتساب</button>${u.email ? `<button class="btn" id="nt-mail">${icon('report', 'sm')}فتح في البريد</button>` : ''}<button class="btn" id="nt-copy">${icon('copy', 'sm')}نسخ النص</button><button class="btn" data-close>إغلاق</button></div>`, null, true);
+  const done = how => { B().update('users', u.id, {notifiedAt: nowISO(), notifiedVia: how}).catch(e => console.warn('notified', e)); };
+  const cur = () => $('#nt-txt').value;
+  $('#nt-wa').onclick = () => { window.open(`https://wa.me/${ph}?text=${encodeURIComponent(cur())}`, '_blank', 'noopener'); done('whatsapp'); toast('فُتح الواتساب برسالة القبول'); };
+  if (u.email) $('#nt-mail').onclick = () => { location.href = `mailto:${encodeURIComponent(u.email)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(cur())}`; done('email'); };
+  $('#nt-copy').onclick = async () => { try { await navigator.clipboard.writeText(cur()); } catch (e) { $('#nt-txt').select(); document.execCommand('copy'); } done('copy'); toast('نُسخ نص الإشعار'); };
+}
+async function notifyApproval(u, newRole, manual) {
+  if (CFG.mailVia !== 'firebase' && !CFG.mailHook) { manualNotify(u, newRole); return; }
+  if (!u.email) { toast(`لا يوجد بريد مسجّل لـ ${u.name}`, 'err'); return; }
+  if (CFG.mailVia === 'firebase') {
+    const role = ROLES[newRole] || newRole;
+    try {
+      await B().add('mail', {to: u.email, uid: u.id, by: S.me.id, createdAt: nowISO(), message: {subject: `تم قبول حسابك في ${CFG.appName || 'منصة إدارة المشاريع'}`, html: approvalHtml(u.name || '', role), text: `مرحباً ${u.name || ''}، فُعّل حسابك في ${CFG.appName || 'المنصة'} بصلاحية ${role}. رابط الدخول: ${location.origin + location.pathname}`}});
+      toast(`أُرسل إشعار القبول إلى ${u.email}`);
+    } catch (e) { toast('تعذّر إرسال إشعار القبول: ' + errMsg(e), 'err'); }
+    return;
+  }
+  if (!CFG.mailHook) { if (manual) toast('إشعار البريد غير مفعّل بعد في config.js', 'err'); return; }
+  try {
+    const idToken = await B().idToken(); if (!idToken) { if (manual) toast('إرسال البريد يعمل في النسخة الفعلية فقط', 'err'); return; }
+    const r = await fetch(CFG.mailHook, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({idToken, uid: u.id, url: location.origin + location.pathname})});
+    const j = await r.json().catch(() => ({}));
+    if (j.ok) { toast(`أُرسل إشعار القبول إلى ${u.email}`); B().update('users', u.id, {notifiedAt: nowISO()}).catch(() => {}); }
+    else toast('تعذّر إرسال إشعار القبول' + (j.error ? `: ${j.error}` : ''), 'err');
+  } catch (e) { console.warn('mail', e); toast('تعذّر الاتصال بخدمة البريد. تحقق من رابط mailHook', 'err'); }
+}
+
+/* ---------- سلة المحذوفات والتراجع ---------- */
+const TRASH_CACHE = new Map();
+const TRASH_DAYS = 30;
+const stripId = o => { const {id, ...r} = o || {}; return r; };
+async function softDelete(col, id, title) {
+  const x = col === 'projects' ? proj(id) : findIn(col, id); if (!x) throw new Error('العنصر غير موجود');
+  const pid = col === 'projects' ? id : (x.projectId || '');
+  const kids = col === 'projects' ? CHILD.flatMap(c => S.data[c].filter(k => k.projectId === id).map(k => ({col: c, id: k.id, data: stripId(k)}))) : [];
+  const rec = {col, docId: id, title: String(title || x.title || x.name || '').slice(0, 200), projectId: pid, projectName: (proj(pid) || {}).name || '', data: stripId(x), kids, deletedAt: nowISO(), deletedBy: S.me.id, byName: S.me.name || ''};
+  const tid = await B().add('trash', rec);
+  TRASH_CACHE.set(tid, {...rec, id: tid});
+  for (const k of kids) await B().remove(k.col, k.id);
+  await B().remove(col, id);
+  return tid;
+}
+async function restoreTrash(tid) {
+  const t = S.data.trash.find(x => x.id === tid) || TRASH_CACHE.get(tid); if (!t) throw new Error('لم يعد العنصر موجوداً في السلة');
+  if (t.col !== 'projects' && t.projectId && !proj(t.projectId)) throw new Error('مشروع هذا العنصر محذوف. استعد المشروع أولاً');
+  await B().put(t.col, t.docId, t.data);
+  for (const k of (t.kids || [])) await B().put(k.col, k.id, k.data);
+  await B().remove('trash', tid); TRASH_CACHE.delete(tid);
+}
+async function trashFlow(col, id, title, msg) {
+  if (!await confirmBox(msg || `حذف «${title}»؟ يُنقل إلى سلة المحذوفات ويمكنك استعادته.`)) return false;
+  let tid = null;
+  const ok = await run(async () => { tid = await softDelete(col, id, title); });
+  if (ok && tid) toastUndo(`حُذف «${String(title).slice(0, 40)}» ونُقل إلى سلة المحذوفات`, () => restoreTrash(tid));
+  return ok;
+}
+function toastUndo(msg, fn) {
+  const el = document.createElement('div');
+  el.className = 'toast undo'; el.setAttribute('role', 'status');
+  el.innerHTML = icon('check') + `<span>${esc(msg)}</span><button type="button" class="undo-b">${icon('history')}تراجع</button><i class="undo-bar"></i>`;
+  $('#toasts').appendChild(el);
+  const t = setTimeout(() => el.remove(), 10000);
+  const b = el.querySelector('button');
+  b.onclick = async () => { b.disabled = true; clearTimeout(t); el.querySelector('span').textContent = 'جارٍ الاستعادة…'; try { busy(1); await fn(); el.remove(); toast('تم التراجع واستُعيد العنصر'); } catch (e) { el.remove(); toast(errMsg(e), 'err'); } finally { busy(-1); } };
+  b.focus({preventScroll: true});
+}
+function purgeOldTrash() {
+  if (!isPMO() || !S.loaded.has('trash') || purgeOldTrash.done) return; purgeOldTrash.done = 1;
+  const lim = addDays(todayStr(), -TRASH_DAYS);
+  S.data.trash.filter(t => (t.deletedAt || '').slice(0, 10) < lim).forEach(t => B().remove('trash', t.id).catch(e => console.warn('purge', e)));
+}
+function trashView() {
+  const list = S.data.trash.slice().sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)));
+  const age = t => diffDays(todayStr(), (t.deletedAt || '').slice(0, 10));
+  return `<div class="head"><div><h1>سلة المحذوفات</h1><p>كل ما حُذف من المنصة. يبقى العنصر هنا ${TRASH_DAYS} يوماً ثم يُحذف نهائياً.</p></div></div>
+  <section class="panel">${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>العنصر</th><th>النوع</th><th>المشروع</th><th>حذفه</th><th>تاريخ الحذف</th><th>يُحذف نهائياً بعد</th><th></th></tr></thead><tbody>
+  ${list.map(t => `<tr><td><b>${esc(t.title || '—')}</b>${(t.kids || []).length ? `<br><small class="muted">ومعه ${t.kids.length} بنداً تابعاً</small>` : ''}</td><td>${esc(COLL[t.col] || t.col)}</td><td>${esc(t.col === 'projects' ? '—' : t.projectName || '—')}</td><td>${esc(t.byName || userName(t.deletedBy))}</td>
+  <td class="n">${t.deletedAt ? new Date(t.deletedAt).toLocaleString('en-GB', {dateStyle: 'short', timeStyle: 'short'}) : ''}</td><td class="n">${Math.max(0, TRASH_DAYS - age(t))} يوماً</td>
+  <td class="acts"><button class="btn sm pri" data-act="trash-restore" data-id="${esc(t.id)}">استعادة</button>${isPMO() ? `<button class="btn sm del" data-act="trash-purge" data-id="${esc(t.id)}">حذف نهائي</button>` : ''}</td></tr>`).join('')}
+  </tbody></table></div>` : `<div class="empty">${icon('check', 'big')}<p>السلة فارغة</p></div>`}</section>`;
+}
+
+/* ---------- ساعات العمل: الوقت النشط داخل المنصة بالدقيقة لكل ساعة ---------- */
+const WT = {last: Date.now(), pend: {}, day: ''};
+['pointerdown', 'keydown', 'wheel', 'touchstart', 'mousemove'].forEach(ev => addEventListener(ev, () => { WT.last = Date.now(); }, {passive: true, capture: true}));
+setInterval(() => {
+  if (!S.me || !S.ready || role() === 'pending' || role() === 'disabled' || document.visibilityState !== 'visible' || Date.now() - WT.last > 5 * 60000) return;
+  const d = new Date(), day = dstr(d), h = pad(d.getHours());
+  if (WT.day && day !== WT.day) flushAct();
+  WT.day = day; WT.pend[h] = (WT.pend[h] || 0) + 1;
+}, 60000);
+async function flushAct() {
+  const p = WT.pend; if (!S.me || !WT.day || !Object.keys(p).length) return;
+  WT.pend = {};
+  try { await B().track(WT.day, p); } catch (e) { console.warn('track', e); Object.entries(p).forEach(([h, m]) => { WT.pend[h] = (WT.pend[h] || 0) + m; }); }
+}
+setInterval(flushAct, 5 * 60000);
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAct(); });
+addEventListener('pagehide', flushAct);
+const actOf = (uid, day) => S.data.activity.find(a => a.uid === uid && a.date === day);
+const actMins = a => a ? Object.values(a.h || {}).reduce((x, y) => x + (+y || 0), 0) : 0;
+const hm = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? `${h} س${r ? ' ' + r + ' د' : ''}` : `${r} د`; };
+function activityProfile(uid) {
+  const u = user(uid); if (!u) return;
+  const t0 = todayStr(), day = S.ui.actDay || t0, a = actOf(uid, day), hrs = a ? a.h || {} : {};
+  const hs = Object.keys(hrs).filter(k => +hrs[k] > 0).map(Number), lo = hs.length ? Math.min(7, ...hs) : 7, hi = hs.length ? Math.max(18, ...hs) : 18;
+  const W = 640, H = 210, L = 34, B2 = 26, T = 14, n = hi - lo + 1, bw = (W - L - 8) / n;
+  const bars = Array.from({length: n}, (_, k) => { const h = lo + k, m = Math.min(60, +hrs[pad(h)] || 0), bh = m / 60 * (H - T - B2), x = L + k * bw;
+    return `<g><rect x="${(x + 3).toFixed(1)}" y="${(H - B2 - bh).toFixed(1)}" width="${(bw - 6).toFixed(1)}" height="${bh.toFixed(1)}" rx="4" class="ab${m >= 45 ? ' hi' : ''}" style="animation-delay:${k * 25}ms"><title>${pad(h)}:00 – ${pad(h + 1)}:00 · ${m} دقيقة</title></rect>${m ? `<text x="${(x + bw / 2).toFixed(1)}" y="${(H - B2 - bh - 4).toFixed(1)}" text-anchor="middle" class="av">${m}</text>` : ''}<text x="${(x + bw / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" class="at">${h > 12 ? h - 12 : h}${h < 12 ? 'ص' : 'م'}</text></g>`; }).join('');
+  const grid = [0, 15, 30, 45, 60].map(v => { const y = H - B2 - v / 60 * (H - T - B2); return `<line x1="${L}" x2="${W - 4}" y1="${y}" y2="${y}" class="ag"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" class="at">${v}</text>`; }).join('');
+  const days = Array.from({length: 14}, (_, k) => addDays(t0, k - 13)), tot = days.map(d => actMins(actOf(uid, d))), mx = Math.max(60, ...tot);
+  const wk = days.slice(-7).map(d => actMins(actOf(uid, d))), wkAvg = wk.reduce((x, y) => x + y, 0) / 7;
+  const dbars = days.map((d, k) => { const m = tot[k], bh = m / mx * 90, x = 6 + k * 45; return `<g class="ad${d === day ? ' on' : ''}" data-act="act-day" data-id="${esc(uid)}" data-day="${d}" role="button" tabindex="0"><title>${fmtD(d)} · ${hm(m)}</title><rect x="${x}" y="${100 - bh}" width="34" height="${Math.max(bh, 1)}" rx="4"/><text x="${x + 17}" y="${96 - bh}" text-anchor="middle" class="av">${m ? (m / 60).toFixed(1) : ''}</text><text x="${x + 17}" y="116" text-anchor="middle" class="at">${fmtD(d).slice(0, 5)}</text></g>`; }).join('');
+  const total = actMins(a);
+  openModal(`<h3>ساعات عمل ${esc(u.name)}</h3><p class="muted" style="margin-top:0">${esc(ROLES[u.role] || '')}${u.org ? ' · ' + esc(u.org) : ''}</p>
+  <div class="act-sum"><div><small>${day === t0 ? 'اليوم' : fmtD(day)}</small><b>${hm(total)}</b></div><div><small>بداية ونهاية النشاط</small><b>${hs.length ? `${pad(Math.min(...hs))}:00 – ${pad(Math.max(...hs) + 1)}:00` : '—'}</b></div><div><small>متوسط آخر 7 أيام</small><b>${hm(wkAvg)}</b></div><div><small>مجموع آخر 7 أيام</small><b>${hm(wk.reduce((x, y) => x + y, 0))}</b></div></div>
+  <h4 class="act-h">التوزيع خلال ${day === t0 ? 'اليوم' : 'يوم ' + fmtD(day)} (دقائق نشاط في كل ساعة)</h4>
+  ${total ? `<svg class="actc" viewBox="0 0 ${W} ${H}" role="img" aria-label="دقائق النشاط في كل ساعة">${grid}${bars}</svg>` : `<div class="empty"><p>لا يوجد نشاط مسجّل في هذا اليوم</p></div>`}
+  <h4 class="act-h">آخر 14 يوماً (ساعات) <small class="muted">اضغط أي يوم لعرض تفاصيله</small></h4>
+  <svg class="actd" viewBox="0 0 640 122" role="img" aria-label="ساعات النشاط في آخر 14 يوماً">${dbars}</svg>
+  <p class="muted act-note">يُحسب الوقت النشط داخل المنصة فقط: الصفحة مفتوحة أمام المستخدم مع تفاعل (نقر أو كتابة أو تمرير) خلال آخر 5 دقائق. العمل خارج المنصة لا يظهر هنا.</p>
+  <div class="mact"><button class="btn" data-close>إغلاق</button></div>`, () => { S.ui.actDay = ''; }, true);
+}
+function demoActivity() {
+  if (S.mode !== 'demo' || S.data.activity.length) return;
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  S.data.users.filter(u => u.role !== 'pending').forEach(u => { for (let k = 0; k < 14; k++) { const d = addDays(todayStr(), -k), wd = parseD(d).getDay(); if (wd === 5 || wd === 6) continue; const h = {}, st = rnd(7, 9), en = rnd(14, 17); for (let x = st; x <= en; x++) if (Math.random() > .15) h[pad(x)] = rnd(10, 60); S.data.activity.push({id: u.id + '_' + d, uid: u.id, date: d, h}); } });
+  Demo.save();
+}
+
+/* ---------- الدخول ---------- */
+function loginView() {
+  const art = `<div class="art">${LOGO_L ? `<img class="logo-plain big" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : ''}<h1>${esc(CFG.appName || 'منصة إدارة المشاريع')}</h1>${CFG.appNameEn ? `<p class="en" dir="ltr">${esc(CFG.appNameEn)}</p>` : ''}<p>متابعة المشاريع والمهام والمخاطر والميزانيات في مكان واحد، مع تنبيهات مبكرة وتقارير حالة وملخص تنفيذي للإدارة.</p></div>`;
+  if (S.mode === 'demo') {
+    const us = S.data.users.filter(u => u.role !== 'pending');
+    return `<div class="login">${art}<div class="form"><div class="lbox"><h2>تجربة النظام</h2><p class="muted">وضع تجريبي ببيانات نموذجية. اختر مستخدماً لترى النظام بصلاحيات دوره.</p>
+    <div class="users">${us.map(u => `<button data-act="demo-login" data-id="${esc(u.id)}"><span><b>${esc(u.name)}</b><br><small class="muted">${esc(u.org || u.email)}</small></span><span class="tag">${esc(ROLES[u.role])}</span></button>`).join('')}</div></div></div></div>`;
+  }
+  const su = S.ui.signup;
+  return `<div class="login">${art}<div class="form"><form class="lbox" data-form="${su ? 'signup' : 'login'}" novalidate>
+    <h2>${su ? 'إنشاء حساب' : 'تسجيل الدخول'}</h2>
+    ${su ? '<label class="muted">الاسم الكامل<input id="l-name" autocomplete="name" required></label>' : ''}
+    <label class="muted">البريد الإلكتروني<input id="l-email" type="email" autocomplete="email" dir="ltr" required></label>
+    <label class="muted">كلمة المرور<input id="l-pw" type="password" autocomplete="${su ? 'new-password' : 'current-password'}" dir="ltr" required></label>
+    <p class="err" id="l-err"></p>
+    <button class="btn pri" type="submit">${su ? 'إنشاء الحساب' : 'دخول'}</button>
+    <div class="or">أو</div>
+    <button class="btn" type="button" data-act="google">الدخول بحساب Google</button>
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap">
+      <button class="linkbtn" type="button" data-act="toggle-signup">${su ? 'لديّ حساب: تسجيل الدخول' : 'ليس لديّ حساب: إنشاء حساب'}</button>
+      ${su ? '' : '<button class="linkbtn" type="button" data-act="forgot">نسيت كلمة المرور</button>'}
+    </div>
+    ${su ? '<p class="muted" style="font-size:13px">بعد إنشاء الحساب يفعّله مدير مكتب المشاريع ويحدد دورك.</p>' : ''}
+  </form></div></div>`;
+}
+async function dropInvite(email) {
+  if (!email) return;
+  try { await B().remove('invites', String(email).toLowerCase()); } catch (e) { console.warn('invite', e); }
+}
+function disabledView() {
+  return `<div class="boot"><div class="lbox" style="text-align:center"><h2>تم إيقاف حسابك</h2><p class="muted">حسابك (${esc(S.me.email || '')}) موقوف حالياً ولا يملك صلاحية الدخول إلى ${esc(CFG.appName || 'المنصة')}. إن كان ذلك خطأ فتواصل مع مدير مكتب المشاريع.</p><button class="btn" data-act="logout">تسجيل الخروج</button></div></div>`;
+}
+function pendingView() {
+  return `<div class="boot"><div class="lbox" style="text-align:center"><h2>حسابك بانتظار التفعيل</h2><p class="muted">مرحباً ${esc(S.me.name)}. أُبلغ مدير مكتب المشاريع بتسجيلك، وستظهر لك المشاريع بعد أن يحدد دورك. لا حاجة لإعادة تحميل الصفحة.</p><button class="btn" data-act="logout">تسجيل الخروج</button></div></div>`;
+}
+
+/* ---------- لوحة المؤشرات ---------- */
+function portfolio() {
+  const ps = visibleProjects();
+  const active = ps.filter(p => p.status === 'active');
+  const ms = active.map(M);
+  const budget = active.reduce((a, p) => a + (+p.budget || 0), 0), spent = active.reduce((a, p) => a + (+p.spent || 0), 0);
+  const avg = budget > 0 ? active.reduce((a, p) => a + M(p).actual * (+p.budget || 0), 0) / budget : (ms.length ? ms.reduce((a, m) => a + m.actual, 0) / ms.length : 0);
+  const rag = {green: 0, amber: 0, red: 0, hold: 0, done: 0}; ps.forEach(p => rag[M(p).rag]++);
+  const openRisks = vis('risks').filter(r => r.status !== 'closed');
+  const overdue = vis('tasks').filter(t => t.status !== 'done' && t.dueDate && t.dueDate < todayStr() && (proj(t.projectId) || {}).status === 'active');
+  return {ps, active, budget, spent, avg, rag, openRisks, high: openRisks.filter(r => score(r) >= 15), overdue};
+}
+function ragStack(rag) {
+  const tot = Object.values(rag).reduce((a, b) => a + b, 0) || 1;
+  return `<div class="stackbar">${['green', 'amber', 'red', 'hold', 'done'].filter(k => rag[k]).map(k => `<i class="b-${k}" style="width:${rag[k] / tot * 100}%" title="${RAG[k]}: ${rag[k]}"></i>`).join('')}</div>
+  <div class="legend">${['green', 'amber', 'red', 'hold', 'done'].map(k => `<span><span class="dot b-${k}"></span>${RAG[k]}: <b>${rag[k]}</b></span>`).join('')}</div>`;
+}
+
+function upcoming(pid, days = 14) {
+  const t0 = todayStr(), lim = addDays(t0, days), ids = pid ? new Set([pid]) : visibleIds(), out = [];
+  S.data.tasks.filter(t => ids.has(t.projectId) && t.milestone && t.status !== 'done' && t.dueDate && t.dueDate <= lim).forEach(t => out.push({d: t.dueDate, kind: 'معلم', t: t.title, pid: t.projectId, who: userName(t.assigneeId)}));
+  S.data.deliverables.filter(d => ids.has(d.projectId) && d.status !== 'done' && d.due && d.due <= lim).forEach(d => out.push({d: d.due, kind: 'تقرير', t: d.title, pid: d.projectId, who: DST[d.status]}));
+  S.data.events.filter(e => ids.has(e.projectId) && e.status === 'planned' && e.date && e.date <= lim).forEach(e => out.push({d: e.date, kind: EVT[e.type] || 'فعالية', t: e.title, pid: e.projectId, who: e.presenter || ''}));
+  S.data.actions.filter(a => ids.has(a.projectId) && a.status !== 'done' && a.dueDate && a.dueDate <= addDays(t0, 7)).forEach(a => out.push({d: a.dueDate, kind: 'إجراء', t: a.title, pid: a.projectId, who: userName(a.ownerId)}));
+  return out.sort((a, b) => a.d.localeCompare(b.d));
+}
+function upcomingList(list, showProj) {
+  if (!list.length) return empty('لا توجد استحقاقات قريبة');
+  const t0 = todayStr();
+  return `<ul class="list">${list.map(x => { const n = diffDays(x.d, t0); return `<li>${lvDot(n < 0 ? 'high' : n <= 3 ? 'medium' : 'low')}<div><b>${esc(x.t)}</b><small>${esc(x.kind)} · ${fmtD(x.d)} · ${n < 0 ? 'متأخر ' + -n + ' يوم' : n === 0 ? 'اليوم' : 'بعد ' + n + ' يوم'}${x.who ? ' · ' + esc(x.who) : ''}${showProj ? ' · ' + projLink(x.pid) : ''}</small></div></li>`; }).join('')}</ul>`;
+}
+function indTable(list, can) {
+  return `<div class="scroll"><table class="stack"><thead><tr><th>المؤشر</th><th>المستهدف</th><th>المحقق</th><th style="min-width:140px">التقدم</th><th>وسيلة التحقق</th><th>الدورية</th>${can ? '<th></th>' : ''}</tr></thead><tbody>
+  ${list.map(i => { const v = indVal(i), p = indPct(i); return `<tr><td><b>${esc(i.name)}</b><br><small class="muted">${esc(i.method || '')}</small></td><td>${+i.target > 0 ? `<b>${indFmt(i, +i.target)}</b>` : ''}${i.targetText ? `<br><small class="muted">${esc(i.targetText)}</small>` : ''}</td><td class="n"><b>${indFmt(i, v)}</b>${i.auto ? '<br><small class="muted">يُحسب تلقائياً</small>' : ''}</td><td>${p != null ? progBar(p) : '<small class="muted">بلا مستهدف رقمي</small>'}</td><td>${esc(i.verification || '—')}</td><td>${esc(i.frequency || '—')}</td>${can ? `<td class="acts"><button class="btn sm" data-act="edit-ind" data-id="${esc(i.id)}">تعديل</button></td>` : ''}</tr>`; }).join('')}
+  </tbody></table></div>`;
+}
+function timeline(p) {
+  const phs = (p.phases || []).slice().sort((a, b) => a.start.localeCompare(b.start));
+  if (!phs.length) return empty('لم تُعرَّف مراحل للمشروع بعد');
+  const s = parseD(p.startDate || phs[0].start), e = parseD(addDays(p.endDate || phs[phs.length - 1].end, 1)), span = (e - s) / 864e5 || 1;
+  const pos = d => clamp((parseD(d) - s) / 864e5 / span * 100, 0, 100), tp = pos(todayStr());
+  return `<div class="tl">${phs.map(ph => { const i = phaseInfo(p, ph), l = pos(ph.start), w = Math.max(2, pos(addDays(ph.end, 1)) - l), st = i.late ? 'late' : i.st;
+    return `<div class="tl-row"><div class="tl-name"><b>${esc(ph.name)}</b><small>${fmtD(ph.start)} – ${fmtD(ph.end)}</small></div><div class="tl-track"><i class="tl-bar st-${st}" style="inset-inline-start:${l}%;width:${w}%" title="${pct(i.prog)}"><span style="width:${i.prog}%"></span></i>${tp > 0 && tp < 100 ? `<em style="inset-inline-start:${tp}%"></em>` : ''}</div><div class="tl-st"><b>${pct(i.prog)}</b><small class="${i.late ? 'c-red' : ''}">${PHST[i.st]}${i.late ? ' · متأخرة' : ''}</small></div></div>`; }).join('')}
+  <div class="legend"><span><span class="dot" style="background:var(--gold)"></span>اليوم</span><span><span class="dot b-done"></span>مكتملة</span><span><span class="dot" style="background:var(--pri)"></span>جارية</span><span><span class="dot b-red"></span>متأخرة</span><span><span class="dot b-hold"></span>لم تبدأ</span></div></div>`;
+}
+function funnel(pid) {
+  const ind = k => indsOf(pid).find(i => i.auto === k);
+  const rows = [['reg', 'سجّلت'], ['acc', 'قُبلت'], ['enb', 'انتقلت للتمكين'], ['app', 'انتقلت للتطبيق'], ['grad', 'تخرّجت']].map(([k, l]) => ({l, v: AUTO[k][1](pid), t: +(ind(k) || {}).target || 0}));
+  const max = Math.max(1, ...rows.map(r => Math.max(r.v, r.t)));
+  return `<div class="funnel">${rows.map(r => `<div class="fn-row"><span>${r.l}</span><div class="fn-bar"><i style="width:${r.t / max * 100}%" class="fn-t"></i><i style="width:${r.v / max * 100}%" class="fn-v"></i></div><b>${r.v}${r.t ? ` <small class="muted">/ ${r.t}</small>` : ''}</b></div>`).join('')}
+  <div class="legend"><span><span class="dot" style="background:var(--pri)"></span>المحقق</span><span><span class="dot" style="background:var(--soft2)"></span>المستهدف</span></div></div>`;
+}
+function dashboardView() {
+  const P = portfolio(), al = alerts(), up = upcoming(null, 14);
+  const pv = P.active.slice().sort((a, b) => M(a).sv - M(b).sv);
+  const openActs = vis('actions').filter(a => a.status !== 'done'), lateActs = openActs.filter(a => a.dueDate && a.dueDate < todayStr());
+  const withPhases = P.active.filter(p => (p.phases || []).length);
+  const inds = P.active.flatMap(p => indsOf(p.id).filter(i => +i.target > 0).sort((a, b) => (+a.code || 0) - (+b.code || 0))).slice(0, 8);
+  return `<div class="head"><div><h1>لوحة المؤشرات</h1><p>${P.active.length === 1 ? esc(P.active[0].name) + ' · ' : ''}حتى ${fmtD(todayStr())} · اضغط أي رقم لعرض تفاصيله</p></div></div>
+  <div class="kpis dk">
+    <button class="kpi ring-k" data-act="drill" data-k="progress">${ring(P.avg, 78)}<span><small>الإنجاز الفعلي</small><b>${pct(P.avg)}</b><span>المخطط ${pct(avg(P.active.map(p => M(p).planned)) || 0)}</span></span></button>
+    ${P.budget > 0 ? `<div class="kpi has-ic">${icon('wallet', 'kico')}<small>المصروف من الميزانية</small><b>${pct(P.spent / P.budget * 100)}</b><span>${money(P.spent)} من ${money(P.budget)}</span></div>` : `<button class="kpi has-ic${lateActs.length ? ' warn' : ''}" data-act="drill" data-k="acts">${icon('actions', 'kico')}<small>إجراءات مفتوحة</small><b>${openActs.length}</b><span>${lateActs.length} متأخرة</span></button>`}
+    <button class="kpi has-ic${P.overdue.length ? ' warn' : ''}" data-act="drill" data-k="overdue">${icon('alarm', 'kico')}<small>مهام متأخرة</small><b>${P.overdue.length}</b><span>في المشاريع النشطة</span></button>
+    <button class="kpi has-ic${P.high.length ? ' warn' : ''}" data-act="drill" data-k="risks">${icon('risk', 'kico')}<small>مخاطر عالية مفتوحة</small><b>${P.high.length}</b><span>من ${P.openRisks.length} مفتوحة</span></button>
+    <button class="kpi has-ic" data-act="drill" data-k="upcoming">${icon('cal', 'kico')}<small>استحقاقات 14 يوماً</small><b>${up.length}</b><span>تقارير وفعاليات ومعالم</span></button>
+  </div>
+  ${inds.length ? `<section class="panel" style="margin-bottom:16px"><h2>المؤشرات الرئيسية ${P.active.length === 1 ? `<a href="#project-${esc(P.active[0].id)}" data-act="ptab-kpis" data-id="${esc(P.active[0].id)}">كل المؤشرات</a>` : ''}</h2>${kpiGrid(inds)}</section>` : ''}
+  <div class="grid g2">
+    ${withPhases.map(p => `<section class="panel" style="grid-column:1/-1"><h2>مراحل ${esc(p.name)} <a href="#project-${esc(p.id)}">فتح المشروع</a></h2>${timeline(p)}</section>`).join('')}
+    <section class="panel"><h2>أهم التنبيهات <a href="#alerts">الكل (${al.length})</a></h2>${alertList(al, 6)}</section>
+    <section class="panel"><h2>الاستحقاقات خلال 14 يوماً</h2>${upcomingList(up.slice(0, 10), P.active.length > 1)}</section>
+    ${withPhases.length === 1 ? `<section class="panel"><h2>مسار تصفية الجمعيات</h2>${funnel(withPhases[0].id)}</section>` : ''}
+
+    <section class="panel"><h2>الإنجاز الفعلي مقابل المخطط</h2>
+      ${pv.length ? `<div class="pv">${pv.map(p => { const m = M(p); return `<div class="row"><a href="#project-${esc(p.id)}">${ragDot(m.rag)}${esc(p.name)}</a><div class="bars"><div><span style="width:3.5em">الفعلي</span><div class="bar"><i style="width:${m.actual}%"></i></div><span>${pct(m.actual)}</span></div><div class="plan"><span style="width:3.5em">المخطط</span><div class="bar"><i style="width:${m.planned}%"></i></div><span>${pct(m.planned)}</span></div></div></div>`; }).join('')}</div>` : empty('لا توجد مشاريع نشطة')}
+      <h2 style="margin-top:20px">حالة المشاريع</h2>${ragStack(P.rag)}</section>
+    <section class="panel"><h2>خريطة المخاطر المفتوحة</h2>${heatMap(P.openRisks)}</section>
+  </div>`;
+}
+/* ---------- الملخص التنفيذي ---------- */
+function executiveHtml() {
+  const P = portfolio();
+  const red = P.active.filter(p => M(p).rag === 'red');
+  const decisions = red.flatMap(p => recs(p).filter(r => r.lv === 'high').slice(0, 2).map(r => ({p, r})));
+  const topRisks = P.openRisks.slice().sort((a, b) => score(b) - score(a)).slice(0, 5);
+  const lead = `من بين ${P.active.length} مشاريع نشطة: ${P.rag.green} على المسار، و${P.rag.amber} تحتاج انتباهاً، و${P.rag.red} متعثرة. متوسط الإنجاز ${pct(P.avg)}، والمصروف ${money(P.spent)} من ميزانية إجمالية ${money(P.budget)} (${pct(P.budget ? P.spent / P.budget * 100 : 0)}).`;
+  return `<p style="font-size:17px;margin:0 0 14px">${esc(lead)}</p>
+  ${ragStack(P.rag)}
+  <h4>المشاريع</h4>
+  <div class="scroll"><table class="stack"><thead><tr><th>المشروع</th><th>الحالة</th><th>الإنجاز (الفعلي / المخطط)</th><th>الميزانية المصروفة</th><th>الانتهاء المتوقع</th><th>أبرز ملاحظة</th></tr></thead><tbody>
+  ${P.active.slice().sort((a, b) => M(a).sv - M(b).sv).map(p => { const m = M(p), a = alerts(p.id)[0]; return `<tr><td><b>${esc(p.name)}</b><br><small class="muted">${esc(userName(p.managerId))}</small></td><td>${ragPill(m.rag)}</td><td class="n">${pct(m.actual)} / ${pct(m.planned)}</td><td class="n">${pct(m.budget ? m.spent / m.budget * 100 : 0)}</td><td class="n">${m.forecastEnd ? fmtD(m.forecastEnd) + (m.delay > 0 ? ` <small class="c-red">(+${m.delay} يوم)</small>` : '') : fmtD(p.endDate)}</td><td>${a ? esc(a.text) : '—'}</td></tr>`; }).join('') || '<tr><td colspan="6">لا توجد مشاريع نشطة</td></tr>'}
+  </tbody></table></div>
+  ${P.active.filter(p => indsOf(p.id).length).map(p => `<h4>مؤشرات ${esc(p.name)}</h4>${indTable(indsOf(p.id).filter(i => +i.target > 0).sort((a, b) => (+a.code || 0) - (+b.code || 0)), false)}`).join('')}
+  <h4>الاستحقاقات خلال 14 يوماً</h4>${upcomingList(upcoming(null, 14), P.active.length > 1)}
+  <h4>قرارات ودعم مطلوب من الإدارة</h4>
+  ${decisions.length ? `<ul class="list">${decisions.map(({p, r}) => `<li>${lvDot('high')}<div><b>${esc(p.name)}</b><small style="color:inherit">${esc(r.t)}</small></div></li>`).join('')}</ul>` : '<p class="muted">لا توجد مشاريع متعثرة تتطلب قراراً حالياً.</p>'}
+  <h4>أعلى المخاطر</h4>
+  ${topRisks.length ? `<ul class="list">${topRisks.map(r => `<li>${lvDot(level(score(r)))}<div><b>${esc(r.title)}</b><small>${esc((proj(r.projectId) || {}).name || '')} · الدرجة ${score(r)} · ${r.mitigation ? 'المعالجة: ' + esc(r.mitigation) : '<span class="c-red">بلا خطة معالجة</span>'}</small></div></li>`).join('')}</ul>` : '<p class="muted">لا توجد مخاطر مفتوحة.</p>'}`;
+}
+function executiveView() {
+  return `<div class="head"><div><h1>الملخص التنفيذي</h1><p>للإدارة العليا · ${fmtD(todayStr())}</p></div><div class="tools"><button class="btn" data-act="print-exec">طباعة / PDF</button></div></div>
+  <section class="panel rep">${executiveHtml()}</section>`;
+}
+
+/* ---------- المشاريع ---------- */
+function projectsView() {
+  const q = (S.ui.pq || '').toLowerCase();
+  let ps = visibleProjects().filter(p => (!S.ui.pst || p.status === S.ui.pst) && (!S.ui.prag || M(p).rag === S.ui.prag) && (!q || (p.name + ' ' + (p.code || '')).toLowerCase().includes(q)));
+  ps = ps.slice().sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || byName(a, b));
+  const mine = visibleProjects().filter(p => p.status === 'active' && canManage(p));
+  const top = isStaff() && mine.length ? `<div class="dec">${decisionPanel(mine, true, 'dqAll')}</div>` : '';
+  return `<div class="head"><div><h1>المشاريع</h1><p>${visibleProjects().length} مشروع</p></div>
+  <div class="tools"><input id="flt-pq" data-filter="pq" type="search" placeholder="بحث بالاسم أو الرمز" value="${esc(S.ui.pq || '')}">${sel('pst', PST, 'كل الحالات')}${sel('prag', RAG, 'كل المؤشرات')}${canCreateProject() ? '<button class="btn" data-act="import-projects">استيراد من Excel</button><button class="btn pri" data-act="add-project">مشروع جديد</button>' : ''}${isPMO() && S.mode === 'firebase' && !S.data.projects.some(p => p.code === 'ACC-ASIR-01') ? '<button class="btn" data-act="import-seed">تحميل بيانات مسرعة الإسناد</button>' : ''}</div></div>
+  ${top}<section class="panel">${ps.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المشروع</th><th>المؤشر</th><th>مدير المشروع</th><th>المرحلة</th><th>الإنجاز</th><th>الانتهاء</th><th>الميزانية</th>${isStaff() ? '<th>الاتجاه (8 أسابيع)</th>' : ''}</tr></thead><tbody>
+  ${ps.map(p => { const m = M(p); return `<tr class="click" data-href="project-${esc(p.id)}"><td><a href="#project-${esc(p.id)}"><b>${esc(p.name)}</b></a><br><small class="muted">${esc(p.code || '')} · ${esc(PST[p.status] || '')}</small></td><td>${ragPill(m.rag)}</td><td>${esc(userName(p.managerId))}</td><td>${esc(PHASES[p.phase] || '—')}</td><td style="min-width:150px">${progBar(m.actual, p.status === 'active' ? m.planned : null)}</td><td class="n">${fmtD(p.endDate)}</td><td class="n">${money(m.spent)}<br><small class="muted">من ${money(m.budget)}</small></td>${isStaff() ? `<td>${healthCell(p)}</td>` : ''}</tr>`; }).join('')}
+  </tbody></table></div>` : empty('لا توجد مشاريع مطابقة')}</section>
+  ${isStaff() ? `<div class="grid g2 dec" style="margin-top:16px">
+  <section class="panel" style="grid-column:1/-1"><h2>${icon('target', 'sm')}مصفوفة المحفظة</h2>${portfolioMatrix(visibleProjects())}</section>
+  <section class="panel" style="grid-column:1/-1"><h2>${icon('cal', 'sm')}الـ14 يوماً القادمة</h2>${upStrip(upcoming(null, 14), true)}</section>
+  <section class="panel" style="grid-column:1/-1"><h2>${icon('team', 'sm')}عبء الفريق خلال الأسابيع الستة القادمة</h2>${workload(visibleProjects().filter(p => p.status === 'active'))}</section></div>` : ''}`;
+}
+
+/* ---------- أدوات القرار لمدير المشروع ---------- */
+const LVO = {high: 0, medium: 1, low: 2};
+const LVL = {high: 'عاجل', medium: 'مهم', low: 'للمتابعة'};
+function decisionItems(ps) {
+  const ids = new Set(ps.map(p => p.id)), t0 = todayStr(), out = [];
+  const b = (a, id, l, cls = '', extra = '') => `<button class="btn sm ${cls}" data-act="${a}" data-id="${esc(id)}"${extra}>${l}</button>`;
+  S.data.submissions.filter(x => ids.has(x.projectId) && x.status === 'submitted').forEach(x => out.push({lv: 'high', ic: 'inbox', kind: 'تسليم ينتظر مراجعتك', t: `«${x.title}» من ${x.org}`, sub: x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">فتح الملف</a>` : '', pid: x.projectId, d: localDate(x.createdAt) || t0, btn: b('rev-ok', x.id, 'قبول', 'pri') + b('rev-back', x.id, 'إعادة')}));
+  S.data.tasks.filter(t => ids.has(t.projectId) && t.status !== 'done').forEach(t => {
+    const late = t.dueDate && t.dueDate < t0 ? diffDays(t0, t.dueDate) : 0;
+    if (t.status === 'blocked') out.push({lv: 'high', ic: 'flag', kind: 'مهمة متعثرة تحتاج رفع عائق', t: t.title, sub: 'المسؤول: ' + esc(userName(t.assigneeId)), pid: t.projectId, d: t.dueDate || t0, btn: b('edit-task', t.id, 'معالجة', 'pri')});
+    else if (late) out.push({lv: late > 7 ? 'high' : 'medium', ic: 'alarm', kind: `مهمة متأخرة ${late} يوم`, t: t.title, sub: 'المسؤول: ' + esc(userName(t.assigneeId)), pid: t.projectId, d: t.dueDate, btn: remBtn('tasks', t) + b('edit-task', t.id, 'تحديث')});
+    if (!t.assigneeId) { const n = t.dueDate ? diffDays(t.dueDate, t0) : 99; out.push({lv: n <= 7 ? 'high' : n <= 21 ? 'medium' : 'low', ic: 'user', kind: 'مهمة بلا مسؤول', t: t.title, sub: t.dueDate ? 'تستحق ' + fmtD(t.dueDate) : '', pid: t.projectId, d: t.dueDate || addDays(t0, 99), btn: b('edit-task', t.id, 'إسناد', 'pri')}); }
+  });
+  S.data.risks.filter(r => ids.has(r.projectId) && r.status !== 'closed' && score(r) >= 8 && !String(r.mitigation || '').trim()).forEach(r => out.push({lv: score(r) >= 15 ? 'high' : 'medium', ic: 'risk', kind: `${RTYPE[r.type] || 'خطر'} بلا خطة معالجة (الدرجة ${score(r)})`, t: r.title, pid: r.projectId, d: t0, btn: b('edit-risk', r.id, 'خطة معالجة', 'pri')}));
+  S.data.actions.filter(a => ids.has(a.projectId) && a.status !== 'done' && a.dueDate && a.dueDate < t0).forEach(a => out.push({lv: 'medium', ic: 'actions', kind: `إجراء متأخر ${diffDays(t0, a.dueDate)} يوم`, t: a.title, sub: 'المسؤول: ' + esc(userName(a.ownerId)), pid: a.projectId, d: a.dueDate, btn: b('done-action', a.id, 'تم') + b('edit-action', a.id, 'تحديث')}));
+  ps.forEach(p => {
+    const n = S.data.registrations.filter(x => x.projectId === p.id).length;
+    if (n) out.push({lv: 'medium', ic: 'building', kind: 'طلبات تسجيل جمعيات', t: `${n} ${n === 1 ? 'طلب ينتظر' : 'طلبات تنتظر'} القبول أو الرفض`, pid: p.id, d: t0, btn: b('goto-ptab', p.id, 'مراجعة', 'pri', ' data-tab="orgs"')});
+    const last = S.data.reports.filter(x => x.projectId === p.id).map(x => x.date).sort().pop();
+    if (!last || diffDays(t0, last) > 7) out.push({lv: 'low', ic: 'report', kind: 'تقرير الحالة الأسبوعي', t: last ? `آخر تقرير قبل ${diffDays(t0, last)} يوم` : 'لم يصدر تقرير حالة بعد', pid: p.id, d: t0, btn: b('new-report', p.id, 'إعداد المسودة', 'pri', ' data-type="weekly"')});
+  });
+  S.data.deliverables.filter(d => ids.has(d.projectId) && d.status !== 'done' && d.due && diffDays(d.due, t0) <= 7).forEach(d => { const n = diffDays(d.due, t0); out.push({lv: n < 0 ? 'high' : 'medium', ic: 'report', kind: n < 0 ? `تقرير متأخر ${-n} يوم` : `تقرير يُسلَّم ${n === 0 ? 'اليوم' : 'خلال ' + n + ' يوم'}`, t: d.title, pid: d.projectId, d: d.due, btn: b('edit-del', d.id, 'تحديث')}); });
+  return out.sort((a, b2) => LVO[a.lv] - LVO[b2.lv] || String(a.d).localeCompare(String(b2.d)));
+}
+function decisionPanel(ps, showProj, key) {
+  const list = decisionItems(ps), all = S.ui[key], lim = 6, shown = all ? list : list.slice(0, lim);
+  const c = {high: 0, medium: 0, low: 0}; list.forEach(x => c[x.lv]++);
+  return `<section class="panel dq-panel"><h2>${icon('inbox', 'sm')}قائمة القرارات المنتظرة <span class="dq-sum">${['high', 'medium', 'low'].filter(k => c[k]).map(k => `<span class="pill c-${LV[k]}">${LVL[k]} ${c[k]}</span>`).join('')}</span></h2>
+  ${list.length ? `<ul class="dq">${shown.map(x => `<li class="dq-${x.lv}"><span class="dq-ic">${icon(x.ic)}</span><div class="dq-b"><small>${esc(x.kind)}${showProj ? ` · <a href="#project-${esc(x.pid)}">${esc((proj(x.pid) || {}).code || (proj(x.pid) || {}).name || '')}</a>` : ''}</small><b>${esc(x.t)}</b>${x.sub ? `<small class="muted">${x.sub}</small>` : ''}</div><div class="acts">${x.btn}</div></li>`).join('')}</ul>
+  ${list.length > lim ? `<button class="btn sm dq-more" data-act="dq-more" data-k="${key}">${all ? 'عرض أقل' : 'عرض الكل (' + list.length + ')'}</button>` : ''}` : `<div class="empty">${icon('check', 'big')}<p>لا شيء ينتظر قرارك الآن</p></div>`}</section>`;
+}
+
+function portfolioMatrix(ps) {
+  const W = 940, H = 280, L = 46, R = 14, T = 14, B = 40, ymin = -40, ymax = 20;
+  const X = v => L + clamp(v, 0, 100) / 100 * (W - L - R), Y = v => T + (ymax - clamp(v, ymin, ymax)) / (ymax - ymin) * (H - T - B);
+  const act = ps.filter(p => p.status === 'active' || p.status === 'hold');
+  if (!act.length) return empty('لا توجد مشاريع نشطة');
+  const grid = [0, 25, 50, 75, 100].map(v => `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}" class="pm-g"/><text x="${X(v)}" y="${H - B + 16}" text-anchor="middle" class="pm-t">${v}%</text>`).join('') +
+    [20, 0, -10, -20, -40].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="pm-g${v === 0 ? ' z' : ''}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" class="pm-t">${v > 0 ? '+' : ''}${v}</text>`).join('');
+  const bands = `<rect x="${L}" y="${Y(ymax)}" width="${W - L - R}" height="${Y(-5) - Y(ymax)}" class="pm-ok"/><rect x="${L}" y="${Y(-5)}" width="${W - L - R}" height="${Y(-15) - Y(-5)}" class="pm-warn"/><rect x="${L}" y="${Y(-15)}" width="${W - L - R}" height="${Y(ymin) - Y(-15)}" class="pm-bad"/>
+  <text x="${W - R - 6}" y="${Y(ymax) + 14}" text-anchor="end" class="pm-lb ok">على الخطة أو متقدم</text><text x="${W - R - 6}" y="${Y(-15) + 16}" text-anchor="end" class="pm-lb bad">يحتاج تدخلاً</text>`;
+  const dots = act.map((p, k) => { const m = M(p), r = 9 + Math.min(13, Math.sqrt(m.tasks.length) * 1.5); return `<a href="#project-${esc(p.id)}" class="pm-a"><title>${esc(p.name)}: الإنجاز ${Math.round(m.actual)}%، الانحراف ${Math.round(m.sv)} نقطة، ${m.overdue.length} مهام متأخرة</title><circle cx="${X(m.actual)}" cy="${Y(m.sv)}" r="${r}" class="pm-b ${m.rag}" style="animation-delay:${k * 80}ms"/><text x="${X(m.actual)}" y="${Y(m.sv) - r - 5}" text-anchor="middle" class="pm-c">${esc(p.code || p.name.slice(0, 14))}</text></a>`; }).join('');
+  return `<svg class="pmx" viewBox="0 0 ${W} ${H}" role="img" aria-label="مصفوفة المحفظة: الإنجاز الفعلي مقابل انحراف الجدول">${bands}${grid}<text x="${(W + L - R) / 2}" y="${H - 6}" text-anchor="middle" class="pm-ax">الإنجاز الفعلي ←</text><text x="12" y="${(H - B + T) / 2}" text-anchor="middle" class="pm-ax" transform="rotate(-90 12 ${(H - B + T) / 2})">انحراف الجدول (نقطة)</text>${dots}</svg>
+  <p class="muted pm-note">كل دائرة مشروع، وحجمها بعدد مهامه. اضغط الدائرة لفتح المشروع.</p>`;
+}
+
+function weekStart(d) { const x = parseD(d) || today(); x.setDate(x.getDate() - x.getDay()); return dstr(x); }
+function workload(ps, weeks = 6) {
+  const ids = new Set(ps.map(p => p.id)), t0 = todayStr(), w0 = weekStart(t0), maxL = CFG.loadMax || 5;
+  const cols = Array.from({length: weeks}, (_, k) => ({s: addDays(w0, k * 7), e: addDays(w0, k * 7 + 6)}));
+  const by = new Map();
+  S.data.tasks.filter(t => ids.has(t.projectId) && t.status !== 'done' && t.assigneeId).forEach(t => {
+    if (!by.has(t.assigneeId)) by.set(t.assigneeId, {late: [], cols: cols.map(() => []), all: 0});
+    const r = by.get(t.assigneeId); r.all++;
+    if (t.dueDate && t.dueDate < t0) r.late.push(t);
+    const s = t.startDate || t.dueDate, e = t.dueDate || t.startDate;
+    if (s) cols.forEach((c, k) => { if (s <= c.e && (e < t0 ? t0 : e) >= c.s) r.cols[k].push(t); });
+  });
+  if (!by.size) return empty('لا توجد مهام مفتوحة مسندة');
+  const rows = [...by.entries()].map(([id, r]) => ({id, ...r, peak: Math.max(...r.cols.map(c => c.length))})).sort((a, b) => b.peak - a.peak || b.all - a.all);
+  const lvl = n => n === 0 ? 0 : n <= 2 ? 1 : n < maxL ? 2 : 3;
+  const tip = ts => esc(ts.slice(0, 8).map(t => '• ' + t.title).join('\n') + (ts.length > 8 ? `\n+${ts.length - 8}` : ''));
+  const heavy = rows.filter(r => r.peak >= maxL), free = rows.filter(r => r.peak <= 1 && !r.late.length);
+  return `<div class="scroll"><table class="wl"><thead><tr><th>العضو</th><th>متأخرة</th>${cols.map((c, k) => `<th class="n">${k === 0 ? 'هذا الأسبوع' : fmtD(c.s).slice(0, 5)}</th>`).join('')}<th class="n">المفتوحة</th></tr></thead><tbody>
+  ${rows.map(r => `<tr><td><b>${esc(userName(r.id))}</b></td><td class="n">${r.late.length ? `<span class="wl-late" title="${tip(r.late)}">${r.late.length}</span>` : '<span class="muted">—</span>'}</td>${r.cols.map(c => `<td class="n"><span class="wl-c w${lvl(c.length)}" title="${c.length ? tip(c) : 'لا مهام'}">${c.length || ''}</span></td>`).join('')}<td class="n"><b>${r.all}</b></td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="wl-leg"><span><i class="wl-c w1"></i>خفيف (1–2)</span><span><i class="wl-c w2"></i>متوسط (3–${maxL - 1})</span><span><i class="wl-c w3"></i>مثقل (${maxL}+)</span></div>
+  ${heavy.length || free.length ? `<p class="wl-ins">${heavy.length ? `${icon('alarm', 'sm')}<b>مثقل:</b> ${heavy.map(r => esc(userName(r.id))).join('، ')}. ` : ''}${free.length ? `<b>لديه سعة:</b> ${free.map(r => esc(userName(r.id))).join('، ')}${heavy.length ? '، فكّر في إعادة إسناد بعض المهام إليه' : ''}.` : ''}</p>` : ''}`;
+}
+
+function blockers(p) {
+  const t0 = todayStr(), ts = tasksOf(p.id), tw = ts.reduce((a, x) => a + (+x.weight || 1), 0) || 1;
+  const ms = ts.filter(t => t.milestone && t.status !== 'done' && t.dueDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const phs = (p.phases || []).slice().sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  return ts.filter(t => !t.milestone && t.status !== 'done' && (t.status === 'blocked' || (t.dueDate && t.dueDate < t0))).map(t => {
+    const late = t.dueDate && t.dueDate < t0 ? diffDays(t0, t.dueDate) : 0, ref = t.dueDate || t0;
+    const m = ms.find(x => x.phaseId === t.phaseId && x.dueDate >= ref) || ms.find(x => x.dueDate >= ref);
+    const pi = phs.findIndex(x => x.id === t.phaseId), next = pi >= 0 ? phs[pi + 1] : null;
+    const dur = t.startDate && t.dueDate ? Math.max(1, diffDays(t.dueDate, t.startDate) + 1) : 7, need = Math.ceil(dur * (100 - (+t.progress || 0)) / 100);
+    const margin = m ? diffDays(m.dueDate, t0) : next ? diffDays(next.start, t0) : null, slip = margin == null ? null : Math.max(0, need - margin);
+    const sev = (t.status === 'blocked' ? 30 : 0) + late + (slip || 0) * 2 + (margin != null && margin <= 7 ? 20 : 0);
+    return {t, late, m, next, margin, need, slip, share: (+t.weight || 1) / tw * 100, sev};
+  }).sort((a, b) => b.sev - a.sev);
+}
+function blockersPanel(p, can) {
+  const list = blockers(p);
+  const hit = new Set(list.filter(x => x.m && x.slip > 0).map(x => x.m.id));
+  return `<section class="panel" style="grid-column:1/-1"><h2>${icon('flag', 'sm')}المهام المعطِّلة والمسار الحرج ${list.length ? `<span class="muted" style="font-size:13px;font-weight:500">${list.length} مهمة تعطّل التقدم${hit.size ? ` · ${hit.size} معلم مهدد بالتأخر` : ''}</span>` : ''}</h2>
+  ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المهمة</th><th>المسؤول</th><th>الحالة</th><th>ما تعطّله</th><th>الأثر المتوقع</th><th></th></tr></thead><tbody>
+  ${list.slice(0, 10).map(x => `<tr${x.slip > 0 ? ' class="crit"' : ''}><td><b>${esc(x.t.title)}</b><br><small class="muted">وزنها ${Math.round(x.share)}% من المشروع · يتبقى نحو ${x.need} يوم عمل</small></td><td>${esc(userName(x.t.assigneeId))}</td><td>${x.t.status === 'blocked' ? '<span class="pill c-red">متعثرة</span>' : ''}${x.late ? `<span class="pill c-${x.late > 7 ? 'red' : 'amber'}">متأخرة ${x.late} يوم</span>` : ''}</td>
+  <td>${x.m ? `المعلم «${esc(x.m.title)}»<br><small class="muted">${fmtD(x.m.dueDate)} · بعد ${x.margin} يوم</small>` : x.next ? `بدء مرحلة «${esc(x.next.name)}»<br><small class="muted">${fmtD(x.next.start)}</small>` : '<span class="muted">نهاية المشروع</span>'}</td>
+  <td>${x.slip == null ? '<span class="muted">—</span>' : x.slip > 0 ? `<b class="c-red">تأخر ${x.slip} يوم</b><br><small class="muted">إن استمرت بوتيرتها المخططة</small>` : `<span class="c-green">ضمن الهامش</span><br><small class="muted">إن بدأت معالجتها الآن</small>`}</td>
+  <td class="acts">${remBtn('tasks', x.t)}${can || canUpdateOwn(x.t, 'assigneeId') ? `<button class="btn sm" data-act="edit-task" data-id="${esc(x.t.id)}">${x.t.status === 'blocked' ? 'معالجة' : 'تحديث'}</button>` : ''}</td></tr>`).join('')}
+  </tbody></table></div>` : `<div class="empty">${icon('check', 'big')}<p>لا توجد مهام متأخرة أو متعثرة تعطّل المعالم</p></div>`}</section>`;
+}
+
+function paceInfo(p, m) {
+  const t0 = todayStr(), sn = S.data.snapshots.filter(x => x.projectId === p.id && x.actual != null && diffDays(t0, x.date) >= 14).sort((a, b) => a.date.localeCompare(b.date));
+  const old = sn.filter(x => diffDays(t0, x.date) <= 42)[0] || sn[sn.length - 1];
+  if (old && m.actual > +old.actual) { const w = diffDays(t0, old.date) / 7; return {rate: (m.actual - +old.actual) / w, basis: `حسب آخر ${Math.round(w)} أسابيع`}; }
+  const el = p.startDate ? diffDays(t0, p.startDate) / 7 : 0;
+  if (el >= 1 && m.actual > 0) return {rate: m.actual / el, basis: 'منذ بداية المشروع'};
+  return {rate: null, basis: ''};
+}
+function whatIfPanel(p, m) {
+  if (p.status !== 'active' || m.actual >= 100) return '';
+  const {rate, basis} = paceInfo(p, m), v = (S.ui.wi && S.ui.wi.pid === p.id) ? S.ui.wi : {pace: 0, scope: 0, end: p.endDate};
+  return `<section class="panel wi-panel"><h2>${icon('activity', 'sm')}محاكي «ماذا لو»</h2>
+  ${rate ? `<div id="wi" data-pid="${esc(p.id)}" data-rate="${rate}" data-remain="${100 - m.actual}">
+  <p class="muted wi-base">الوتيرة الحالية <b>${rate.toFixed(1)}%</b> أسبوعياً ${esc(basis)}، والمتبقي ${pct(100 - m.actual)}.</p>
+  <label class="wi-l">تغيير الوتيرة (زيادة الموارد أو نقصها) <output id="wi-pv"></output><input type="range" id="wi-pace" min="-50" max="100" step="10" value="${v.pace}"></label>
+  <label class="wi-l">تقليص النطاق المتبقي <output id="wi-sv"></output><input type="range" id="wi-scope" min="0" max="40" step="5" value="${v.scope}"></label>
+  <label class="wi-l">موعد النهاية المستهدف<input type="date" id="wi-end" value="${esc(v.end || '')}"></label>
+  <div id="wi-out" class="wi-out" aria-live="polite"></div></div>` : empty('لا تتوفر بيانات كافية بعد لحساب الوتيرة. يعمل المحاكي بعد أسبوع من بدء التنفيذ وتسجيل إنجاز.')}</section>`;
+}
+function bindWhatIf(root) {
+  const w = $('#wi', root); if (!w) return;
+  const f = () => {
+    const pace = +$('#wi-pace', w).value, scope = +$('#wi-scope', w).value, end = $('#wi-end', w).value, t0 = todayStr();
+    S.ui.wi = {pid: w.dataset.pid, pace, scope, end};
+    $('#wi-pv', w).textContent = (pace > 0 ? '+' : '') + pace + '%'; $('#wi-sv', w).textContent = scope + '%';
+    const r = +w.dataset.rate * (1 + pace / 100), rem = +w.dataset.remain * (1 - scope / 100), fin = addDays(t0, Math.ceil(rem / r * 7));
+    const d = end ? diffDays(fin, end) : null, wl = end ? diffDays(end, t0) / 7 : 0, need = wl > 0 ? rem / wl : null, inc = need ? (need / +w.dataset.rate - 1) * 100 : null;
+    $('#wi-out', w).innerHTML = `<div class="wi-fin"><small>الانتهاء المتوقع</small><b>${fmtD(fin)}</b>${d == null ? '' : d > 0 ? `<span class="pill c-red">بعد الموعد بـ ${d} يوم</span>` : `<span class="pill c-green">${d === 0 ? 'في الموعد' : 'قبل الموعد بـ ' + -d + ' يوم'}</span>`}</div>
+    ${need ? `<p>لتنتهي في ${fmtD(end)} تحتاج وتيرة <b>${need.toFixed(1)}%</b> أسبوعياً${inc > 0 ? `، أي <b class="c-red">أسرع بـ ${Math.round(inc)}%</b> من الوتيرة الحالية` : '، والوتيرة الحالية تكفي'}.</p>` : end ? '<p class="c-red">الموعد المستهدف مضى.</p>' : ''}`;
+  };
+  w.addEventListener('input', f); f();
+}
+
+function upStrip(list, showProj) {
+  if (!list.length) return empty('لا توجد استحقاقات خلال 14 يوماً');
+  const t0 = todayStr(), KI = {'معلم': 'flag', 'تقرير': 'report', 'إجراء': 'actions'};
+  return `<div class="ustrip">${list.map((x, k) => { const n = diffDays(x.d, t0); return `<a class="ucard${n < 0 ? ' late' : n <= 3 ? ' soon' : ''}" href="#project-${esc(x.pid)}" style="--i:${k}"><div class="ucount">${n === 0 ? '<b>اليوم</b>' : `<b>${Math.abs(n)}</b><small>${n < 0 ? 'يوم تأخر' : n === 1 ? 'يوم' : n <= 10 ? 'أيام' : 'يوماً'}</small>`}</div><div class="ubody"><span class="ukind">${icon(KI[x.kind] || 'cal', 'sm')}${esc(x.kind)}</span><b>${esc(x.t)}</b><small>${fmtD(x.d)}${x.who ? ' · ' + esc(x.who) : ''}</small>${showProj ? `<small class="muted">${esc((proj(x.pid) || {}).code || '')}</small>` : ''}</div></a>`; }).join('')}</div>`;
+}
+
+function healthSeries(p) {
+  const m = M(p), t0 = todayStr();
+  const pts = S.data.snapshots.filter(x => x.projectId === p.id && x.actual != null && x.date < t0 && diffDays(t0, x.date) <= 56).sort((a, b) => a.date.localeCompare(b.date)).map(x => ({d: x.date, v: +x.actual - +x.planned}));
+  return [...pts, {d: t0, v: Math.round(m.sv)}];
+}
+function healthCell(p) {
+  if (p.status !== 'active') return '<span class="muted">—</span>';
+  const s = healthSeries(p);
+  if (s.length < 2) return `<span class="spark-empty">يظهر بعد أسبوع</span>`;
+  const d = s[s.length - 1].v - s[0].v;
+  return `<div class="ht">${spark(s, 90, 26)}<small class="${d > 1 ? 'c-green' : d < -1 ? 'c-red' : 'muted'}">${d > 1 ? '▲ تحسّن ' + Math.round(d) : d < -1 ? '▼ تراجع ' + Math.round(-d) : 'مستقر'}</small></div>`;
+}
+
+const PTABI = {overview: 'layout', plan: 'map', orgs: 'building', events: 'present', kpis: 'chart', actions: 'actions', meetings: 'chats', partners: 'handshake', risks: 'risk', reports: 'report', wps: 'box', logframe: 'tree', team: 'team', log: 'history'};
+const PTABS = [['overview', 'نظرة عامة'], ['plan', 'الخطة والمراحل'], ['orgs', 'الجمعيات المستفيدة'], ['events', 'الورش والاستضافات'], ['kpis', 'المؤشرات'], ['actions', 'الإجراءات'], ['meetings', 'الاجتماعات'], ['partners', 'الجهات الشريكة'], ['risks', 'المخاطر والقضايا'], ['reports', 'التقارير'], ['wps', 'حزم العمل'], ['logframe', 'الإطار المنطقي'], ['team', 'الفريق'], ['log', 'سجل التغييرات']];
+
+function projectView(id) {
+  const p = visibleProjects().find(x => x.id === id);
+  if (!p) return `<div class="panel">${empty('المشروع غير موجود أو ليست لديك صلاحية عليه')}<p style="text-align:center"><a href="#projects">العودة للمشاريع</a></p></div>`;
+  const m = M(p), can = canManage(p);
+  const tabs = PTABS.filter(([k]) => k === 'log' ? isStaff() : !['orgs', 'events', 'kpis', 'wps', 'logframe'].includes(k) || S.data[{orgs: 'orgs', events: 'events', kpis: 'indicators', wps: 'wps', logframe: 'logframe'}[k]].some(x => x.projectId === p.id) || canWork(p));
+  const tab = tabs.some(t => t[0] === S.ui.ptab) ? S.ui.ptab : 'overview';
+  const T = {overview: projOverview, plan: projPlan, wps: projWps, orgs: projOrgs, events: projEvents, kpis: projKpis, logframe: projLogframe, risks: projRisks, actions: projActions, reports: projReports, team: projTeam, meetings: projMeetings, log: projLog, partners: projPartners};
+  const cur = (p.phases || []).find(ph => phaseInfo(p, ph).current);
+  const indOk = indsOf(p.id).filter(i => +i.target > 0);
+  const tiles = [
+    `<div class="kpi has-ic">${icon('gauge','kico')}<small>الإنجاز الفعلي</small><b>${pct(m.actual)}</b><span>المخطط حتى اليوم ${pct(m.planned)}</span></div>`,
+    `<div class="kpi has-ic${m.sv <= TH.svAmber && p.status === 'active' ? ' warn' : ''}">${icon('activity','kico')}<small>انحراف الجدول</small><b>${signed(m.sv)}</b><span>نقطة مئوية</span></div>`,
+    cur ? `<div class="kpi has-ic">${icon('layers','kico')}<small>المرحلة الحالية</small><b style="font-size:20px">${esc(cur.name)}</b><span>حتى ${fmtD(cur.end)}</span></div>` : '',
+    m.budget > 0 ? `<div class="kpi has-ic">${icon('wallet','kico')}<small>المصروف</small><b>${pct(m.spent / m.budget * 100)}</b><span>${money(m.spent)} من ${money(m.budget)}</span></div>` : '',
+    m.budget > 0 ? `<div class="kpi has-ic${m.cpi !== null && m.cpi < TH.cpiAmber ? ' warn' : ''}">${icon('coins','kico')}<small>مؤشر أداء التكلفة</small><b>${m.cpi !== null ? m.cpi.toFixed(2) : '—'}</b><span>1.00 أو أكثر جيد</span></div>` : '',
+    `<div class="kpi has-ic${m.overdue.length ? ' warn' : ''}">${icon('alarm','kico')}<small>مهام متأخرة</small><b>${m.overdue.length}</b><span>من ${m.tasks.filter(t => t.status !== 'done').length} مفتوحة</span></div>`,
+    `<div class="kpi has-ic${m.delay > 7 ? ' warn' : ''}">${icon('calok','kico')}<small>الانتهاء المتوقع</small><b style="font-size:20px">${m.forecastEnd ? fmtD(m.forecastEnd) : fmtD(p.endDate)}</b><span>${m.forecastEnd ? (m.delay > 0 ? `بتأخير ${m.delay} يوم بالوتيرة الحالية` : 'ضمن الموعد') : 'المخطط · بعد ' + (m.daysLeft ?? '—') + ' يوم'}</span></div>`,
+    indOk.length ? `<div class="kpi has-ic">${icon('target','kico')}<small>مؤشرات بلغت المستهدف</small><b>${indOk.filter(i => indPct(i) >= 100).length}</b><span>من ${indOk.length} مؤشراً رقمياً</span></div>` : ''
+  ].filter(Boolean).join('');
+  return `<div class="head"><div><p><a href="#projects">المشاريع</a> / ${esc(p.code || '')}</p><h1>${esc(p.name)}</h1><p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${ragPill(m.rag)} ${statusTag(PST, p.status)} <span class="tag">مدير المشروع: ${esc(userName(p.managerId))}</span> <span class="tag">${fmtD(p.startDate)} – ${fmtD(p.endDate)}</span></p></div>
+  <div class="tools">${p.link ? `<a class="btn" href="${esc(p.link)}" target="_blank" rel="noopener">مجلد المستندات</a>` : ''}${can ? `<button class="btn" data-act="new-report" data-id="${esc(p.id)}" data-type="weekly">مسودة التقرير الأسبوعي</button><button class="btn" data-act="edit-project" data-id="${esc(p.id)}">تعديل المشروع</button>` : ''}${isPMO() ? `<button class="btn del" data-act="del-project" data-id="${esc(p.id)}">حذف</button>` : ''}</div></div>
+  <div class="kpis pk">${tiles}</div>
+  <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="ptab" data-id="${k}">${icon(PTABI[k])}<span>${l}</span></button>`).join('')}</div>
+  ${(T[tab] || projOverview)(p, m, can)}`;
+}
+
+function projOverview(p, m, can) {
+  const hasOrgs = indsOf(p.id).some(i => i.auto === 'reg');
+  return `<div class="grid g2">
+  ${can && p.status === 'active' ? `<div style="grid-column:1/-1">${decisionPanel([p], false, 'dqP')}</div>` : ''}
+  <section class="panel" style="grid-column:1/-1"><h2>${icon('cal', 'sm')}الـ14 يوماً القادمة</h2>${upStrip(upcoming(p.id, 14))}</section>
+  ${(p.phases || []).length ? `<section class="panel" style="grid-column:1/-1"><h2>المراحل</h2>${timeline(p)}</section>` : ''}
+  ${p.status === 'active' ? blockersPanel(p, can) : ''}
+  ${whatIfPanel(p, m)}
+  <section class="panel"><h2>توصيات استباقية</h2>${recList(recs(p))}</section>
+  ${hasOrgs ? `<section class="panel"><h2>مسار تصفية الجمعيات</h2>${funnel(p.id)}</section>` : ''}
+  <section class="panel"><h2>تنبيهات المشروع</h2>${alertList(alerts(p.id))}</section>
+  <section class="panel" style="grid-column:1/-1"><h2>بيانات المشروع</h2>
+  ${p.description ? `<p style="margin-top:0">${esc(p.description)}</p>` : ''}
+  <dl class="info"><div><dt>مدير المشروع</dt><dd>${esc(userName(p.managerId))}</dd></div><div><dt>الجهة الراعية / الممولة</dt><dd>${esc(p.sponsor || '—')}</dd></div>
+  <div><dt>البداية</dt><dd>${fmtD(p.startDate)}</dd></div><div><dt>النهاية المخططة</dt><dd>${fmtD(p.endDate)}</dd></div>
+  ${m.budget > 0 ? `<div><dt>الميزانية</dt><dd>${money(m.budget)}</dd></div><div><dt>التكلفة المتوقعة عند الإكمال</dt><dd class="${m.eac > m.budget * 1.05 ? 'c-red' : ''}">${money(m.eac)}</dd></div>` : '<div><dt>الميزانية</dt><dd class="muted">لم تُدخل</dd></div>'}
+  <div><dt>المهام</dt><dd>${m.tasks.filter(t => t.status === 'done').length} مكتملة من ${m.tasks.length}</dd></div><div><dt>المخاطر والقضايا المفتوحة</dt><dd>${m.risks.length} (${m.high.length} عالية)</dd></div></dl></section></div>`;
+}
+
+function taskRows(ts, can) {
+  const t0 = todayStr();
+  return `<div class="scroll"><table class="stack"><thead><tr><th>المهمة</th><th>المسؤول</th><th>الفترة</th><th>الحالة</th><th>الإنجاز</th><th></th></tr></thead><tbody>
+  ${ts.map(t => { const late = t.status !== 'done' && t.dueDate && t.dueDate < t0; const edit = can || canUpdateOwn(t, 'assigneeId'); return `<tr data-rid="${esc(t.id)}"><td>${t.milestone ? '<span class="tag gold">معلم</span> ' : ''}<b>${esc(t.title)}</b>${t.note ? `<br><small class="muted">${esc(t.note)}</small>` : ''}${linksHtml(t)}</td><td>${esc(userName(t.assigneeId))}</td><td class="n${late ? ' c-red' : ''}">${t.startDate && t.startDate !== t.dueDate ? fmtD(t.startDate) + ' –<br>' : ''}${fmtD(t.dueDate)}${late ? `<br><small>متأخرة ${diffDays(t0, t.dueDate)} يوم</small>` : ''}</td><td>${statusTag(TST, t.status)}</td><td style="min-width:120px">${progBar(t.status === 'done' ? 100 : +t.progress || 0)}</td><td class="acts">${remBtn('tasks', t)}${edit ? `<button class="btn sm" data-act="edit-task" data-id="${esc(t.id)}">${can ? 'تعديل' : 'تحديث'}</button>` : ''}${can ? ` <button class="btn sm del" data-act="del-task" data-id="${esc(t.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
+  </tbody></table></div>`;
+}
+function projPlan(p, m, can) {
+  const phs = (p.phases || []).slice().sort((a, b) => a.start.localeCompare(b.start));
+  const sortT = a => a.slice().sort((x, y) => String(x.startDate || x.dueDate).localeCompare(String(y.startDate || y.dueDate)) || String(x.dueDate).localeCompare(String(y.dueDate)));
+  const none = m.tasks.filter(t => !phs.some(ph => ph.id === t.phaseId));
+  const open = S.ui.openPh || (phs.find(ph => phaseInfo(p, ph).current) || phs[0] || {}).id;
+  return `<section class="panel"><h2>المخطط الزمني ${`<span class="tools"><button class="btn sm" data-act="export" data-k="tasks" data-id="${esc(p.id)}">تصدير Excel</button>${can ? `<button class="btn sm" data-act="add-phase" data-id="${esc(p.id)}">مرحلة جديدة</button><button class="btn sm pri" data-act="add-task" data-id="${esc(p.id)}">مهمة جديدة</button>` : ''}</span>`}</h2>${(p.phases || []).length ? gantt(p, can) : ''}</section>
+  ${phs.map(ph => { const i = phaseInfo(p, ph); return `<details class="panel phase" data-ph="${esc(ph.id)}"${open === ph.id ? ' open' : ''}><summary><span><b>${esc(ph.name)}</b> <small class="muted">${fmtD(ph.start)} – ${fmtD(ph.end)} · ${i.ts.length} مهمة · ${pct(i.prog)}</small></span><span class="pill c-${i.late ? 'red' : i.st === 'done' ? 'done' : i.st === 'doing' ? 'amber' : 'hold'}">${PHST[i.st]}${i.late ? ' · متأخرة' : ''}</span></summary>
+  ${can ? `<div class="tools" style="margin:10px 0"><button class="btn sm" data-act="add-task" data-id="${esc(p.id)}" data-ph="${esc(ph.id)}">مهمة في هذه المرحلة</button><button class="btn sm" data-act="edit-phase" data-id="${esc(p.id)}" data-ph="${esc(ph.id)}">تعديل المرحلة</button>${i.ts.length ? '' : `<button class="btn sm del" data-act="del-phase" data-id="${esc(p.id)}" data-ph="${esc(ph.id)}">حذف المرحلة</button>`}</div>` : ''}
+  ${i.ts.length ? taskRows(sortT(i.ts), can) : empty('لا توجد مهام في هذه المرحلة')}</details>`; }).join('')}
+  ${none.length || !phs.length ? `<section class="panel"><h2>${phs.length ? 'مهام بدون مرحلة' : 'المهام'} ${!phs.length && can ? `<button class="btn sm pri" data-act="add-task" data-id="${esc(p.id)}">مهمة جديدة</button>` : ''}</h2>${none.length ? taskRows(sortT(none), can) : empty('لا توجد مهام بعد')}</section>` : ''}`;
+}
+function riskRows(list, showProj) {
+  return `<div class="scroll"><table class="stack"><thead><tr><th>النوع</th><th>العنوان</th>${showProj ? '<th>المشروع</th>' : ''}<th>الدرجة</th><th>المسؤول</th><th>خطة المعالجة</th><th>الحالة</th><th></th></tr></thead><tbody>
+  ${list.map(r => { const s = score(r), p = proj(r.projectId), can = canManage(p); return `<tr data-rid="${esc(r.id)}"><td>${statusTag(RTYPE, r.type)}</td><td><b>${esc(r.title)}</b></td>${showProj ? `<td>${projLink(r.projectId)}</td>` : ''}<td class="n"><span class="pill c-${LV[level(s)]}">${s} = ${+r.probability || 1}×${+r.impact || 1}</span></td><td>${esc(userName(r.ownerId))}</td><td>${r.mitigation ? esc(r.mitigation) : '<span class="c-red">لا توجد</span>'}</td><td>${statusTag(RST, r.status)}</td><td class="acts">${can ? `<button class="btn sm" data-act="edit-risk" data-id="${esc(r.id)}">تعديل</button> <button class="btn sm del" data-act="del-risk" data-id="${esc(r.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
+  </tbody></table></div>`;
+}
+function projRisks(p, m, can) {
+  const list = risksOf(p.id).slice().sort((a, b) => (a.status === 'closed') - (b.status === 'closed') || score(b) - score(a));
+  return `<div class="grid g2"><section class="panel" style="grid-column:1/-1"><h2>سجل المخاطر والقضايا ${can ? `<button class="btn sm pri" data-act="add-risk" data-id="${esc(p.id)}">إضافة</button>` : ''}</h2>${list.length ? riskRows(list) : empty('لا توجد مخاطر مسجلة')}</section>
+  <section class="panel"><h2>خريطة المخاطر المفتوحة</h2>${heatMap(m.risks)}</section></div>`;
+}
+function actionRows(list, showProj) {
+  const t0 = todayStr();
+  return `<div class="scroll"><table class="stack"><thead><tr><th>الإجراء</th>${showProj ? '<th>المشروع</th>' : ''}<th>المسؤول</th><th>الاستحقاق</th><th>المصدر</th><th>الحالة</th><th></th></tr></thead><tbody>
+  ${list.map(a => { const late = a.status !== 'done' && a.dueDate && a.dueDate < t0, p = proj(a.projectId), can = canManage(p), own = canUpdateOwn(a, 'ownerId'); return `<tr data-rid="${esc(a.id)}"><td><b>${esc(a.title)}</b>${a.note ? `<br><small class="muted">${esc(a.note)}</small>` : ''}</td>${showProj ? `<td>${projLink(a.projectId)}</td>` : ''}<td>${esc(userName(a.ownerId))}</td><td class="n${late ? ' c-red' : ''}">${fmtD(a.dueDate)}${late ? '<br><small>متأخر</small>' : ''}</td><td>${esc(a.source || '—')}</td><td>${statusTag(AST, a.status)}</td><td class="acts">${remBtn('actions', a)}${(can || own) && a.status !== 'done' ? `<button class="btn sm" data-act="done-action" data-id="${esc(a.id)}">تم</button> ` : ''}${can || own ? `<button class="btn sm" data-act="edit-action" data-id="${esc(a.id)}">${can ? 'تعديل' : 'تحديث'}</button>` : ''}${can ? ` <button class="btn sm del" data-act="del-action" data-id="${esc(a.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
+  </tbody></table></div>`;
+}
+function projActions(p, m, can) {
+  const list = actionsOf(p.id).slice().sort((a, b) => (a.status === 'done') - (b.status === 'done') || String(a.dueDate).localeCompare(String(b.dueDate)));
+  return `<section class="panel"><h2>قائمة متابعة الإجراءات ${can ? `<button class="btn sm pri" data-act="add-action" data-id="${esc(p.id)}">إجراء جديد</button>` : ''}</h2>${list.length ? actionRows(list) : empty('لا توجد إجراءات')}</section>`;
+}
+function reportRows(list, showProj) {
+  return `<div class="scroll"><table class="stack"><thead><tr><th>التقرير</th>${showProj ? '<th>المشروع</th>' : ''}<th>المؤشر</th><th>الإنجاز</th><th>أعدّه</th><th></th></tr></thead><tbody>
+  ${list.map(r => `<tr><td><b>تقرير ${esc(RTYPES[r.type] || '')}</b><br><small class="muted">${fmtD(r.periodStart)} – ${fmtD(r.date)}</small></td>${showProj ? `<td>${projLink(r.projectId)}</td>` : ''}<td>${ragPill(r.rag || 'green')}</td><td class="n">${pct((r.metrics || {}).actual)}</td><td>${esc(userName(r.createdBy))}</td><td class="acts"><button class="btn sm" data-act="view-report" data-id="${esc(r.id)}">عرض</button><button class="btn sm" data-act="pdf-report" data-id="${esc(r.id)}" title="تنزيل PDF">PDF</button>${canManage(proj(r.projectId)) ? ` <button class="btn sm del" data-act="del-report" data-id="${esc(r.id)}">حذف</button>` : ''}</td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+
+function projReports(p, m, can) {
+  const list = S.data.reports.filter(r => r.projectId === p.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const dl = delsOf(p.id).slice().sort((a, b) => String(a.due).localeCompare(String(b.due))), t0 = todayStr(), work = canWork(p);
+  return `<section class="panel"><h2>جدول التقارير المرحلية والختامي ${can ? `<button class="btn sm" data-act="add-del" data-id="${esc(p.id)}">إضافة تقرير للجدول</button>` : ''}</h2>
+  ${dl.length ? `<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>التقرير</th><th>الفترة</th><th>موعد التسليم</th><th>الحالة</th><th></th></tr></thead><tbody>
+  ${dl.map(d => { const n = d.due ? diffDays(d.due, t0) : null, late = d.status !== 'done' && n !== null && n < 0; return `<tr data-rid="${esc(d.id)}"><td class="n">${esc(d.num || '')}</td><td><b>${esc(d.title)}</b>${d.link ? ` · <a href="${esc(d.link)}" target="_blank" rel="noopener">الملف</a>` : ''}${d.notes ? `<br><small class="muted">${esc(d.notes)}</small>` : ''}</td><td>${esc(d.period || '—')}</td><td class="n${late ? ' c-red' : ''}">${fmtD(d.due)}${d.status !== 'done' && n !== null ? `<br><small>${n < 0 ? 'متأخر ' + -n + ' يوم' : n === 0 ? 'اليوم' : 'بعد ' + n + ' يوم'}</small>` : ''}</td><td>${statusTag(DST, d.status)}</td><td class="acts">${work ? `<button class="btn sm" data-act="edit-del" data-id="${esc(d.id)}">تحديث</button>` : ''}${can ? ` <button class="btn sm del" data-act="del-del" data-id="${esc(d.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
+  </tbody></table></div>` : empty('لا يوجد جدول تقارير')}</section>
+  <section class="panel" style="margin-top:16px"><h2>تقارير الحالة الدورية ${can ? `<span class="tools"><button class="btn sm pri" data-act="new-report" data-id="${esc(p.id)}" data-type="weekly">تقرير أسبوعي</button><button class="btn sm" data-act="new-report" data-id="${esc(p.id)}" data-type="monthly">تقرير شهري</button></span>` : ''}</h2>${list.length ? reportRows(list) : empty('لم يصدر تقرير حالة بعد. يُبنى التقرير تلقائياً من بيانات المشروع ثم تكمله.')}</section>`;
+}
+function projTeam(p) {
+  const ids = projAccess(p);
+  return `<section class="panel"><h2>فريق المشروع</h2><div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>الدور في النظام</th><th>الجهة</th><th>مهام مفتوحة</th></tr></thead><tbody>
+  ${ids.map(id => { const u = user(id) || {name: '—'}; const open = tasksOf(p.id).filter(t => t.assigneeId === id && t.status !== 'done').length; return `<tr><td><b>${esc(u.name)}</b>${id === p.managerId ? ' <span class="tag">مدير المشروع</span>' : ''}</td><td>${esc(ROLES[u.role] || '—')}</td><td>${esc(u.org || '—')}</td><td class="n">${open}</td></tr>`; }).join('')}
+  </tbody></table></div>${canManage(p) ? '<p class="muted" style="font-size:13px">لإضافة أعضاء أو جمعيات مشاركة: «تعديل المشروع» ثم اختر من قائمة الفريق.</p>' : ''}</section>
+  <section class="panel" style="margin-top:16px"><h2>${icon('team', 'sm')}عبء الفريق خلال الأسابيع الستة القادمة</h2>${workload([p])}</section>`;
+}
+
+
+/* ---------- وحدات المسرعة ---------- */
+function projWps(p, m, can) {
+  const list = wpsOf(p.id).slice().sort((a, b) => (+a.code || 0) - (+b.code || 0));
+  return `<section class="panel"><h2>هيكل تجزئة العمل وتوزيع المسؤوليات ${can ? `<button class="btn sm pri" data-act="add-wp" data-id="${esc(p.id)}">حزمة جديدة</button>` : ''}</h2>
+  ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>حزمة العمل</th><th>الأعمال الرئيسة</th><th>المخرج الرئيس</th><th>المسؤول</th><th>الأدوار المساندة</th><th>الحالة</th>${can ? '<th></th>' : ''}</tr></thead><tbody>
+  ${list.map(w => `<tr><td class="n">${esc(w.code)}</td><td><b>${esc(w.name)}</b></td><td>${esc(w.works || '')}</td><td>${esc(w.output || '')}</td><td>${esc(userName(w.ownerId))}</td><td><small>${esc(w.support || '')}</small></td><td>${statusTag(WPST, w.status)}</td>${can ? `<td class="acts"><button class="btn sm" data-act="edit-wp" data-id="${esc(w.id)}">تعديل</button> <button class="btn sm del" data-act="del-wp" data-id="${esc(w.id)}">حذف</button></td>` : ''}</tr>`).join('')}
+  </tbody></table></div>` : empty('لا توجد حزم عمل')}</section>`;
+}
+
+function projOrgs(p, m, can) {
+  const work = canWork(p);
+  let list = orgsOf(p.id);
+  if (S.ui.ost) list = list.filter(o => o.stage === S.ui.ost);
+  if (S.ui.ofield) list = list.filter(o => o.field === S.ui.ofield);
+  const q = norm(S.ui.oq || '');
+  if (q) list = list.filter(o => norm(o.name + ' ' + (o.contactName || '') + ' ' + (o.city || '')).includes(q));
+  list = list.slice().sort((a, b) => rank(b) - rank(a) || byName(a, b));
+  const all = orgsOf(p.id), byField = FIELDS.map(f => [f, all.filter(o => o.field === f).length]).filter(([f, n]) => n || PRIORITY_FIELDS.includes(f));
+  const flag = (v, l) => v ? `<span class="tag ok">${l}</span>` : '';
+  const diff = (a, b) => (+b > 0 && a !== '' && a != null) ? signed(+b - +a) : '—';
+  const conv = (a, b) => a ? pct(b / a * 100) : '—';
+  const cnt = k => AUTO[k][1](p.id);
+  return `<div class="grid g2"><section class="panel"><h2>مسار التصفية</h2>${funnel(p.id)}<p class="muted" style="font-size:13px;margin-bottom:0">نسب التحويل: القبول ${conv(cnt('reg'), cnt('acc'))} · التمكين ${conv(cnt('acc'), cnt('enb'))} · التطبيق ${conv(cnt('enb'), cnt('app'))} · التخرج ${conv(cnt('app'), cnt('grad'))}</p></section>
+  <section class="panel"><h2>التسجيل حسب المجال <small class="muted" style="font-weight:400">مجالات الأولوية مميزة</small></h2><div class="fields">${byField.map(([f, n]) => `<button class="${PRIORITY_FIELDS.includes(f) ? 'prio' : ''}${n ? '' : ' zero'}${S.ui.ofield === f ? ' on' : ''}" data-act="ofield" data-id="${esc(f)}">${esc(f)} <b>${n}</b></button>`).join('')}</div></section>
+  ${scoresPanel(p.id)}</div>
+  ${regPanel(p)}
+  ${assocDeliveriesPanel(p, can)}
+  <section class="panel" style="margin-top:16px"><h2>سجل الجمعيات (${all.length}) <span class="tools">${work ? `<button class="btn sm pri" data-act="add-org" data-id="${esc(p.id)}">جمعية جديدة</button><button class="btn sm" data-act="import-orgs" data-id="${esc(p.id)}">استيراد من جدول</button><button class="btn sm" data-act="scores" data-id="${esc(p.id)}">إدخال درجات القياس</button><button class="btn sm" data-act="promote" data-id="${esc(p.id)}">اعتماد الانتقال</button>` : ''}${can ? `<button class="btn sm" data-act="bulk-req" data-id="${esc(p.id)}">طلب تسليم من الجمعيات</button>` : ''}<button class="btn sm" data-act="export" data-k="orgs" data-id="${esc(p.id)}">تصدير Excel</button></span></h2>
+  <div class="tools" style="margin-bottom:12px"><input id="flt-oq" data-filter="oq" type="search" placeholder="بحث بالاسم أو الممثل أو المحافظة" value="${esc(S.ui.oq || '')}">${sel('ost', OST, 'كل المراحل')}${sel('ofield', FIELDS.map(f => [f, f]), 'كل المجالات')}</div>
+  ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الجمعية</th><th>المجال</th><th>الممثل والتواصل</th><th>المرحلة</th><th>الحضور</th><th>التحسن المعرفي</th><th>تحسن الجاهزية</th><th>الإنجازات</th>${work ? '<th></th>' : ''}</tr></thead><tbody>
+  ${list.map(o => { const a = orgAtt(o); return `<tr><td><a href="#org-${esc(o.id)}"><b>${esc(o.name)}</b></a>${o.city ? `<br><small class="muted">${esc(o.city)}</small>` : ''}</td><td>${esc(o.field || '—')}${PRIORITY_FIELDS.includes(o.field) ? ' <span class="tag gold">أولوية</span>' : ''}</td><td>${esc(o.contactName || '—')}${o.phone ? `<br><small dir="ltr">${esc(o.phone)}</small>` : ''}</td><td>${statusTag(OST, o.stage)}</td><td class="n">${a ? `<span class="${a.pct < ATT_MIN() ? 'c-red' : 'c-green'}">${pct(a.pct)}</span><br><small class="muted">${a.a} من ${a.n}</small>` : '—'}</td><td class="n">${diff(o.knowPre, o.knowPost)}</td><td class="n">${diff(o.readyPre, o.readyPost)}</td><td>${flag(o.foundationDone || rank(o) >= 3, 'التأسيس')}${flag(o.sessionDone, 'الجلسة')}${flag(o.unitDone, 'الوحدة')}${flag(o.offerSubmitted, 'قدّمت عرضاً')}${flag(o.awarded, 'ترسية')}</td>${work ? `<td class="acts">${can && !orgAccount(o) ? `<button class="btn sm" data-act="invite-org" data-id="${esc(o.id)}" title="${o.invitedAt ? 'أُرسلت دعوة في ' + fmtD(localDate(o.invitedAt)) : ''}">${o.invitedAt ? 'إعادة الدعوة' : 'إنشاء حساب'}</button> ` : orgAccount(o) ? '<span class="tag ok" title="للجمعية حساب دخول">حساب مفعّل</span> ' : ''}<button class="btn sm" data-act="edit-org" data-id="${esc(o.id)}">تحديث</button>${can ? ` <button class="btn sm del" data-act="del-org" data-id="${esc(o.id)}">حذف</button>` : ''}</td>` : ''}</tr>`; }).join('')}
+  </tbody></table></div>` : empty(all.length ? 'لا توجد جمعيات مطابقة للتصفية' : 'لم تُسجَّل جمعيات بعد. شارك رابط التسجيل، أو أضفها يدوياً، أو الصقها من جدول.')}</section>`;
+}
+function projEvents(p, m, can) {
+  const work = canWork(p), list = eventsOf(p.id).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const ph = id => ((p.phases || []).find(x => x.id === id) || {}).name || '—';
+  const ws = list.filter(e => e.type === 'workshop'), hs = list.filter(e => e.type === 'hosting'), att = AUTO.att[1](p.id);
+  return `<div class="kpis"><div class="kpi"><small>الورش المنفذة</small><b>${ws.filter(e => e.status === 'done').length}</b><span>من ${ws.length} مجدولة</span></div>
+  <div class="kpi"><small>الاستضافات المنفذة</small><b>${hs.filter(e => e.status === 'done').length}</b><span>من ${hs.length}</span></div>
+  <div class="kpi${att && att < (CFG.attendanceMin || 80) ? ' warn' : ''}"><small>متوسط الحضور</small><b>${list.some(e => e.status === 'done' && +e.invited) ? pct(att) : '—'}</b><span>المستهدف ${CFG.attendanceMin || 80}% على الأقل</span></div></div>
+  <section class="panel"><h2>الورش والاستضافات واللقاءات <span class="tools"><button class="btn sm" data-act="export" data-k="events" data-id="${esc(p.id)}">تصدير Excel</button>${work ? `<button class="btn sm pri" data-act="add-ev" data-id="${esc(p.id)}">فعالية جديدة</button>` : ''}</span></h2>
+  <p class="muted" style="margin-top:0;font-size:13px">«سجل الحضور» يحدد الجمعيات الحاضرة، فتُحسب نسبة حضور كل جمعية تلقائياً ويُعتمد عليها في الانتقال بين المراحل.</p>
+  ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الفعالية</th><th>النوع</th><th>المرحلة</th><th>التاريخ</th><th>المقدم</th><th>الحالة</th><th>الحضور</th>${work ? '<th></th>' : ''}</tr></thead><tbody>
+  ${list.map(e => { const late = e.status === 'planned' && e.date && e.date < todayStr(); const a = +e.invited ? +e.attended / +e.invited * 100 : null; return `<tr data-rid="${esc(e.id)}"><td><b>${esc(e.title)}</b><br><small class="muted">${esc(e.audience || '')}</small></td><td>${statusTag(EVT, e.type)}</td><td>${esc(ph(e.phaseId))}</td><td class="n${late ? ' c-red' : ''}">${fmtD(e.date)}</td><td>${esc(e.presenter || '—')}</td><td>${statusTag(EVST, e.status)}</td><td class="n">${a != null ? `<span class="${a < (CFG.attendanceMin || 80) ? 'c-red' : ''}">${pct(a)}</span><br><small class="muted">${num(e.attended)} من ${num(e.invited)}</small>` : '—'}</td>${work ? `<td class="acts"><button class="btn sm${e.status !== 'done' && e.date <= todayStr() ? ' pri' : ''}" data-act="att" data-id="${esc(e.id)}">سجل الحضور</button> <button class="btn sm" data-act="edit-ev" data-id="${esc(e.id)}">تحديث</button>${can ? ` <button class="btn sm del" data-act="del-ev" data-id="${esc(e.id)}">حذف</button>` : ''}</td>` : ''}</tr>`; }).join('')}
+  </tbody></table></div>` : empty('لا توجد فعاليات')}</section>`;
+}
+
+function projKpis(p, m, can) {
+  const list = indsOf(p.id).slice().sort((a, b) => (+a.code || 0) - (+b.code || 0)), work = canWork(p), view = S.ui.kview || 'cards';
+  const snaps = S.data.snapshots.filter(x => x.projectId === p.id).sort((a, b) => b.date.localeCompare(a.date));
+  return `<section class="panel"><h2>مؤشرات متابعة المشروع <span class="tools"><span class="seg"><button class="${view === 'cards' ? 'on' : ''}" data-act="kview" data-id="cards">بطاقات</button><button class="${view === 'table' ? 'on' : ''}" data-act="kview" data-id="table">جدول</button></span><button class="btn sm" data-act="print-kpis" data-id="${esc(p.id)}">طباعة / PDF</button><button class="btn sm" data-act="export" data-k="indicators" data-id="${esc(p.id)}">تصدير Excel</button>${work ? `<button class="btn sm pri" data-act="add-ind" data-id="${esc(p.id)}">مؤشر جديد</button>` : ''}</span></h2>
+  <p class="muted" style="margin-top:0;font-size:13px">اضغط أي مؤشر لعرض السجلات التي يتكوّن منها. تُحفظ لقطة أسبوعية للمؤشرات تلقائياً${snaps.length ? ` (آخر لقطة ${fmtD(snaps[0].date)})` : ''}، ومنها يُرسم خط الاتجاه وسهم التغير.</p>
+  ${!list.length ? empty('لا توجد مؤشرات') : view === 'cards' ? `<h3 class="ksec">المؤشرات الرقمية</h3>${kpiGrid(list.filter(i => +i.target > 0))}${list.some(i => !(+i.target > 0)) ? `<h3 class="ksec">مؤشرات تُحدَّد مستهدفاتها لاحقاً</h3>${kpiGrid(list.filter(i => !(+i.target > 0)))}` : ''}` : indTable(list, work)}</section>`;
+}
+function projLogframe(p, m, can) {
+  const list = lfOf(p.id).slice().sort((a, b) => (+a.order || 0) - (+b.order || 0));
+  const lv = list.filter(x => x.kind === 'level'), op = list.filter(x => x.kind === 'output');
+  const act = x => can ? `<td class="acts"><button class="btn sm" data-act="edit-lf" data-id="${esc(x.id)}">تعديل</button> <button class="btn sm del" data-act="del-lf" data-id="${esc(x.id)}">حذف</button></td>` : '';
+  return `<section class="panel"><h2>الإطار المنطقي ${can ? `<button class="btn sm pri" data-act="add-lf" data-id="${esc(p.id)}">إضافة صف</button>` : ''}</h2>
+  ${lv.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المستوى</th><th>وصف التغيير</th><th>مؤشر التحقق</th><th>المستهدف</th><th>وسيلة التحقق</th><th>الافتراضات</th>${can ? '<th></th>' : ''}</tr></thead><tbody>
+  ${lv.map(x => `<tr><td><b>${esc(x.level)}</b></td><td>${esc(x.change)}</td><td>${esc(x.indicator)}</td><td>${esc(x.target)}</td><td>${esc(x.verification)}</td><td><small>${esc(x.assumptions)}</small></td>${act(x)}</tr>`).join('')}</tbody></table></div>` : empty('لا توجد مستويات')}</section>
+  <section class="panel" style="margin-top:16px"><h2>المخرجات والأنشطة الرئيسية</h2>
+  ${op.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الرمز</th><th>المخرج</th><th>الأنشطة الرئيسية</th><th>المستهدف</th><th>وسيلة التحقق</th>${can ? '<th></th>' : ''}</tr></thead><tbody>
+  ${op.map(x => `<tr><td class="n">${esc(x.level)}</td><td><b>${esc(x.change)}</b></td><td>${esc(x.indicator)}</td><td>${esc(x.target)}</td><td>${esc(x.verification)}</td>${act(x)}</tr>`).join('')}</tbody></table></div>` : empty('لا توجد مخرجات')}</section>`;
+}
+
+/* ---------- نماذج وحدات المسرعة ---------- */
+const childAdd = (col, p, v, msg) => run(() => B().add(col, {...v, projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id}), msg);
+const childUpd = (col, id, v, msg) => run(() => B().update(col, id, {...v, updatedAt: nowISO(), updatedBy: S.me.id}), msg);
+const findIn = (col, id) => S.data[col].find(x => x.id === id);
+async function delChild(col, id, label) { const x = findIn(col, id); if (x) trashFlow(col, id, x[label] || x.title || x.name || ''); }
+
+async function savePhase(p, phId) {
+  const ph = (p.phases || []).find(x => x.id === phId);
+  const v = await formModal({title: ph ? 'تعديل المرحلة' : 'مرحلة جديدة', values: ph ? {name: ph.name, startDate: ph.start, endDate: ph.end} : {startDate: todayStr()}, fields: [
+    {k: 'name', label: 'اسم المرحلة', req: true, wide: true}, {k: 'startDate', label: 'البداية', type: 'date', req: true}, {k: 'endDate', label: 'النهاية', type: 'date', req: true}]});
+  if (!v) return;
+  const item = {id: ph ? ph.id : 'ph' + uid(), name: v.name, start: v.startDate, end: v.endDate};
+  const phases = ph ? p.phases.map(x => x.id === ph.id ? item : x) : [...(p.phases || []), item];
+  await run(() => B().update('projects', p.id, {phases, updatedAt: nowISO()}), 'حُفظت المرحلة');
+}
+async function saveWp(w, pid) {
+  const p = proj(w ? w.projectId : pid); if (!p) return;
+  const v = await formModal({title: w ? 'تعديل حزمة العمل' : 'حزمة عمل جديدة', values: w || {status: 'todo', code: String(wpsOf(p.id).length + 1)}, fields: [
+    {k: 'code', label: 'الرمز'}, {k: 'status', label: 'الحالة', type: 'select', options: opts(WPST)},
+    {k: 'name', label: 'حزمة العمل', req: true, wide: true}, {k: 'works', label: 'الأعمال الرئيسة', type: 'textarea', wide: true},
+    {k: 'output', label: 'المخرج الرئيس', type: 'textarea', wide: true}, {k: 'ownerId', label: 'المسؤول', type: 'select', empty: 'غير محدد', options: teamOpts(p, w && w.ownerId)},
+    {k: 'support', label: 'الأدوار المساندة', type: 'textarea', wide: true}]});
+  if (!v) return;
+  w ? childUpd('wps', w.id, v, 'حُفظت') : childAdd('wps', p, v, 'أُضيفت الحزمة');
+}
+const orgFields = () => [
+  {k: 'name', label: 'اسم الجمعية', req: true, wide: true},
+  {k: 'field', label: 'المجال', type: 'select', empty: 'اختر', options: FIELDS.map(f => [f, f + (PRIORITY_FIELDS.includes(f) ? ' (أولوية)' : '')])},
+  {k: 'city', label: 'المحافظة / المدينة'},
+  {k: 'contactName', label: 'اسم الممثل'}, {k: 'phone', label: 'الجوال', type: 'tel'}, {k: 'email', label: 'البريد', type: 'email'}, {k: 'regNo', label: 'رقم الترخيص'},
+  {k: 'stage', label: 'المرحلة الحالية', type: 'select', options: opts(OST)},
+  {k: 'knowPre', label: 'القياس المعرفي القبلي', type: 'number'}, {k: 'knowPost', label: 'القياس المعرفي البعدي', type: 'number'},
+  {k: 'readyPre', label: 'مقياس الجاهزية القبلي', type: 'number'}, {k: 'readyPost', label: 'مقياس الجاهزية البعدي', type: 'number'},
+  {k: 'foundationDone', label: 'أتمت ورش التأسيس', type: 'check'}, {k: 'sessionDone', label: 'نُفذت الجلسة الاستشارية', type: 'check'},
+  {k: 'unitDone', label: 'وحدة الإسناد مستوفية لقائمة التحقق', type: 'check'}, {k: 'offerSubmitted', label: 'قدّمت عرضاً عبر اعتماد', type: 'check'},
+  {k: 'awarded', label: 'حصلت على ترسية', type: 'check'},
+  {k: 'opportunity', label: 'المنافسة / الفرصة', wide: true}, {k: 'docsLink', label: 'رابط ملف مستندات الجمعية', type: 'url', wide: true}, {k: 'notes', label: 'ملاحظات', type: 'textarea', wide: true}];
+async function saveOrg(o, pid) {
+  const p = proj(o ? o.projectId : pid); if (!p) return;
+  const v = await formModal({title: o ? o.name : 'جمعية جديدة', values: o || {stage: 'registered'}, fields: orgFields()});
+  if (!v) return;
+  const dup = !o && orgsOf(p.id).some(x => x.name.trim() === v.name.trim());
+  if (dup) { toast('هذه الجمعية مسجلة مسبقاً', 'err'); return; }
+  o ? childUpd('orgs', o.id, v, 'حُفظت بيانات الجمعية') : childAdd('orgs', p, v, 'أُضيفت الجمعية');
+}
+async function importOrgs(pid) {
+  const p = proj(pid); if (!p) return;
+  const v = await formModal({title: 'استيراد الجمعيات من جدول التسجيل', submit: 'استيراد', fields: [{k: 'rows', label: 'انسخ الصفوف من Google Sheets أو Excel والصقها هنا', type: 'textarea', wide: true, req: true, hint: 'ترتيب الأعمدة: اسم الجمعية | المجال | المحافظة | اسم الممثل | الجوال | البريد. يُتجاهل صف العناوين والجمعيات المسجلة مسبقاً.'}]});
+  if (!v) return;
+  const have = new Set(orgsOf(p.id).map(o => o.name.trim())), rows = [];
+  v.rows.split(/\r?\n/).forEach(line => {
+    const c = (line.includes('\t') ? line.split('\t') : line.split(',')).map(x => x.trim());
+    if (!c[0] || c[0].includes('@') || /^\d+$/.test(c[0]) || /^(اسم|الاسم|name)/i.test(c[0]) || have.has(c[0])) return;
+    have.add(c[0]);
+    rows.push({name: c[0], field: FIELDS.find(f => (c[1] || '').includes(f)) || (c[1] ? 'أخرى' : ''), city: c[2] || '', contactName: c[3] || '', phone: c[4] || '', email: c[5] || '', stage: 'registered', notes: c[1] && !FIELDS.some(f => c[1].includes(f)) ? 'المجال كما ورد: ' + c[1] : ''});
+  });
+  if (!rows.length) { toast('لم أجد صفوفاً جديدة للاستيراد', 'err'); return; }
+  await run(async () => { for (const r of rows) await B().add('orgs', {...r, projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id}); }, `استُوردت ${rows.length} جمعية`);
+}
+async function saveEvent(e, pid) {
+  const p = proj(e ? e.projectId : pid); if (!p) return;
+  const v = await formModal({title: e ? e.title : 'فعالية جديدة', values: e || {type: 'workshop', status: 'planned', date: todayStr(), minStage: 'accepted'}, fields: [
+    {k: 'title', label: 'العنوان', req: true, wide: true}, {k: 'type', label: 'النوع', type: 'select', options: opts(EVT)},
+    {k: 'phaseId', label: 'المرحلة', type: 'select', empty: 'بدون', options: (p.phases || []).map(x => [x.id, x.name])},
+    {k: 'date', label: 'التاريخ', type: 'date', req: true}, {k: 'presenter', label: 'المقدم'}, {k: 'audience', label: 'الفئة المستهدفة'},
+    {k: 'minStage', label: 'الجمعيات المدعوة', type: 'select', options: ORDER.slice(0, 5).map(st => [st, 'من مرحلة «' + OST[st] + '» فأعلى'])},
+    {k: 'status', label: 'الحالة', type: 'select', options: opts(EVST)},
+    {k: 'invited', label: 'عدد المدعوين / المسجلين', type: 'number'}, {k: 'attended', label: 'عدد الحاضرين', type: 'number'},
+    {k: 'notes', label: 'ملاحظات وتوثيق', type: 'textarea', wide: true}]});
+  if (!v) return;
+  if (+v.attended > +v.invited && +v.invited > 0) { toast('عدد الحاضرين أكبر من المدعوين', 'err'); return; }
+  e ? childUpd('events', e.id, v, 'حُفظت الفعالية') : childAdd('events', p, v, 'أُضيفت الفعالية');
+}
+async function saveInd(i, pid) {
+  const p = proj(i ? i.projectId : pid); if (!p) return;
+  const v = await formModal({title: i ? i.name : 'مؤشر جديد', values: i || {unit: 'n', auto: '', code: String(indsOf(p.id).length + 1)}, fields: [
+    {k: 'code', label: 'الرمز'}, {k: 'name', label: 'المؤشر', req: true}, {k: 'method', label: 'طريقة الرصد', wide: true},
+    {k: 'target', label: 'المستهدف الرقمي', type: 'number', hint: 'اتركه 0 إن كان المستهدف وصفياً'}, {k: 'unit', label: 'الوحدة', type: 'select', options: [['n', 'عدد'], ['pct', 'نسبة %']]},
+    {k: 'targetText', label: 'وصف المستهدف', wide: true},
+    {k: 'auto', label: 'طريقة الحساب', type: 'select', options: [['', 'يدوي'], ...Object.entries(AUTO).map(([k, a]) => [k, 'تلقائي: ' + a[0]])]},
+    {k: 'achieved', label: 'المحقق (للمؤشر اليدوي)', type: 'number'},
+    {k: 'verification', label: 'وسيلة التحقق'}, {k: 'frequency', label: 'دورية المتابعة'}]});
+  if (!v) return;
+  i ? childUpd('indicators', i.id, v, 'حُفظ المؤشر') : childAdd('indicators', p, v, 'أُضيف المؤشر');
+}
+async function saveDel(d, pid) {
+  const p = proj(d ? d.projectId : pid); if (!p) return;
+  const full = canManage(p);
+  const f = [{k: 'status', label: 'الحالة', type: 'select', options: opts(DST)}, {k: 'link', label: 'رابط الملف', type: 'url', wide: true}, {k: 'notes', label: 'ملاحظات', type: 'textarea', wide: true}];
+  if (full) f.unshift({k: 'num', label: 'الرقم'}, {k: 'title', label: 'التقرير', req: true, wide: true}, {k: 'due', label: 'موعد التسليم', type: 'date', req: true}, {k: 'period', label: 'الفترة المغطاة'});
+  const v = await formModal({title: d ? d.title : 'تقرير في الجدول', values: d || {status: 'todo'}, fields: f});
+  if (!v) return;
+  d ? childUpd('deliverables', d.id, v, 'حُفظ') : childAdd('deliverables', p, v, 'أُضيف للجدول');
+}
+async function saveLf(x, pid) {
+  const p = proj(x ? x.projectId : pid); if (!p) return;
+  const v = await formModal({title: x ? 'تعديل صف الإطار المنطقي' : 'صف جديد', values: x || {kind: 'level', order: lfOf(p.id).length + 1}, fields: [
+    {k: 'kind', label: 'النوع', type: 'select', options: [['level', 'مستوى (غاية / نتيجة)'], ['output', 'مخرج']]}, {k: 'order', label: 'الترتيب', type: 'number'},
+    {k: 'level', label: 'المستوى أو رمز المخرج', req: true}, {k: 'change', label: 'وصف التغيير / المخرج', type: 'textarea', wide: true, req: true},
+    {k: 'indicator', label: 'مؤشر التحقق / الأنشطة الرئيسية', type: 'textarea', wide: true}, {k: 'target', label: 'المستهدف'},
+    {k: 'verification', label: 'وسيلة التحقق'}, {k: 'assumptions', label: 'الافتراضات', type: 'textarea', wide: true}]});
+  if (!v) return;
+  x ? childUpd('logframe', x.id, v, 'حُفظ') : childAdd('logframe', p, v, 'أُضيف');
+}
+async function importSeed() {
+  if (!window.PMO_SEED) return;
+  if (!await confirmBox('تحميل بيانات مسرعة الإسناد الحكومي (المراحل والمهام وحزم العمل والمؤشرات والورش وجدول التقارير والإطار المنطقي والإجراءات والمخاطر) إلى قاعدة البيانات؟ ستكون أنت مدير المشروع مبدئياً، وتظهر أسماء المسؤولين نصاً حتى تربطهم بحساباتهم.', 'تحميل')) return;
+  const d = window.PMO_SEED(), nm = id => { const u = d.users.find(x => x.id === id); return u ? 'n:' + u.name : id; };
+  let pid;
+  const ok = await run(async () => {
+    const pr = d.projects[0], {id, ...rest} = pr;
+    pid = await B().add('projects', {...rest, managerId: S.me.id, memberIds: [], createdAt: nowISO(), createdBy: S.me.id});
+    await publishPublic({...rest, id: pid});
+    const idm = {};
+    for (const col of CHILD) for (const x of d[col] || []) {
+      const {id: oid, ...r} = x;
+      ['assigneeId', 'ownerId'].forEach(k => { if (r[k]) r[k] = nm(r[k]); });
+      if (r.meetingId) r.meetingId = idm[r.meetingId] || '';
+      idm[oid] = await B().add(col, {...r, projectId: pid, access: [S.me.id], createdBy: S.me.id, createdAt: nowISO()});
+    }
+  }, 'حُمّلت بيانات المسرعة');
+  if (ok && pid) go('project-' + pid);
+}
+
+
+/* ---------- اللقطات الأسبوعية واتجاه المؤشرات ---------- */
+let snapBusy = false;
+/* إصلاح صلاحيات بيانات المشاريع: يضمن أن كل بند يحمل فريق مشروعه الحالي (يعمل لمدير المكتب فقط) */
+let accBusy = false; const accDone = new Set();
+function syncAccess() {
+  if (accBusy || S.mode !== 'firebase' || !isPMO() || !CHILD.every(c => S.loaded.has(c)) || !S.loaded.has('projects')) return;
+  const ops = [];
+  S.data.projects.forEach(p => { const want = projAccess(p).sort().join(); CHILD.forEach(col => S.data[col].filter(x => x.projectId === p.id && (x.access || []).slice().sort().join() !== want && !accDone.has(col + x.id)).forEach(x => ops.push({col, id: x.id, patch: {access: projAccess(p)}}))); });
+  if (!ops.length) return;
+  accBusy = true; ops.forEach(o => accDone.add(o.col + o.id));
+  B().batchEach(ops).then(n => { if (n.fail) console.warn('access sync: تعذّر تحديث', n.fail); }).finally(() => { accBusy = false; });
+}
+function ensureSnapshots() {
+  if (snapBusy || !S.me || !S.loaded.has('snapshots') || !S.loaded.has('indicators') || !S.loaded.has('tasks')) return;
+  const t0 = todayStr();
+  const due = visibleProjects().filter(p => p.status === 'active' && canManage(p) && !S.data.snapshots.some(x => x.projectId === p.id && diffDays(t0, x.date) < 7));
+  if (!due.length) return;
+  snapBusy = true;
+  Promise.all(due.map(p => { const m = M(p), values = {}; indsOf(p.id).forEach(i => { values[i.id] = indVal(i); });
+    return B().add('snapshots', {projectId: p.id, date: t0, values, actual: Math.round(m.actual), planned: Math.round(m.planned), access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id}); }))
+    .catch(e => console.warn('snapshot', e)).finally(() => { snapBusy = false; });
+}
+function indSeries(i) {
+  const pts = S.data.snapshots.filter(x => x.projectId === i.projectId && x.values && x.values[i.id] != null && x.date < todayStr()).sort((a, b) => a.date.localeCompare(b.date)).map(x => ({d: x.date, v: +x.values[i.id]}));
+  return [...pts, {d: todayStr(), v: indVal(i)}];
+}
+function spark(pts, w = 110, h = 30) {
+  if (pts.length < 2) return `<span class="spark-empty">يظهر الاتجاه بعد أسبوع من المتابعة</span>`;
+  const vs = pts.map(p => p.v), mn = Math.min(...vs), mx = Math.max(...vs), r = mx - mn || 1;
+  const xy = pts.map((p, k) => [w - (k / (pts.length - 1)) * w, h - 3 - ((p.v - mn) / r) * (h - 6)]);
+  const d = xy.map((q, k) => (k ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
+  const last = xy[xy.length - 1];
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path d="${d} L ${last[0]} ${h} L ${w} ${h} Z" class="sa"/><path d="${d}" class="sl"/><circle cx="${last[0]}" cy="${last[1]}" r="3"/></svg>`;
+}
+function ring(p, size = 64) {
+  const r = size / 2 - 6, c = 2 * Math.PI * r, v = p == null ? 0 : clamp(p, 0, 100);
+  const cls = p == null ? 'none' : v >= 100 ? 'full' : v >= 50 ? 'mid' : 'low';
+  return `<svg class="ring ${cls}" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="rb"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="rf" style="--d:${(v / 100 * c).toFixed(1)}" stroke-dasharray="${(v / 100 * c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle">${p == null ? '—' : Math.round(v) + '%'}</text></svg>`;
+}
+function kpiCard(i) {
+  const v = indVal(i), p = indPct(i), pts = indSeries(i), prev = pts.length > 1 ? pts[pts.length - 2].v : null, d = prev == null ? null : v - prev;
+  const tr = d == null ? '' : d > 0 ? `<span class="trend up">▲ ${indFmt(i, d)}</span>` : d < 0 ? `<span class="trend down">▼ ${indFmt(i, -d)}</span>` : `<span class="trend flat">بلا تغير</span>`;
+  return `<button class="kcard" data-act="drill-ind" data-id="${esc(i.id)}" title="اضغط لعرض التفاصيل">${ring(p)}<div class="kc-body"><small>${esc(i.name)}</small><b>${indFmt(i, v)}</b><span>${+i.target > 0 ? 'من ' + indFmt(i, +i.target) : esc(i.targetText || '')}</span></div><div class="kc-foot">${spark(pts)}${tr}</div></button>`;
+}
+const kpiGrid = list => `<div class="kgrid">${list.map(kpiCard).join('')}</div>`;
+
+/* ---------- التفاصيل عند النقر ---------- */
+function showList(title, sub, headers, rows, opts = {}) {
+  S.ui.lastList = {name: title, headers, rows: rows.map(r => r.map(c => typeof c === 'object' && c ? c.x : c))};
+  const cell = c => typeof c === 'object' && c ? c.h : esc(c);
+  openModal(`<h3>${esc(title)}</h3>${sub ? `<p class="muted" style="margin-top:-6px">${esc(sub)}</p>` : ''}
+  ${rows.length ? `<div class="scroll" style="max-height:60vh"><table class="stack"><thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${cell(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : empty(opts.empty || 'لا توجد سجلات')}
+  <div class="mact">${rows.length ? '<button class="btn" data-act="export-last">تصدير Excel</button>' : ''}<button class="btn" data-close>إغلاق</button></div>`, null, true);
+}
+const lnk = (href, t) => ({h: `<a href="#${esc(href)}" data-close>${esc(t)}</a>`, x: t});
+const orgRows = list => list.map(o => { const a = orgAtt(o); return [lnk('org-' + o.id, o.name), o.field || '—', OST[o.stage] || '', a ? pct(a.pct) : '—', o.contactName || '—', o.phone || '—']; });
+const ORG_H = ['الجمعية', 'المجال', 'المرحلة', 'الحضور', 'الممثل', 'الجوال'];
+function drillInd(i) {
+  const pid = i.projectId, k = i.auto, sub = `المحقق ${indFmt(i, indVal(i))}${+i.target > 0 ? ' من ' + indFmt(i, +i.target) : ''} · ${i.method || ''}`;
+  const orgF = {reg: () => true, acc: o => rank(o) >= 1, fdone: o => o.foundationDone || rank(o) >= 3, enb: o => rank(o) >= 3, app: o => rank(o) >= 4, grad: o => rank(o) >= 5, units: o => o.unitDone, sessions: o => o.sessionDone, offers: o => o.offerSubmitted, awards: o => o.awarded};
+  if (orgF[k]) return showList(i.name, sub, ORG_H, orgRows(orgsOf(pid).filter(orgF[k])), {empty: 'لا توجد جمعيات تحقق هذا المؤشر بعد'});
+  if (k === 'ws' || k === 'att') { const ev = eventsOf(pid).filter(e => (k === 'ws' ? e.type === 'workshop' : true) && e.status === 'done'); return showList(i.name, sub, ['الفعالية', 'التاريخ', 'الحاضرون', 'المدعوون', 'الحضور'], ev.map(e => [e.title, fmtD(e.date), num(e.attended), num(e.invited), +e.invited ? pct(+e.attended / +e.invited * 100) : '—']), {empty: 'لم تُسجَّل فعاليات منفذة بعد'}); }
+  if (k === 'reps') return showList(i.name, sub, ['التقرير', 'موعد التسليم', 'الحالة'], delsOf(pid).map(d => [d.title, fmtD(d.due), DST[d.status]]));
+  if (k === 'know' || k === 'ready') { const a = k === 'know' ? ['knowPre', 'knowPost'] : ['readyPre', 'readyPost']; return showList(i.name, sub, ['الجمعية', 'القبلي', 'البعدي', 'التحسن'], orgsOf(pid).filter(o => +o[a[1]] > 0).map(o => [lnk('org-' + o.id, o.name), num(o[a[0]]), num(o[a[1]]), signed(+o[a[1]] - +o[a[0]])]), {empty: 'لم تُدخل درجات القياس بعد'}); }
+  return showList(i.name, sub, ['التاريخ', 'القيمة'], indSeries(i).reverse().map(x => [fmtD(x.d), indFmt(i, x.v)]));
+}
+function drillDash(k) {
+  const t0 = todayStr();
+  if (k === 'overdue') return showList('المهام المتأخرة', '', ['المهمة', 'المشروع', 'المسؤول', 'الاستحقاق', 'التأخير'], vis('tasks').filter(t => t.status !== 'done' && t.dueDate && t.dueDate < t0).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).map(t => [t.title, (proj(t.projectId) || {}).name, userName(t.assigneeId), fmtD(t.dueDate), diffDays(t0, t.dueDate) + ' يوم']));
+  if (k === 'acts') return showList('الإجراءات المفتوحة', '', ['الإجراء', 'المسؤول', 'الاستحقاق', 'المصدر'], vis('actions').filter(a => a.status !== 'done').sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate))).map(a => [a.title, userName(a.ownerId), {h: `<span class="${a.dueDate && a.dueDate < t0 ? 'c-red' : ''}">${fmtD(a.dueDate)}</span>`, x: fmtD(a.dueDate)}, a.source || '—']));
+  if (k === 'risks') return showList('المخاطر والقضايا المفتوحة', '', ['النوع', 'العنوان', 'الدرجة', 'المسؤول', 'خطة المعالجة'], vis('risks').filter(r => r.status !== 'closed').sort((a, b) => score(b) - score(a)).map(r => [RTYPE[r.type], r.title, score(r), userName(r.ownerId), r.mitigation || 'لا توجد']));
+  if (k === 'upcoming') return showList('الاستحقاقات خلال 14 يوماً', '', ['التاريخ', 'النوع', 'البند', 'المسؤول'], upcoming(null, 14).map(x => [fmtD(x.d), x.kind, x.t, x.who || '—']));
+  if (k === 'progress') { const ps = visibleProjects().filter(p => p.status === 'active'); return showList('الإنجاز حسب المشروع', '', ['المشروع', 'الفعلي', 'المخطط', 'الانحراف'], ps.map(p => { const m = M(p); return [p.name, pct(m.actual), pct(m.planned), signed(m.sv)]; })); }
+}
+
+/* ---------- استيراد المشاريع من Excel ---------- */
+const IMPH = {
+  p: {name: ['اسم المشروع', 'المشروع', 'الاسم', 'name'], code: ['رمز المشروع', 'الرمز', 'code'], manager: ['مدير المشروع', 'المدير', 'manager'], sponsor: ['الجهة الراعية', 'الجهة الممولة', 'الجهة الراعية / الممولة', 'sponsor'], startDate: ['تاريخ البداية', 'البداية', 'start'], endDate: ['تاريخ النهاية', 'النهاية', 'end'], budget: ['الميزانية', 'budget'], spent: ['المصروف', 'spent'], status: ['الحالة', 'status'], priority: ['الأولوية', 'priority'], description: ['الوصف', 'الوصف والأهداف', 'description'], link: ['رابط المستندات', 'رابط مجلد المستندات', 'الرابط', 'link']},
+  ph: {project: ['رمز المشروع', 'المشروع', 'اسم المشروع'], name: ['اسم المرحلة', 'المرحلة', 'phase'], start: ['تاريخ البداية', 'البداية', 'start'], end: ['تاريخ النهاية', 'النهاية', 'end']},
+  t: {project: ['رمز المشروع', 'المشروع', 'اسم المشروع'], phase: ['المرحلة', 'اسم المرحلة', 'phase'], title: ['المهمة', 'اسم المهمة', 'العنوان', 'task'], assignee: ['المسؤول', 'المسؤول (البريد أو الاسم)', 'assignee'], startDate: ['تاريخ البداية', 'البداية', 'start'], dueDate: ['تاريخ الاستحقاق', 'الاستحقاق', 'تاريخ النهاية', 'النهاية', 'due'], status: ['الحالة', 'status'], progress: ['نسبة الإنجاز', 'الإنجاز', 'progress'], weight: ['الوزن', 'weight'], milestone: ['معلم', 'معلم؟', 'milestone'], note: ['ملاحظات', 'ملاحظة', 'note']}
+};
+const IMP_TPL = {
+  'المشاريع': [['اسم المشروع', 'رمز المشروع', 'مدير المشروع', 'الجهة الراعية', 'تاريخ البداية', 'تاريخ النهاية', 'الميزانية', 'المصروف', 'الحالة', 'الأولوية', 'الوصف', 'رابط المستندات'], ['مسرعة جمعيات منطقة جازان', 'ACC-JZN-01', 'name@example.com', 'صندوق دعم الجمعيات', '2027-01-03', '2027-06-30', 250000, 0, 'نشط', 'عالية', 'وصف مختصر للمشروع وأهدافه', '']],
+  'المراحل': [['رمز المشروع', 'اسم المرحلة', 'تاريخ البداية', 'تاريخ النهاية'], ['ACC-JZN-01', 'التهيئة والإعداد', '2027-01-03', '2027-01-20'], ['ACC-JZN-01', 'التسجيل والقبول', '2027-01-21', '2027-02-15']],
+  'المهام': [['رمز المشروع', 'المرحلة', 'المهمة', 'المسؤول', 'تاريخ البداية', 'تاريخ الاستحقاق', 'الحالة', 'نسبة الإنجاز', 'الوزن', 'معلم', 'ملاحظات'], ['ACC-JZN-01', 'التهيئة والإعداد', 'اعتماد خطة التنفيذ', 'name@example.com', '2027-01-03', '2027-01-08', 'لم تبدأ', 0, 1, 'لا', ''], ['ACC-JZN-01', 'التسجيل والقبول', 'إغلاق التسجيل واعتماد القائمة', 'اسم الشخص', '2027-02-10', '2027-02-15', 'لم تبدأ', 0, 1, 'نعم', '']],
+  'تعليمات': [['التعليمات'], ['ورقة «المشاريع» إلزامية، و«المراحل» و«المهام» اختياريتان.'], ['اربط المراحل والمهام بمشروعها عن طريق «رمز المشروع» (أو اسمه إن لم يكن له رمز).'], ['اربط المهمة بمرحلتها بكتابة اسم المرحلة كما هو في ورقة «المراحل».'], ['مدير المشروع والمسؤول: اكتب البريد المسجل في النظام ليرتبط بحسابه، أو اكتب الاسم فيظهر نصاً حتى تربطه.'], ['التواريخ بصيغة 2027-01-31 أو 31/01/2027.'], ['الحالة للمشروع: نشط، متوقف، مكتمل، ملغى. وللمهمة: لم تبدأ، قيد التنفيذ، متعثرة، مكتملة.'], ['الأولوية: عالية، متوسطة، منخفضة. «معلم»: نعم أو لا.'], ['يُتجاهل أي مشروع رمزه موجود مسبقاً في النظام.'], ['احذف صفوف الأمثلة قبل الرفع.']]
+};
+async function impTemplate() {
+  try {
+    const X = await loadXlsx(), wb = X.utils.book_new(); wb.Workbook = {Views: [{RTL: true}]};
+    Object.entries(IMP_TPL).forEach(([n, rows]) => { const ws = X.utils.aoa_to_sheet(rows); ws['!cols'] = rows[0].map((h, k) => ({wch: Math.min(70, Math.max(14, ...rows.map(r => String(r[k] ?? '').length + 2)))})); X.utils.book_append_sheet(wb, ws, n); });
+    X.writeFile(wb, 'قالب استيراد المشاريع.xlsx');
+  } catch (e) { toast('تعذّر تحميل مكتبة Excel. تحقق من الاتصال وحاول مجدداً', 'err'); }
+}
+const impNorm = s => String(s ?? '').replace(/[‏‎*:]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+function impDate(v) {
+  if (v == null || v === '') return '';
+  if (v instanceof Date && !isNaN(v)) return dstr(new Date(v.getFullYear(), v.getMonth(), v.getDate() + (v.getHours() >= 12 ? 1 : 0)));
+  if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000); return dstr(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); }
+  const s = String(v).trim().replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/); if (m) return `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`;
+  return null;
+}
+const impNum = v => { if (v == null || v === '') return 0; const n = Number(String(v).replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[,%\s]|ر\.?س/g, '')); return isNaN(n) ? 0 : n; };
+const impMap = (map, v, def) => { const s = impNorm(v); if (!s) return def; const e = Object.entries(map).find(([k, l]) => impNorm(l) === s || k === s); return e ? e[0] : def; };
+function impPerson(v) {
+  const s = String(v ?? '').trim(); if (!s) return {id: ''};
+  const u = S.data.users.find(x => impNorm(x.email) === impNorm(s) || impNorm(x.name) === impNorm(s));
+  return u ? {id: u.id, real: true} : {id: s.includes('@') ? '' : 'n:' + s, miss: s};
+}
+function impSheet(X, wb, names, fields) {
+  const n = wb.SheetNames.find(x => names.some(y => impNorm(x).includes(impNorm(y))));
+  if (!n) return null;
+  const rows = X.utils.sheet_to_json(wb.Sheets[n], {header: 1, raw: true, defval: ''}).filter(r => r.some(c => String(c).trim() !== ''));
+  if (!rows.length) return [];
+  const hi = rows.findIndex(r => r.some(c => Object.values(fields).flat().some(a => impNorm(a) === impNorm(c))));
+  if (hi < 0) return [];
+  const H = rows[hi].map(impNorm), col = {};
+  Object.entries(fields).forEach(([k, al]) => { const i = H.findIndex(h => al.some(a => impNorm(a) === h)); if (i >= 0) col[k] = i; });
+  return rows.slice(hi + 1).map((r, i) => { const o = {_row: hi + i + 2}; Object.entries(col).forEach(([k, j]) => { o[k] = r[j]; }); return o; });
+}
+function impParse(X, wb) {
+  const issues = [], warn = (sheet, row, t) => issues.push({sheet, row, t});
+  let pr = impSheet(X, wb, ['المشاريع', 'projects'], IMPH.p);
+  if (pr === null) pr = impSheet(X, {SheetNames: [wb.SheetNames[0]], Sheets: wb.Sheets}, [wb.SheetNames[0]], IMPH.p) || [];
+  const phs = impSheet(X, wb, ['المراحل', 'phases'], IMPH.ph) || [], tks = impSheet(X, wb, ['المهام', 'tasks'], IMPH.t) || [];
+  const codes = new Set(S.data.projects.map(p => impNorm(p.code)).filter(Boolean)), names = new Set(S.data.projects.map(p => impNorm(p.name)));
+  const out = [], key = new Map();
+  pr.forEach(r => {
+    const name = String(r.name ?? '').trim(); if (!name) return;
+    const code = String(r.code ?? '').trim();
+    if ((code && codes.has(impNorm(code))) || (!code && names.has(impNorm(name)))) { warn('المشاريع', r._row, `«${name}» موجود مسبقاً في النظام، فسيُتجاهل`); return; }
+    const s = impDate(r.startDate), e = impDate(r.endDate);
+    if (!s || !e) { warn('المشاريع', r._row, `«${name}»: تاريخ البداية أو النهاية ${s === null || e === null ? 'بصيغة غير مفهومة' : 'ناقص'}، فسيُتجاهل`); return; }
+    if (e < s) { warn('المشاريع', r._row, `«${name}»: تاريخ النهاية قبل البداية، فسيُتجاهل`); return; }
+    const mg = impPerson(r.manager);
+    if (r.manager && !mg.real) warn('المشاريع', r._row, `«${name}»: لم أجد «${r.manager}» بين المستخدمين، فستكون أنت مدير المشروع مبدئياً`);
+    const p = {name, code, managerId: mg.real ? mg.id : S.me.id, sponsor: String(r.sponsor ?? '').trim(), startDate: s, endDate: e, budget: impNum(r.budget), spent: impNum(r.spent), status: impMap(PST, r.status, 'active'), priority: impMap(PRI, r.priority, 'medium'), phase: 'init', description: String(r.description ?? '').trim(), link: String(r.link ?? '').trim(), phases: [], tasks: [], memberIds: []};
+    out.push(p); key.set(impNorm(code), p); key.set(impNorm(name), p);
+  });
+  const find = v => key.get(impNorm(v)) || (out.length === 1 && !String(v ?? '').trim() ? out[0] : null);
+  phs.forEach(r => {
+    const nm = String(r.name ?? '').trim(); if (!nm) return;
+    const p = find(r.project); if (!p) { warn('المراحل', r._row, `المرحلة «${nm}»: لم أجد مشروعها «${r.project || '—'}» في ورقة المشاريع`); return; }
+    const s = impDate(r.start), e = impDate(r.end);
+    if (!s || !e) { warn('المراحل', r._row, `المرحلة «${nm}»: تاريخ ناقص أو غير مفهوم، فستُتجاهل`); return; }
+    p.phases.push({id: uid(), name: nm, start: s, end: e < s ? s : e});
+  });
+  tks.forEach(r => {
+    const title = String(r.title ?? '').trim(); if (!title) return;
+    const p = find(r.project); if (!p) { warn('المهام', r._row, `المهمة «${title}»: لم أجد مشروعها «${r.project || '—'}»`); return; }
+    const ph = String(r.phase ?? '').trim(), phx = ph ? p.phases.find(x => impNorm(x.name) === impNorm(ph)) : null;
+    if (ph && !phx) warn('المهام', r._row, `المهمة «${title}»: المرحلة «${ph}» غير موجودة في ورقة المراحل، فستُضاف بدون مرحلة`);
+    const s = impDate(r.startDate), d = impDate(r.dueDate);
+    if (s === null || d === null) warn('المهام', r._row, `المهمة «${title}»: تاريخ بصيغة غير مفهومة، فسيُترك فارغاً`);
+    const as = impPerson(r.assignee);
+    if (as.miss) warn('المهام', r._row, `المهمة «${title}»: «${as.miss}» ليس مستخدماً في النظام، ${as.id ? 'فسيظهر اسمه نصاً' : 'فستبقى بلا مسؤول'}`);
+    if (as.real && as.id !== p.managerId && !p.memberIds.includes(as.id)) p.memberIds.push(as.id);
+    const st = impMap(TST, r.status, 'todo'), pg = st === 'done' ? 100 : clamp(impNum(r.progress) <= 1 && String(r.progress).includes('.') ? impNum(r.progress) * 100 : impNum(r.progress), 0, 100);
+    p.tasks.push({title, phaseId: phx ? phx.id : '', assigneeId: as.id, startDate: s || '', dueDate: d || s || '', status: st, progress: pg, weight: impNum(r.weight) || 1, milestone: /^(نعم|y|yes|1|true|✓|x)$/i.test(String(r.milestone ?? '').trim()), note: String(r.note ?? '').trim(), completedAt: st === 'done' ? (d || todayStr()) : null});
+  });
+  return {projects: out, issues};
+}
+const projCount = n => n === 1 ? 'المشروع' : n === 2 ? 'المشروعين' : n <= 10 ? n + ' مشاريع' : n + ' مشروعاً';
+async function importProjects() {
+  openModal(`<h3>استيراد مشاريع من Excel</h3>
+  <ol class="imp-steps"><li>نزّل القالب وعبّئ ورقة «المشاريع»، ويمكنك إضافة «المراحل» و«المهام» لكل مشروع.</li><li>ارفع الملف، وراجع المعاينة قبل الإضافة.</li></ol>
+  <div class="tools" style="margin:6px 0 14px"><button class="btn" id="imp-tpl" type="button">${icon('download')}تنزيل القالب</button></div>
+  <label class="imp-drop" id="imp-drop">${icon('upload', 'big')}<b>اختر ملف Excel أو اسحبه هنا</b><small class="muted">‎.xlsx أو ‎.xls أو ‎.csv</small><input type="file" id="imp-f" accept=".xlsx,.xls,.csv"></label>
+  <div id="imp-prev" aria-live="polite"></div>
+  <div class="mact"><button class="btn pri" id="imp-go" disabled>إضافة المشاريع</button><button class="btn" data-close>إلغاء</button></div>`, null, true);
+  let parsed = null;
+  $('#imp-tpl').onclick = impTemplate;
+  const drop = $('#imp-drop');
+  ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) read(e.dataTransfer.files[0]); });
+  $('#imp-f').onchange = e => { if (e.target.files[0]) read(e.target.files[0]); };
+  async function read(f) {
+    const pv = $('#imp-prev'); pv.innerHTML = '<p class="muted">جارٍ قراءة الملف…</p>'; $('#imp-go').disabled = true; parsed = null;
+    try {
+      const X = await loadXlsx(), wb = X.read(await f.arrayBuffer(), {type: 'array', cellDates: true});
+      parsed = impParse(X, wb);
+    } catch (e) { console.error(e); pv.innerHTML = `<p class="c-red">تعذّرت قراءة الملف. تأكد أنه ملف Excel سليم.</p>`; return; }
+    const ps = parsed.projects, nT = ps.reduce((a, p) => a + p.tasks.length, 0), nP = ps.reduce((a, p) => a + p.phases.length, 0);
+    pv.innerHTML = `<div class="imp-sum"><span><b>${ps.length}</b> مشروع</span><span><b>${nP}</b> مرحلة</span><span><b>${nT}</b> مهمة</span></div>
+    ${ps.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المشروع</th><th>المدير</th><th>الفترة</th><th>المراحل</th><th>المهام</th><th>الحالة</th></tr></thead><tbody>${ps.map(p => `<tr><td><b>${esc(p.name)}</b>${p.code ? `<br><small class="muted">${esc(p.code)}</small>` : ''}</td><td>${esc(userName(p.managerId))}</td><td class="n">${fmtD(p.startDate)} –<br>${fmtD(p.endDate)}</td><td class="n">${p.phases.length}</td><td class="n">${p.tasks.length}</td><td>${esc(PST[p.status])}</td></tr>`).join('')}</tbody></table></div>` : '<p class="c-red">لم أجد مشاريع جديدة صالحة للإضافة في الملف.</p>'}
+    ${parsed.issues.length ? `<details class="imp-iss"${ps.length ? '' : ' open'}><summary>${icon('info', 'sm')}ملاحظات على الملف (${parsed.issues.length})</summary><ul>${parsed.issues.map(x => `<li><small class="muted">ورقة ${esc(x.sheet)} · صف ${x.row}</small> ${esc(x.t)}</li>`).join('')}</ul></details>` : ''}`;
+    const go = $('#imp-go'); go.disabled = !ps.length; go.textContent = ps.length ? `إضافة ${projCount(ps.length)}` : 'إضافة المشاريع';
+  }
+  $('#imp-go').onclick = async () => {
+    if (!parsed || !parsed.projects.length) return;
+    const ps = parsed.projects; let first = null, done = 0;
+    closeModal();
+    const ok = await run(async () => {
+      for (const p of ps) {
+        const {tasks, ...rec} = p;
+        const id = await B().add('projects', {...rec, regOpen: false, createdAt: nowISO(), createdBy: S.me.id});
+        first = first || id;
+        const acc = projAccess(rec);
+        for (const t of tasks) await B().add('tasks', {...t, projectId: id, access: acc, createdAt: nowISO(), createdBy: S.me.id});
+        try { await publishPublic({...rec, id}); } catch (e) { console.warn('public', e); }
+        done++;
+      }
+    }, `أُضيف ${projCount(ps.length)} ${ps.length === 1 ? 'بمراحله ومهامه' : 'بمراحلها ومهامها'}`);
+    if (!ok && done) toast(`أُضيف ${done} من ${ps.length} قبل حدوث الخطأ`, 'err');
+    if (ok && first) go(ps.length === 1 ? 'project-' + first : 'projects');
+  };
+}
+
+/* ---------- التصدير والطباعة ---------- */
+let xlsxP = null;
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!xlsxP) xlsxP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = () => res(window.XLSX); sc.onerror = () => { xlsxP = null; rej(new Error('xlsx')); }; document.head.appendChild(sc); });
+  return xlsxP;
+}
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+async function exportXlsx(name, headers, rows) {
+  const fname = `${name} ${todayStr()}`.replace(/[\\/:*?"<>|]/g, '-');
+  try {
+    const X = await loadXlsx();
+    const ws = X.utils.aoa_to_sheet([headers, ...rows]);
+    ws['!cols'] = headers.map((h, k) => ({wch: Math.min(60, Math.max(10, ...[h, ...rows.map(r => r[k])].map(v => String(v ?? '').length + 2)))}));
+    const wb = X.utils.book_new(); wb.Workbook = {Views: [{RTL: true}]};
+    X.utils.book_append_sheet(wb, ws, name.slice(0, 31).replace(/[\\/?*[\]:]/g, ' '));
+    X.writeFile(wb, fname + '.xlsx');
+    toast('صُدّر ملف Excel');
+  } catch (e) {
+    try {
+      const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      download(new Blob(['﻿' + [headers, ...rows].map(r => r.map(q).join(',')).join('\r\n')], {type: 'text/csv;charset=utf-8'}), fname + '.csv');
+      toast('صُدّر الملف بصيغة CSV ويفتح في Excel');
+    } catch (e2) { toast('التصدير غير متاح في هذه المعاينة، ويعمل بعد نشر النظام', 'err'); }
+  }
+}
+const yes = v => v ? 'نعم' : '';
+const EXP = {
+  tasks: pid => ['المهام', ['المشروع', 'المرحلة', 'المهمة', 'المسؤول', 'البداية', 'الاستحقاق', 'الحالة', 'الإنجاز %', 'معلم', 'ملاحظات'],
+    vis('tasks').filter(t => !pid || t.projectId === pid).map(t => { const p = proj(t.projectId) || {}; return [p.name, ((p.phases || []).find(x => x.id === t.phaseId) || {}).name || '', t.title, userName(t.assigneeId), t.startDate || '', t.dueDate || '', TST[t.status], t.status === 'done' ? 100 : +t.progress || 0, yes(t.milestone), t.note || '']; })],
+  orgs: pid => ['الجمعيات المستفيدة', ['الجمعية', 'المجال', 'أولوية', 'المحافظة', 'الممثل', 'الجوال', 'البريد', 'المرحلة', 'الحضور %', 'معرفي قبلي', 'معرفي بعدي', 'جاهزية قبلي', 'جاهزية بعدي', 'أتمت التأسيس', 'الجلسة', 'الوحدة', 'قدمت عرضاً', 'ترسية', 'المنافسة', 'ملاحظات'],
+    orgsOf(pid).map(o => { const a = orgAtt(o); return [o.name, o.field || '', yes(PRIORITY_FIELDS.includes(o.field)), o.city || '', o.contactName || '', o.phone || '', o.email || '', OST[o.stage], a ? Math.round(a.pct) : '', o.knowPre || '', o.knowPost || '', o.readyPre || '', o.readyPost || '', yes(o.foundationDone || rank(o) >= 3), yes(o.sessionDone), yes(o.unitDone), yes(o.offerSubmitted), yes(o.awarded), o.opportunity || '', o.notes || '']; })],
+  actions: pid => ['الإجراءات', ['الإجراء', 'المشروع', 'المسؤول', 'الاستحقاق', 'الحالة', 'المصدر', 'ملاحظات'], vis('actions').filter(a => !pid || a.projectId === pid).map(a => [a.title, (proj(a.projectId) || {}).name, userName(a.ownerId), a.dueDate || '', AST[a.status], a.source || '', a.note || ''])],
+  risks: pid => ['المخاطر والقضايا', ['النوع', 'العنوان', 'المشروع', 'الاحتمال', 'الأثر', 'الدرجة', 'المسؤول', 'خطة المعالجة', 'الحالة'], vis('risks').filter(r => !pid || r.projectId === pid).map(r => [RTYPE[r.type], r.title, (proj(r.projectId) || {}).name, r.probability, r.impact, score(r), userName(r.ownerId), r.mitigation || '', RST[r.status]])],
+  indicators: pid => ['المؤشرات', ['الرمز', 'المؤشر', 'طريقة الرصد', 'المستهدف', 'وصف المستهدف', 'المحقق', 'نسبة الإنجاز %', 'وسيلة التحقق', 'الدورية'], indsOf(pid).sort((a, b) => (+a.code || 0) - (+b.code || 0)).map(i => [i.code, i.name, i.method || '', +i.target || '', i.targetText || '', indVal(i), indPct(i) == null ? '' : Math.round(indPct(i)), i.verification || '', i.frequency || ''])],
+  events: pid => ['الورش والاستضافات', ['الفعالية', 'النوع', 'التاريخ', 'المقدم', 'الحالة', 'المدعوون', 'الحاضرون', 'الحضور %'], eventsOf(pid).sort((a, b) => String(a.date).localeCompare(String(b.date))).map(e => [e.title, EVT[e.type], e.date, e.presenter || '', EVST[e.status], +e.invited || 0, +e.attended || 0, +e.invited ? Math.round(+e.attended / +e.invited * 100) : ''])],
+  logs: pid => ['سجل التغييرات', ['الوقت', 'المستخدم', 'العملية', 'النوع', 'العنصر', 'التغييرات'], S.data.logs.filter(l => !pid || l.projectId === pid).map(l => [l.at ? new Date(l.at).toLocaleString('en-GB') : '', l.byName || userName(l.by), LOGK[l.kind], COLL[l.col] || l.col, l.title || '', (l.changes || []).map(c => `${KEYL[c.k] || c.k}: ${c.from} ← ${c.to}`).join(' | ')])]
+};
+const LOGK = {create: 'إضافة', update: 'تعديل', delete: 'حذف'};
+function runExport(k, pid) { const [name, h, rows] = EXP[k](pid); const p = proj(pid); exportXlsx(p ? `${name} - ${p.code || p.name}` : name, h, rows); }
+
+
+/* ---------- الحضور والانتقال بين المراحل ---------- */
+function orgAtt(o) {
+  const ev = S.data.events.filter(e => e.projectId === o.projectId && e.status === 'done' && (e.roster || []).includes(o.id));
+  if (!ev.length) return null;
+  const a = ev.filter(e => (e.attendees || []).includes(o.id)).length;
+  return {n: ev.length, a, pct: a / ev.length * 100};
+}
+const ATT_MIN = () => CFG.attendanceMin || 80;
+function attendance(e) {
+  const p = proj(e.projectId); if (!p) return;
+  const min = ORDER.indexOf(e.minStage || 'accepted');
+  const roster = new Set(e.roster || []);
+  const list = orgsOf(p.id).filter(o => roster.has(o.id) || (rank(o) >= min && o.stage !== 'excluded')).sort(byName);
+  if (!list.length) { toast(`لا توجد جمعيات في مرحلة «${OST[e.minStage || 'accepted']}» أو بعدها لتسجيل حضورها`, 'err'); return; }
+  const att = new Set(e.attendees || []);
+  openModal(`<form id="attf"><h3>سجل الحضور: ${esc(e.title)}</h3><p class="muted" style="margin-top:-6px">${fmtD(e.date)} · الجمعيات المدعوة: من مرحلة «${esc(OST[e.minStage || 'accepted'])}» فأعلى. حدّد الجمعيات التي حضرت.</p>
+  <div class="tools" style="margin-bottom:10px"><button type="button" class="btn sm" data-act="att-all">تحديد الكل</button><button type="button" class="btn sm" data-act="att-none">إلغاء التحديد</button><span class="muted" id="att-c"></span></div>
+  <div class="attlist">${list.map(o => `<label><input type="checkbox" value="${esc(o.id)}"${att.has(o.id) ? ' checked' : ''}> <span><b>${esc(o.name)}</b><small>${esc(o.field || '')} · ${esc(OST[o.stage])}</small></span></label>`).join('')}</div>
+  <div class="mact"><button class="btn pri" type="submit">حفظ الحضور واعتماد التنفيذ</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`, null, true);
+  const cnt = () => { const n = $$('#attf .attlist input:checked').length; $('#att-c').textContent = `حضر ${n} من ${list.length} (${pct(n / list.length * 100)})`; };
+  cnt(); $('#attf').addEventListener('change', cnt);
+  $('#attf').onsubmit = ev => {
+    ev.preventDefault();
+    const attendees = $$('#attf .attlist input:checked').map(i => i.value);
+    closeModal();
+    run(async () => {
+      await B().update('events', e.id, {roster: list.map(o => o.id), attendees, invited: list.length, attended: attendees.length, status: 'done', updatedAt: nowISO(), updatedBy: S.me.id});
+      const evs = S.data.events.filter(x => x.projectId === p.id && x.status === 'done' && x.id !== e.id).concat([{...e, status: 'done', roster: list.map(o => o.id), attendees}]);
+      for (const o of list) { const mine = evs.filter(x => (x.roster || []).includes(o.id)), a = mine.filter(x => (x.attendees || []).includes(o.id)).length; if (o.attN !== mine.length || o.attA !== a) await B().update('orgs', o.id, {attN: mine.length, attA: a}); }
+    }, 'حُفظ سجل الحضور');
+  };
+}
+function promote(pid) {
+  const p = proj(pid); if (!p) return;
+  const stages = ORDER.slice(0, -1).filter(st => orgsOf(pid).some(o => o.stage === st));
+  if (!stages.length) { toast('لا توجد جمعيات يمكن نقلها', 'err'); return; }
+  const from = S.ui.promFrom && stages.includes(S.ui.promFrom) ? S.ui.promFrom : stages[stages.length - 1];
+  const to = ORDER[ORDER.indexOf(from) + 1], list = orgsOf(pid).filter(o => o.stage === from).sort(byName);
+  openModal(`<form id="prf"><h3>اعتماد انتقال الجمعيات</h3>
+  <div class="fgrid"><label>من مرحلة<select id="pr-from">${stages.map(st => `<option value="${st}"${st === from ? ' selected' : ''}>${OST[st]} (${orgsOf(pid).filter(o => o.stage === st).length})</option>`).join('')}</select></label><label>إلى مرحلة<input value="${esc(OST[to])}" disabled></label></div>
+  <p class="muted">حُددت مسبقاً الجمعيات التي بلغ حضورها ${ATT_MIN()}% فأكثر، وفق قاعدة «الانتقال بالحضور وحده». راجع التحديد قبل الاعتماد.</p>
+  <div class="attlist">${list.map(o => { const a = orgAtt(o), ok = a && a.pct >= ATT_MIN(); return `<label><input type="checkbox" value="${esc(o.id)}"${ok ? ' checked' : ''}> <span><b>${esc(o.name)}</b><small>${a ? `الحضور ${pct(a.pct)} (${a.a} من ${a.n})` : 'لا يوجد سجل حضور'}</small></span>${a ? `<em class="${ok ? 'c-green' : 'c-red'}">${ok ? 'مؤهلة' : 'دون الحد'}</em>` : ''}</label>`; }).join('')}</div>
+  <div class="mact"><button class="btn pri" type="submit">نقل المحددة إلى «${esc(OST[to])}»</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`, null, true);
+  $('#pr-from').onchange = ev => { S.ui.promFrom = ev.target.value; closeModal(); promote(pid); };
+  $('#prf').onsubmit = async ev => {
+    ev.preventDefault();
+    const ids = $$('#prf .attlist input:checked').map(i => i.value);
+    if (!ids.length) { toast('لم تحدد أي جمعية', 'err'); return; }
+    closeModal();
+    await run(async () => { for (const id of ids) await B().update('orgs', id, {stage: to, ...(from === 'foundation' ? {foundationDone: true} : {}), updatedAt: nowISO(), updatedBy: S.me.id}); }, `نُقلت ${ids.length} جمعية إلى «${OST[to]}»`);
+  };
+}
+
+/* ---------- إدخال درجات القياس ---------- */
+function scoresGrid(pid) {
+  const list = orgsOf(pid).filter(o => rank(o) >= 1).sort(byName);
+  if (!list.length) { toast('أدخل الدرجات بعد قبول الجمعيات', 'err'); return; }
+  const K = [['knowPre', 'معرفي قبلي'], ['knowPost', 'معرفي بعدي'], ['readyPre', 'جاهزية قبلي'], ['readyPost', 'جاهزية بعدي']];
+  openModal(`<form id="scf"><h3>إدخال درجات القياس</h3><p class="muted" style="margin-top:-6px">اكتب الدرجات مباشرة، وانتقل بين الخانات بزر Tab. تُحفظ الخانات التي تغيرت فقط.</p>
+  <div class="scroll" style="max-height:60vh"><table class="scores"><thead><tr><th>الجمعية</th>${K.map(k => `<th>${k[1]}</th>`).join('')}</tr></thead><tbody>
+  ${list.map(o => `<tr><td><b>${esc(o.name)}</b><br><small class="muted">${esc(OST[o.stage])}</small></td>${K.map(([k]) => `<td><input type="number" inputmode="decimal" step="any" min="0" data-o="${esc(o.id)}" data-k="${k}" value="${o[k] === '' || o[k] == null || (+o[k] === 0 && !String(o[k]).length) ? '' : esc(o[k])}" aria-label="${esc(o.name)}"></td>`).join('')}</tr>`).join('')}
+  </tbody></table></div><div class="mact"><button class="btn pri" type="submit">حفظ الدرجات</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`, null, true);
+  $('#scf').onsubmit = async ev => {
+    ev.preventDefault();
+    const ch = {};
+    $$('#scf input[data-o]').forEach(inp => { const o = list.find(x => x.id === inp.dataset.o), v = inp.value === '' ? '' : Number(inp.value); if (String(o[inp.dataset.k] ?? '') !== String(v)) (ch[o.id] = ch[o.id] || {})[inp.dataset.k] = v; });
+    const ids = Object.keys(ch);
+    closeModal();
+    if (!ids.length) { toast('لا توجد تغييرات'); return; }
+    await run(async () => { for (const id of ids) await B().update('orgs', id, {...ch[id], updatedAt: nowISO(), updatedBy: S.me.id}); }, `حُفظت درجات ${ids.length} جمعية`);
+  };
+}
+function scoresPanel(pid) {
+  const os = orgsOf(pid), g = (a, b) => { const m = os.filter(o => +o[b] > 0 && o[a] !== '' && o[a] != null); return {n: m.length, pre: avg(m.map(o => +o[a])), post: avg(m.map(o => +o[b]))}; };
+  const kn = g('knowPre', 'knowPost'), rd = g('readyPre', 'readyPost');
+  if (!kn.n && !rd.n) return '';
+  const mx = Math.max(100, kn.pre || 0, kn.post || 0, rd.pre || 0, rd.post || 0);
+  const grp = (t, x) => x.n ? `<div class="pp"><b>${t}</b><div class="pp-row"><span>القبلي</span><div class="bar"><i style="width:${x.pre / mx * 100}%;background:var(--gray)"></i></div><span>${num(x.pre)}</span></div><div class="pp-row"><span>البعدي</span><div class="bar"><i style="width:${x.post / mx * 100}%"></i></div><span>${num(x.post)}</span></div><small class="muted">متوسط ${x.n} جمعية · التحسن ${signed(x.post - x.pre)} نقطة</small></div>` : '';
+  return `<section class="panel"><h2>نتائج القياس القبلي والبعدي</h2>${grp('القياس المعرفي', kn)}${grp('مقياس الجاهزية', rd)}</section>`;
+}
+
+/* ---------- الملف الشامل للجمعية ---------- */
+function orgView(id) {
+  const o = S.data.orgs.find(x => x.id === id), p = o && visibleProjects().find(x => x.id === o.projectId);
+  if (!o || !p) return `<div class="panel">${empty('الجمعية غير موجودة أو ليست لديك صلاحية عليها')}</div>`;
+  const a = orgAtt(o), r = rank(o), work = canWork(p);
+  const evs = S.data.events.filter(e => e.projectId === p.id && e.status === 'done' && (e.roster || []).includes(o.id)).sort((x, y) => String(x.date).localeCompare(String(y.date)));
+  const pair = (t, pre, post) => { const has = +post > 0 || +pre > 0; const mx = Math.max(100, +pre || 0, +post || 0); return `<div class="pp"><b>${t}</b>${has ? `<div class="pp-row"><span>القبلي</span><div class="bar"><i style="width:${(+pre || 0) / mx * 100}%;background:var(--gray)"></i></div><span>${pre === '' || pre == null ? '—' : num(pre)}</span></div><div class="pp-row"><span>البعدي</span><div class="bar"><i style="width:${(+post || 0) / mx * 100}%"></i></div><span>${+post > 0 ? num(post) : '—'}</span></div>${+post > 0 && pre !== '' && pre != null ? `<small class="muted">التحسن ${signed(+post - +pre)} نقطة</small>` : ''}` : '<small class="muted">لم تُدخل درجات بعد</small>'}</div>`; };
+  const flags = [['foundationDone', 'أتمت ورش التأسيس', o.foundationDone || r >= 3], ['sessionDone', 'نُفذت الجلسة الاستشارية'], ['unitDone', 'وحدة الإسناد مستوفية'], ['offerSubmitted', 'قدّمت عرضاً عبر اعتماد'], ['awarded', 'حصلت على ترسية']];
+  return `<div class="head"><div><p><a href="#project-${esc(p.id)}" data-act="ptab-orgs">${esc(p.name)}</a> / الجمعيات المستفيدة</p><h1>${esc(o.name)}</h1><p style="display:flex;gap:8px;flex-wrap:wrap">${statusTag(OST, o.stage)} ${o.field ? `<span class="tag${PRIORITY_FIELDS.includes(o.field) ? ' gold' : ''}">${esc(o.field)}</span>` : ''} ${o.city ? `<span class="tag">${esc(o.city)}</span>` : ''}</p></div>
+  <div class="tools">${o.docsLink ? `<a class="btn" href="${esc(o.docsLink)}" target="_blank" rel="noopener">ملف المستندات</a>` : ''}${canManage(p) ? (orgAccount(o) ? '<span class="tag ok">حساب مفعّل</span>' : `<button class="btn" data-act="invite-org" data-id="${esc(o.id)}">${o.invitedAt ? 'إعادة إرسال الدعوة' : 'إنشاء حساب للجمعية'}</button>`) + `<button class="btn" data-act="add-req" data-id="${esc(p.id)}" data-org="${esc(o.name)}">طلب تسليم</button>` : ''}<button class="btn" data-act="print-org" data-id="${esc(o.id)}">طباعة / PDF</button>${work ? `<button class="btn pri" data-act="edit-org" data-id="${esc(o.id)}">تحديث البيانات</button>` : ''}</div></div>
+  <section class="panel"><div class="stepper">${ORDER.map((st, k) => `<div class="${o.stage === 'excluded' ? '' : k < r ? 'done' : k === r ? 'cur' : ''}"><i>${k + 1}</i><span>${OST[st]}</span></div>`).join('')}</div>${o.stage === 'excluded' ? '<p class="c-red" style="margin:10px 0 0">الجمعية مستبعدة أو منسحبة</p>' : ''}</section>
+  <div class="grid g2" style="margin-top:16px">
+  <section class="panel"><h2>الحضور</h2>${a ? `<div style="display:flex;gap:16px;align-items:center">${ring(a.pct, 84)}<div><b style="font-size:22px">${a.a} من ${a.n}</b><br><span class="muted">فعالية منفذة دُعيت إليها</span><br>${a.pct >= ATT_MIN() ? '<span class="tag ok">تستوفي شرط الانتقال</span>' : `<span class="tag" style="color:var(--red)">أقل من ${ATT_MIN()}%</span>`}</div></div>` : empty('لا يوجد سجل حضور بعد')}
+  ${evs.length ? `<ul class="list" style="margin-top:12px">${evs.map(e => { const on = (e.attendees || []).includes(o.id); return `<li><span class="dot b-${on ? 'green' : 'red'}"></span><div><b>${esc(e.title)}</b><small>${fmtD(e.date)} · ${on ? 'حضرت' : 'غابت'}</small></div></li>`; }).join('')}</ul>` : ''}</section>
+  <section class="panel"><h2>نتائج القياس</h2>${pair('القياس المعرفي', o.knowPre, o.knowPost)}${pair('مقياس الجاهزية', o.readyPre, o.readyPost)}</section>
+  <section class="panel"><h2>الإنجازات</h2><ul class="checks2">${flags.map(([k, l, v]) => `<li class="${(v ?? o[k]) ? 'on' : ''}">${(v ?? o[k]) ? '✓' : '○'} ${l}</li>`).join('')}</ul>${o.opportunity ? `<p><b>المنافسة:</b> ${esc(o.opportunity)}</p>` : ''}</section>
+  ${orgDeliveries(o, p)}
+  <section class="panel"><h2>بيانات التواصل</h2><dl class="info"><div><dt>الممثل</dt><dd>${esc(o.contactName || '—')}</dd></div><div><dt>الجوال</dt><dd dir="ltr" style="text-align:start">${esc(o.phone || '—')}</dd></div><div><dt>البريد</dt><dd dir="ltr" style="text-align:start">${esc(o.email || '—')}</dd></div><div><dt>رقم الترخيص</dt><dd>${esc(o.regNo || '—')}</dd></div></dl>${o.notes ? `<p style="white-space:pre-wrap">${esc(o.notes)}</p>` : ''}</section></div>`;
+}
+
+/* ---------- نموذج التسجيل العام ---------- */
+const regLink = pid => location.href.split('#')[0] + '#register-' + pid;
+function registerView(pid) {
+  const info = S.pub[pid];
+  if (info === undefined) {
+    S.pub[pid] = null;
+    Promise.resolve(B().publicInfo(pid)).then(x => { S.pub[pid] = x || false; render(); }).catch(() => { S.pub[pid] = false; render(); });
+  }
+  const art = `<div class="art">${LOGO_L ? `<img class="logo-plain big" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : ''}<h1>${esc(info && info.title || 'التسجيل')}</h1><p>نموذج تسجيل الجمعيات. تُراجع الطلبات وفق شروط الأهلية ومعايير القبول، ويُبلَّغ الممثل بالنتيجة.</p></div>`;
+  let body;
+  if (!info) body = info === false ? '<h2>التسجيل غير متاح</h2><p class="muted">الرابط غير صحيح أو أُغلق التسجيل.</p>' : '<p class="muted">جارٍ التحميل…</p>';
+  else if (!info.open) body = '<h2>أُغلق التسجيل</h2><p class="muted">شكراً لاهتمامكم، انتهت فترة التسجيل.</p>';
+  else if (S.ui.regDone) body = `<h2>تم استلام طلبكم</h2><p class="muted">شكراً لتسجيل «${esc(S.ui.regDone)}». سيتواصل معكم فريق المشروع بعد مراجعة الطلب.</p><button class="linkbtn" data-act="reg-again">تسجيل جمعية أخرى</button>`;
+  else body = `<form class="lbox" data-form="register" data-pid="${esc(pid)}" novalidate><h2>بيانات الجمعية</h2>
+    <label class="muted">اسم الجمعية *<input id="r-name" required maxlength="190"></label>
+    <label class="muted">مجال عمل الجمعية *<select id="r-field" required><option value="">اختر</option>${FIELDS.map(f => `<option>${esc(f)}</option>`).join('')}</select></label>
+    <label class="muted">المحافظة / المدينة *<input id="r-city" required maxlength="80"></label>
+    <label class="muted">رقم الترخيص<input id="r-regNo" maxlength="40" inputmode="numeric"></label>
+    <label class="muted">اسم ممثل الجمعية *<input id="r-contactName" required maxlength="120" autocomplete="name"></label>
+    <label class="muted">الجوال *<input id="r-phone" required dir="ltr" inputmode="tel" placeholder="05xxxxxxxx" maxlength="15" autocomplete="tel"></label>
+    <label class="muted">البريد الإلكتروني *<input id="r-email" type="email" required dir="ltr" maxlength="120" autocomplete="email"></label>
+    <label class="muted">ملاحظات<textarea id="r-notes" maxlength="1000"></textarea></label>
+    <label class="ck"><input type="checkbox" id="r-ok"> أقر بصحة البيانات وموافقة الجمعية على المشاركة</label>
+    <p class="err" id="r-err"></p><button class="btn pri" type="submit">إرسال الطلب</button></form>`;
+  return `<div class="login">${art}<div class="form"><div class="lbox">${body}</div></div></div>`;
+}
+async function submitRegistration(f) {
+  const v = k => ($('#r-' + k).value || '').trim(), err = $('#r-err');
+  const d = {name: v('name'), field: v('field'), city: v('city'), regNo: v('regNo'), contactName: v('contactName'), phone: v('phone').replace(/\s/g, ''), email: v('email'), notes: v('notes')};
+  if (!d.name || !d.field || !d.city || !d.contactName || !d.phone || !d.email) { err.textContent = 'أكمل الحقول المطلوبة (*)'; return; }
+  if (!/^(\+?966|0)?5\d{8}$/.test(d.phone)) { err.textContent = 'رقم الجوال غير صحيح، مثال: 05xxxxxxxx'; return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) { err.textContent = 'البريد الإلكتروني غير صحيح'; return; }
+  if (!$('#r-ok').checked) { err.textContent = 'يلزم الإقرار بصحة البيانات'; return; }
+  const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'جارٍ الإرسال…';
+  try { await B().register({...d, projectId: f.dataset.pid, status: 'new', createdAt: nowISO()}); S.ui.regDone = d.name; render(); }
+  catch (e) { err.textContent = errMsg(e); btn.disabled = false; btn.textContent = 'إرسال الطلب'; }
+}
+function regPanel(p) {
+  if (!isStaff() && !canManage(p)) return '';
+  const regs = S.data.registrations.filter(x => x.projectId === p.id).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  return `<section class="panel" style="margin-top:16px"><h2>طلبات التسجيل الواردة (${regs.length}) <span class="tools"><button class="btn sm" data-act="reg-link" data-id="${esc(p.id)}">رابط التسجيل</button>${canManage(p) ? `<button class="btn sm" data-act="reg-toggle" data-id="${esc(p.id)}">${p.regOpen ? 'إغلاق التسجيل' : 'فتح التسجيل'}</button>` : ''}</span></h2>
+  <p class="muted" style="margin-top:0;font-size:13px">التسجيل العام ${p.regOpen ? '<b class="c-green">مفتوح</b>' : '<b class="c-red">مغلق</b>'}. ترسل رابط النموذج لجمعية أفق لتنشره، وتصل الطلبات هنا لتقبلها في سجل الجمعيات أو ترفضها.</p>
+  ${regs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الجمعية</th><th>المجال</th><th>المحافظة</th><th>الممثل والتواصل</th><th>وصل في</th><th></th></tr></thead><tbody>
+  ${regs.map(x => `<tr><td><b>${esc(x.name)}</b>${x.regNo ? `<br><small class="muted">ترخيص ${esc(x.regNo)}</small>` : ''}${orgsOf(p.id).some(o => o.name.trim() === String(x.name).trim()) ? '<br><span class="tag" style="color:var(--red)">مسجلة مسبقاً</span>' : ''}</td><td>${esc(x.field)}</td><td>${esc(x.city)}</td><td>${esc(x.contactName)}<br><small dir="ltr">${esc(x.phone)}</small><br><small dir="ltr">${esc(x.email)}</small></td><td class="n">${fmtD(localDate(x.createdAt))}</td><td class="acts">${canWork(p) ? `<button class="btn sm pri" data-act="reg-accept" data-id="${esc(x.id)}">قبول في السجل</button> <button class="btn sm del" data-act="reg-reject" data-id="${esc(x.id)}">رفض</button>` : ''}</td></tr>`).join('')}
+  </tbody></table></div>` : empty('لا توجد طلبات جديدة')}</section>`;
+}
+
+async function regAccept(id) {
+  const x = S.data.registrations.find(r => r.id === id), p = x && proj(x.projectId); if (!p) return;
+  const {id: _, status, createdAt, projectId, ...d} = x;
+  let orgId = (orgsOf(p.id).find(o => o.name.trim() === String(x.name).trim()) || {}).id;
+  const ok = await run(async () => {
+    if (!orgId) orgId = await B().add('orgs', {...d, stage: 'registered', source: 'نموذج التسجيل', registeredAt: createdAt, projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id});
+    await B().remove('registrations', id);
+  }, `أُضيفت «${x.name}» إلى سجل الجمعيات`);
+  if (ok && orgId && x.email) await inviteOrg(orgId, true);
+  return ok;
+}
+async function inviteOrg(orgId, auto) {
+  let o = findIn('orgs', orgId);
+  if (!o) { await new Promise(r => setTimeout(r, 800)); o = findIn('orgs', orgId); }
+  const p = o && proj(o.projectId); if (!p) return;
+  const email = String(o.email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('أضف بريداً صحيحاً للجمعية أولاً من «تحديث»', 'err'); return; }
+  if (!auto && !await confirmBox(`إنشاء حساب دخول لـ«${o.name}» وإرسال رابط تعيين كلمة المرور إلى ${email}؟`, 'إنشاء الحساب')) return;
+  let created;
+  const ok = await run(async () => {
+    created = await B().createAccount(email, {role: 'assoc', org: o.name.trim(), orgRef: o.id, projectId: p.id, name: o.contactName || o.name, phone: o.phone || ''});
+    await B().update('orgs', o.id, {accountEmail: email, invitedAt: nowISO(), updatedAt: nowISO(), updatedBy: S.me.id});
+  });
+  if (!ok) return;
+  openModal(`<h3>${created ? 'أُنشئ حساب الجمعية' : 'البريد له حساب مسبق'}</h3>
+  <p>${created ? `أُنشئ حساب دخول لـ<b>«${esc(o.name)}»</b>، وأُرسل إلى <b dir="ltr">${esc(email)}</b> رابط لتعيين كلمة المرور.` : `البريد <b dir="ltr">${esc(email)}</b> مسجّل مسبقاً في النظام (غالباً حساب Google). جُهّزت الدعوة، وسيُربط الحساب بـ«${esc(o.name)}» تلقائياً عند دخوله التالي، وأُرسل له رابط لتعيين كلمة مرور إن أراد.`}</p>
+  <p class="muted">بعد الدخول يرى ممثل الجمعية بوابتها فقط: مسيرتها في المراحل، وحضورها، ودرجاتها، والورش القادمة، والتسليمات المطلوبة منها. لا يرى بيانات أي جمعية أخرى.</p>
+  <p class="muted" style="font-size:13px">رابط الدخول: <span dir="ltr">${esc(location.href.split('#')[0])}</span></p>
+  <div class="mact"><button class="btn pri" data-close>تم</button></div>`);
+}
+const orgAccount = o => S.data.users.find(u => u.orgRef === o.id) || null;
+
+function publicData(p) {
+  return {title: p.name, open: !!p.regOpen, phases: (p.phases || []).map(ph => ({name: ph.name, start: ph.start, end: ph.end})),
+    schedule: eventsOf(p.id).map(e => ({id: e.id, title: e.title, type: e.type, date: e.date, status: e.status, minStage: e.minStage || 'accepted', presenter: e.presenter || '', phaseId: e.phaseId || ''})).sort((a, b) => String(a.date).localeCompare(String(b.date)))};
+}
+async function publishPublic(p) { try { await B().set('public', p.id, {...publicData(proj(p.id) ? {...proj(p.id), ...p} : p), updatedAt: nowISO()}); } catch (e) { console.warn('public', e); } }
+const pubSync = {};
+function syncPublic() {
+  if (S.mode !== 'firebase' || !S.me || !S.loaded.has('events') || !S.loaded.has('users')) return;
+  visibleProjects().filter(canManage).forEach(p => { const h = JSON.stringify(publicData(p)); if (pubSync[p.id] !== h) { pubSync[p.id] = h; publishPublic(p); } });
+}
+const scheduleOf = pid => S.mode === 'demo' || isStaff() ? publicData(proj(pid) || {id: pid}).schedule : ((S.pub[pid] || {}).schedule || []);
+/* ---------- الاجتماعات والمحاضر ---------- */
+const meetActs = m => S.data.actions.filter(a => a.projectId === m.projectId && (a.meetingId === m.id));
+function matchOwner(name, p) {
+  const n = String(name || '').replace(/^(م\.|د\.|أ\.)\s*/, '').trim();
+  if (!n) return '';
+  const u = S.data.users.find(x => { const xn = x.name.replace(/^(م\.|د\.|أ\.)\s*/, ''); return xn === n || xn.includes(n) || n.includes(xn); });
+  return u ? u.id : 'n:' + n;
+}
+function parseDateLoose(t) {
+  t = String(t || '').trim().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (m) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  m = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if (m) return `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`;
+  return '';
+}
+async function createItems(m, p, text) {
+  const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  for (const l of lines) {
+    const [title, who, when] = l.split('|').map(x => (x || '').trim());
+    if (!title) continue;
+    await B().add('actions', {title, ownerId: matchOwner(who, p), dueDate: parseDateLoose(when) || addDays(m.date || todayStr(), 7), status: 'open', source: m.title, meetingId: m.id, note: '', projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id});
+  }
+  return lines.length;
+}
+async function saveMeeting(m, pid) {
+  const p = proj(m ? m.projectId : pid); if (!p) return;
+  const v = await formModal({title: m ? 'تعديل الاجتماع' : 'اجتماع جديد', values: m || {date: todayStr(), type: 'team', title: 'اجتماع الفريق — ' + fmtD(todayStr())}, fields: [
+    {k: 'title', label: 'عنوان الاجتماع', req: true, wide: true}, {k: 'date', label: 'التاريخ', type: 'date', req: true}, {k: 'type', label: 'النوع', type: 'select', options: opts(MTYPE)},
+    {k: 'attendees', label: 'الحضور', type: 'textarea', wide: true}, {k: 'agenda', label: 'جدول الأعمال', type: 'textarea', wide: true},
+    {k: 'summary', label: 'الخلاصة', type: 'textarea', wide: true}, {k: 'decisions', label: 'القرارات (سطر لكل قرار)', type: 'textarea', wide: true},
+    {k: 'items', label: 'بنود متابعة جديدة تتحول إلى إجراءات', type: 'textarea', wide: true, hint: 'سطر لكل بند بالصيغة: البند | المسؤول | التاريخ. مثال: إرسال قائمة المقبولين | شيخة | 2026-12-24'}]});
+  if (!v) return;
+  const {items, ...d} = v;
+  let id = m && m.id;
+  const ok = await run(async () => {
+    if (m) await B().update('meetings', m.id, {...d, updatedAt: nowISO(), updatedBy: S.me.id});
+    else id = await B().add('meetings', {...d, projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id});
+    const n = await createItems({...d, id}, p, items);
+    if (n) toast(`أُنشئ ${n} إجراء متابعة`);
+  }, 'حُفظ الاجتماع');
+  if (ok && id) viewMeeting(id);
+}
+function meetingHtml(m) {
+  const acts = meetActs(m), t0 = todayStr(), dec = String(m.decisions || '').split(/\r?\n/).filter(Boolean);
+  return `<div class="rhead"><div><b style="font-size:18px">${esc(m.title)}</b><br><span class="muted">${fmtD(m.date)} · ${esc(MTYPE[m.type] || '')} · ${esc((proj(m.projectId) || {}).name || '')}</span></div><span class="pill c-${acts.every(a => a.status === 'done') ? 'green' : 'amber'}">${acts.filter(a => a.status === 'done').length} من ${acts.length} بنود منجزة</span></div>
+  ${m.attendees ? `<h4>الحضور</h4><p>${esc(m.attendees)}</p>` : ''}${m.agenda ? `<h4>جدول الأعمال</h4><p>${esc(m.agenda)}</p>` : ''}${m.summary ? `<h4>الخلاصة</h4><p>${esc(m.summary)}</p>` : ''}
+  ${dec.length ? `<h4>القرارات</h4><ol>${dec.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
+  <h4>بنود المتابعة</h4>${acts.length ? `<table class="stack"><thead><tr><th>البند</th><th>المسؤول</th><th>الاستحقاق</th><th>الحالة</th></tr></thead><tbody>${acts.sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate))).map(a => `<tr><td>${esc(a.title)}</td><td>${esc(userName(a.ownerId))}</td><td class="n${a.status !== 'done' && a.dueDate < t0 ? ' c-red' : ''}">${fmtD(a.dueDate)}</td><td>${a.status === 'done' ? '<span class="c-green">✓ تم</span>' : '<span class="c-amber">لم يتم</span>'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">لا توجد بنود</p>'}`;
+}
+function viewMeeting(id) {
+  const m = findIn('meetings', id); if (!m) return;
+  const can = canManage(proj(m.projectId));
+  openModal(`<div class="rep">${meetingHtml(m)}</div><div class="mact"><button class="btn pri" data-act="print-meet" data-id="${esc(id)}">طباعة المحضر / PDF</button>${can ? `<button class="btn" data-act="meet-items" data-id="${esc(id)}">إضافة بنود متابعة</button><button class="btn" data-act="edit-meet" data-id="${esc(id)}">تعديل</button>` : ''}<button class="btn" data-close>إغلاق</button></div>`, null, true);
+}
+async function addMeetItems(id) {
+  const m = findIn('meetings', id), p = m && proj(m.projectId); if (!p) return;
+  const v = await formModal({title: 'بنود متابعة: ' + m.title, submit: 'إنشاء الإجراءات', fields: [{k: 'items', label: 'سطر لكل بند: البند | المسؤول | التاريخ', type: 'textarea', wide: true, req: true}]});
+  if (!v) return;
+  await run(async () => { const n = await createItems(m, p, v.items); toast(`أُنشئ ${n} إجراء`); });
+  viewMeeting(id);
+}
+function projMeetings(p, m, can) {
+  const list = S.data.meetings.filter(x => x.projectId === p.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return `<section class="panel"><h2>الاجتماعات والمحاضر ${can ? `<button class="btn sm pri" data-act="add-meet" data-id="${esc(p.id)}">اجتماع جديد</button>` : ''}</h2>
+  <p class="muted" style="margin-top:0;font-size:13px">بنود المتابعة في كل اجتماع تتحول تلقائياً إلى إجراءات بمسؤول وموعد، وتظهر نسبة إنجازها هنا وفي المحضر المطبوع.</p>
+  ${list.length ? `<div class="mcards">${list.map(x => { const a = meetActs(x), d = a.filter(y => y.status === 'done').length, late = a.filter(y => y.status !== 'done' && y.dueDate < todayStr()).length; return `<button class="mcard" data-act="view-meet" data-id="${esc(x.id)}"><span class="md"><b>${new Date(parseD(x.date)).getDate()}</b><small>${['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][parseD(x.date).getMonth()]}</small></span><span class="mb"><b>${esc(x.title)}</b><small>${esc(MTYPE[x.type] || '')} · ${String(x.decisions || '').split(/\r?\n/).filter(Boolean).length} قرارات</small><span class="bar" style="margin-top:6px"><i style="width:${a.length ? d / a.length * 100 : 0}%"></i></span><small>${d} من ${a.length} بنود منجزة${late ? ` · <span class="c-red">${late} متأخرة</span>` : ''}</small></span></button>`; }).join('')}</div>` : empty('لا توجد اجتماعات مسجلة')}</section>`;
+}
+
+/* ---------- التذكير بواتساب والبريد ---------- */
+function remind(col, id) {
+  const x = findIn(col, id); if (!x) return;
+  const who = x.assigneeId || x.ownerId, u = user(who), p = proj(x.projectId) || {}, t0 = todayStr();
+  const due = x.dueDate, late = due && due < t0 ? ` (متأخر ${diffDays(t0, due)} يوم)` : '';
+  const kind = col === 'tasks' ? 'المهمة' : 'الإجراء';
+  const msg = `السلام عليكم ${userName(who)}،\nتذكير بـ${kind}: «${x.title}»\nالمشروع: ${p.name || ''}\nموعد الاستحقاق: ${fmtD(due)}${late}\nالحالة: ${(col === 'tasks' ? TST : AST)[x.status] || ''}\n\nنأمل التحديث في النظام: ${location.href.split('#')[0]}\nمع الشكر،\n${S.me.name}`;
+  const ph = String((u && u.phone) || '').replace(/\D/g, '').replace(/^0(5\d{8})$/, '966$1').replace(/^(5\d{8})$/, '966$1');
+  S.ui.rem = {ph, email: u && u.email, subj: `تذكير: ${x.title}`};
+  openModal(`<h3>تذكير ${esc(userName(who))}</h3><label class="muted" style="display:grid;gap:4px">نص الرسالة (يمكنك تعديله)<textarea id="rem-t" style="min-height:220px">${esc(msg)}</textarea></label>
+  <p class="muted" style="font-size:13px">${ph ? 'الجوال: <span dir="ltr">+' + esc(ph) + '</span>' : 'لا يوجد رقم جوال للمسؤول في ملفه؛ سيفتح واتساب لتختار جهة الاتصال.'}${u && u.email ? ' · البريد: <span dir="ltr">' + esc(u.email) + '</span>' : ''}</p>
+  <div class="mact"><button class="btn pri wa" data-act="send-wa">إرسال بواتساب</button><button class="btn" data-act="send-mail">إرسال بالبريد</button><button class="btn" data-act="copy-rem">نسخ النص</button><button class="btn" data-close>إغلاق</button></div>`);
+}
+function openExt(url) { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+const remBtn = (col, x) => x.status !== 'done' && (x.assigneeId || x.ownerId) && role() !== 'exec' ? `<button class="btn sm" data-act="remind" data-col="${col}" data-id="${esc(x.id)}" title="تذكير المسؤول">تذكير</button> ` : '';
+
+/* ---------- سجل التغييرات ---------- */
+function projLog(p) {
+  let list = S.data.logs.filter(l => l.projectId === p.id);
+  if (S.ui.lcol) list = list.filter(l => l.col === S.ui.lcol);
+  if (S.ui.lby) list = list.filter(l => l.by === S.ui.lby);
+  list = list.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 300);
+  const people = [...new Map(S.data.logs.filter(l => l.projectId === p.id).map(l => [l.by, l.byName || userName(l.by)])).entries()];
+  const verb = {create: 'أضاف', update: 'عدّل', delete: 'حذف'};
+  const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${fmtD(dstr(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  return `<section class="panel"><h2>سجل التغييرات <button class="btn sm" data-act="export" data-k="logs" data-id="${esc(p.id)}">تصدير Excel</button></h2>
+  <div class="tools" style="margin-bottom:12px">${sel('lcol', Object.entries(COLL), 'كل الأنواع')}${sel('lby', people, 'كل المستخدمين')}</div>
+  ${list.length ? `<ul class="loglist">${list.map(l => `<li class="lk-${l.kind}"><span class="lt">${when(l.at)}</span><div><b>${esc(l.byName || userName(l.by))}</b> ${verb[l.kind] || ''} ${esc(COLL[l.col] || l.col)} <b>«${esc(l.title || '')}»</b>${(l.changes || []).length ? `<ul>${l.changes.map(c => `<li>${esc(KEYL[c.k] || c.k)}: <del>${esc(c.from || '—')}</del> ← <ins>${esc(c.to || '—')}</ins></li>`).join('')}</ul>` : ''}</div></li>`).join('')}</ul>` : empty('لا توجد تغييرات مسجلة بعد. كل إضافة أو تعديل أو حذف يظهر هنا.')}</section>`;
+}
+
+
+/* ---------- مخطط Gantt التفاعلي ---------- */
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+function gantt(p, can) {
+  const phs = (p.phases || []).slice().sort((a, b) => a.start.localeCompare(b.start)), ts = tasksOf(p.id);
+  const zoom = S.ui.gz || 'week', PX = {day: 34, week: 15, month: 6}[zoom];
+  const s0 = parseD(p.startDate || (phs[0] || {}).start || todayStr()); s0.setDate(s0.getDate() - s0.getDay());
+  const e0 = parseD(p.endDate || addDays(todayStr(), 30)); e0.setDate(e0.getDate() + (6 - e0.getDay()) + 1);
+  const days = Math.round((e0 - s0) / 864e5), W = days * PX, sd = dstr(s0);
+  const X = d => diffDays(d, sd) * PX, t0 = todayStr();
+  const tip = (t, lines) => esc([t, ...lines].join('\n'));
+  // رأس: الأشهر ثم الأسابيع أو الأيام
+  let months = '', sub = '', shade = '';
+  for (let d = new Date(s0); d < e0;) { const m0 = new Date(d), next = new Date(d.getFullYear(), d.getMonth() + 1, 1); const end = next < e0 ? next : e0; const w = Math.round((end - m0) / 864e5) * PX; months += `<span style="width:${w}px">${MONTHS[m0.getMonth()]} ${m0.getFullYear()}</span>`; d = end; }
+  for (let k = 0; k < days; k++) {
+    const d = new Date(s0); d.setDate(d.getDate() + k);
+    if (zoom === 'day') sub += `<span style="width:${PX}px" class="${d.getDay() >= 5 ? 'we' : ''}">${d.getDate()}</span>`;
+    else if (d.getDay() === 0) sub += `<span style="width:${7 * PX}px">${zoom === 'week' ? pad(d.getDate()) + '/' + pad(d.getMonth() + 1) : ''}</span>`;
+    if (zoom !== 'month' && d.getDay() === 5) shade += `<i style="inset-inline-start:${k * PX}px;width:${2 * PX}px"></i>`;
+  }
+  const open = S.ui.gx || {};
+  const curPh = (phs.find(ph => phaseInfo(p, ph).current) || {}).id;
+  const isOpen = id => open[id] === undefined ? id === curPh : open[id];
+  const bar = t => {
+    const st = t.startDate || t.dueDate, en = t.dueDate || t.startDate; if (!st) return '';
+    const late = t.status !== 'done' && en < t0, cls = t.status === 'done' ? 'done' : late ? 'late' : t.status;
+    const lines = [`${fmtD(st)} – ${fmtD(en)}`, `المسؤول: ${userName(t.assigneeId)}`, `الحالة: ${TST[t.status]} · ${pct(t.status === 'done' ? 100 : +t.progress || 0)}`, late ? `متأخرة ${diffDays(t0, en)} يوم` : ''].filter(Boolean);
+    const edit = can || canUpdateOwn(t, 'assigneeId');
+    if (t.milestone && st === en) return `<i class="gms ${cls}" style="inset-inline-start:${X(st) + PX / 2 - 8}px" data-tip="${tip('◆ ' + t.title, lines)}"${edit ? ` data-act="edit-task" data-id="${esc(t.id)}"` : ''}></i>`;
+    return `<i class="gb ${cls}${t.milestone ? ' ms' : ''}" style="inset-inline-start:${X(st)}px;width:${Math.max(PX, (diffDays(en, st) + 1) * PX)}px" data-tip="${tip(t.title, lines)}"${edit ? ` data-act="edit-task" data-id="${esc(t.id)}"` : ''}><span style="width:${t.status === 'done' ? 100 : +t.progress || 0}%"></span>${zoom !== 'month' && (diffDays(en, st) + 1) * PX > 120 ? `<em>${esc(t.title)}</em>` : ''}</i>`;
+  };
+  const rows = phs.map(ph => {
+    const i = phaseInfo(p, ph), o = isOpen(ph.id), st = i.late ? 'late' : i.st;
+    const lines = [`${fmtD(ph.start)} – ${fmtD(ph.end)}`, `${i.ts.length} مهمة · الإنجاز ${pct(i.prog)}`, PHST[i.st] + (i.late ? ' · متأخرة' : '')];
+    const sorted = i.ts.slice().sort((a, b) => String(a.startDate || a.dueDate).localeCompare(String(b.startDate || b.dueDate)));
+    return `<div class="g-row ph"><div class="g-lab"><button class="g-tog" data-act="g-tog" data-id="${esc(ph.id)}" aria-expanded="${o}">${o ? '▾' : '◂'}</button><span><b>${esc(ph.name)}</b><small>${pct(i.prog)} · ${i.ts.length} مهمة</small></span></div><div class="g-track"><i class="gp ${st}" style="inset-inline-start:${X(ph.start)}px;width:${(diffDays(ph.end, ph.start) + 1) * PX}px" data-tip="${tip(ph.name, lines)}" data-act="g-tog" data-id="${esc(ph.id)}"><span style="width:${i.prog}%"></span></i></div></div>
+    ${o ? sorted.map(t => `<div class="g-row"><div class="g-lab t${t.status !== 'done' && t.dueDate < t0 ? ' late' : ''}" title="${esc(t.title)}">${t.milestone ? '◆ ' : ''}${esc(t.title)}</div><div class="g-track">${bar(t)}</div></div>`).join('') : ''}`;
+  }).join('');
+  const none = ts.filter(t => !phs.some(ph => ph.id === t.phaseId));
+  const todayX = t0 >= sd && diffDays(t0, sd) < days ? X(t0) + PX / 2 : null;
+  return `<div class="gantt"><div class="g-tools"><div class="seg" role="group" aria-label="التكبير">${[['day', 'يوم'], ['week', 'أسبوع'], ['month', 'شهر']].map(([k, l]) => `<button class="${zoom === k ? 'on' : ''}" data-act="g-zoom" data-id="${k}">${l}</button>`).join('')}</div>
+  <button class="btn sm" data-act="g-all" data-id="1">فتح كل المراحل</button><button class="btn sm" data-act="g-all" data-id="0">طي الكل</button><button class="btn sm" data-act="g-today">اليوم</button>
+  <span class="legend" style="margin:0"><span><i class="lg doing"></i>قيد التنفيذ</span><span><i class="lg done"></i>مكتملة</span><span><i class="lg late"></i>متأخرة</span><span><i class="lg todo"></i>لم تبدأ</span><span>◆ معلم</span></span></div>
+  <div class="g-wrap"><div class="g-grid" style="--gw:${W}px">
+  <div class="g-head"><div class="g-lab">المرحلة / المهمة</div><div class="g-scale"><div class="g-months">${months}</div><div class="g-sub">${sub}</div></div></div>
+  <div class="g-body"><div class="g-bg">${shade}${todayX != null ? `<b class="g-today" style="inset-inline-start:${todayX}px" title="اليوم ${fmtD(t0)}"></b>` : ''}</div>${rows}
+  ${none.map(t => `<div class="g-row"><div class="g-lab t">${esc(t.title)}</div><div class="g-track">${bar(t)}</div></div>`).join('')}</div></div></div></div>`;
+}
+
+/* ---------- لوحة كانبان ---------- */
+function canEditTask(t) { return canManage(proj(t.projectId)) || canUpdateOwn(t, 'assigneeId'); }
+function board(list, showProj) {
+  const t0 = todayStr();
+  const card = t => { const late = t.status !== 'done' && t.dueDate && t.dueDate < t0, ed = canEditTask(t), p = proj(t.projectId) || {};
+    return `<article class="tcard${late ? ' late' : ''}${ed ? '' : ' ro'}" ${ed ? 'draggable="true"' : ''} data-task="${esc(t.id)}">
+    <div class="tc-top">${t.milestone ? '<span class="tag gold">معلم</span>' : ''}${showProj ? `<small class="muted">${esc(p.code || p.name || '')}</small>` : `<small class="muted">${esc(((p.phases || []).find(x => x.id === t.phaseId) || {}).name || '')}</small>`}</div>
+    <b>${esc(t.title)}</b>${linksHtml(t)}
+    <div class="tc-meta"><span>${esc(userName(t.assigneeId))}</span><span class="${late ? 'c-red' : ''}">${fmtD(t.dueDate)}${late ? ' · متأخرة ' + diffDays(t0, t.dueDate) + ' يوم' : ''}</span></div>
+    ${t.status !== 'done' ? progBar(+t.progress || 0) : ''}
+    <div class="tc-act">${ed ? `<select data-act="tc-status" data-id="${esc(t.id)}" aria-label="الحالة">${opts(TST).map(([k, l]) => `<option value="${k}"${t.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm" data-act="edit-task" data-id="${esc(t.id)}">فتح</button>` : ''}${remBtn('tasks', t)}</div></article>`; };
+  return `<div class="board">${opts(TST).map(([st, l]) => { let col = list.filter(t => t.status === st); const more = st === 'done' && col.length > 15 ? col.length - 15 : 0; if (more) col = col.slice(-15);
+    return `<section class="bcol b-${st}" data-drop="${st}"><h3>${l} <span>${list.filter(t => t.status === st).length}</span></h3><div class="bcards">${col.map(card).join('') || '<div class="bempty">اسحب المهام إلى هنا</div>'}${more ? `<div class="bempty">و${more} مهمة مكتملة أخرى</div>` : ''}</div></section>`; }).join('')}</div>`;
+}
+async function setTaskStatus(id, st) {
+  const t = findIn('tasks', id); if (!t || t.status === st || !canEditTask(t)) return;
+  const patch = {status: st, progress: st === 'done' ? 100 : (+t.progress >= 100 ? 90 : +t.progress || 0), completedAt: st === 'done' ? todayStr() : null, updatedAt: nowISO(), updatedBy: S.me.id};
+  await run(() => B().update('tasks', id, patch), `«${t.title}» ← ${TST[st]}`);
+}
+
+/* ---------- التقويم ---------- */
+const CALK = {event: ['الورش والفعاليات', 'ev'], report: ['التقارير', 'rp'], milestone: ['المعالم', 'ms'], action: ['الإجراءات', 'ac'], meeting: ['الاجتماعات', 'mt'], phase: ['بداية المراحل', 'ph']};
+function calItems() {
+  const ids = visibleIds(), out = [];
+  if (isPartner()) {
+    vis('requests').filter(q => q.due && q.status !== 'accepted').forEach(q => out.push({d: q.due, k: 'report', t: 'تسليم: ' + q.title, sub: REQST[q.status || 'open'], href: 'deliveries', tab: ''}));
+    vis('tasks').filter(t => t.dueDate && t.status !== 'done').forEach(t => out.push({d: t.dueDate, k: 'milestone', t: t.title, sub: TST[t.status], href: 'ptasks', tab: ''}));
+    vis('actions').filter(a => a.dueDate && a.status !== 'done').forEach(a => out.push({d: a.dueDate, k: 'action', t: a.title, sub: AST[a.status], href: 'ptasks', tab: ''}));
+    return out;
+  }
+  S.data.events.filter(e => ids.has(e.projectId) && e.date).forEach(e => out.push({d: e.date, k: 'event', t: e.title, sub: EVT[e.type] + ' · ' + EVST[e.status], href: 'project-' + e.projectId, tab: 'events', done: e.status === 'done'}));
+  S.data.deliverables.filter(d => ids.has(d.projectId) && d.due).forEach(d => out.push({d: d.due, k: 'report', t: d.title, sub: DST[d.status], href: 'project-' + d.projectId, tab: 'reports', done: d.status === 'done'}));
+  S.data.tasks.filter(t => ids.has(t.projectId) && t.milestone && t.dueDate).forEach(t => out.push({d: t.dueDate, k: 'milestone', t: t.title, sub: userName(t.assigneeId), href: 'project-' + t.projectId, tab: 'plan', done: t.status === 'done'}));
+  vis('requests').filter(q => q.due && q.status !== 'accepted').forEach(q => out.push({d: q.due, k: 'report', t: 'تسليم: ' + q.title, sub: q.org + ' · ' + REQST[q.status || 'open'], href: isPartner() ? 'deliveries' : 'project-' + q.projectId, tab: 'partners'}));
+  S.data.actions.filter(a => ids.has(a.projectId) && a.dueDate && a.status !== 'done').forEach(a => out.push({d: a.dueDate, k: 'action', t: a.title, sub: userName(a.ownerId), href: 'project-' + a.projectId, tab: 'actions'}));
+  S.data.meetings.filter(m => ids.has(m.projectId) && m.date).forEach(m => out.push({d: m.date, k: 'meeting', t: m.title, sub: MTYPE[m.type] || '', href: 'project-' + m.projectId, tab: 'meetings'}));
+  visibleProjects().forEach(p => (p.phases || []).forEach(ph => out.push({d: ph.start, k: 'phase', t: 'بداية: ' + ph.name, sub: p.name, href: 'project-' + p.id, tab: 'plan'})));
+  return out;
+}
+function calendarView() {
+  const ym = S.ui.cm || todayStr().slice(0, 7), [y, mo] = ym.split('-').map(Number);
+  const first = new Date(y, mo - 1, 1), start = new Date(first); start.setDate(1 - first.getDay());
+  const off = S.ui.calOff || {}, items = calItems().filter(x => !off[x.k]), t0 = todayStr();
+  const byDay = {}; items.forEach(x => (byDay[x.d] = byDay[x.d] || []).push(x));
+  const prev = dstr(new Date(y, mo - 2, 1)).slice(0, 7), next = dstr(new Date(y, mo, 1)).slice(0, 7);
+  let cells = '';
+  for (let k = 0; k < 42; k++) {
+    const d = new Date(start); d.setDate(start.getDate() + k); const ds = dstr(d), its = byDay[ds] || [], inM = d.getMonth() === mo - 1;
+    if (k === 35 && !inM) break;
+    cells += `<div class="cday${inM ? '' : ' out'}${ds === t0 ? ' today' : ''}${d.getDay() >= 5 ? ' we' : ''}"><span class="cn">${d.getDate()}</span>${its.slice(0, 4).map(x => `<button class="chip k-${CALK[x.k][1]}${x.done ? ' dn' : ''}${x.k === 'action' && x.d < t0 ? ' lt' : ''}" data-act="cal-go" data-href="${esc(x.href)}" data-tab="${x.tab}" data-tip="${esc(x.t + '\n' + CALK[x.k][0] + (x.sub ? ' · ' + x.sub : ''))}">${esc(x.t)}</button>`).join('')}${its.length > 4 ? `<button class="chip more" data-act="cal-day" data-id="${ds}">+${its.length - 4} أخرى</button>` : ''}</div>`;
+  }
+  const monthItems = items.filter(x => x.d.startsWith(ym)).sort((a, b) => a.d.localeCompare(b.d));
+  return `<div class="head"><div><h1>التقويم</h1><p>الفعاليات والتقارير والمعالم والإجراءات والاجتماعات في مكان واحد</p></div>
+  <div class="tools"><button class="btn" data-act="cal-m" data-id="${prev}" aria-label="الشهر السابق">→</button><b style="min-width:9em;text-align:center;font-size:18px">${MONTHS[mo - 1]} ${y}</b><button class="btn" data-act="cal-m" data-id="${next}" aria-label="الشهر التالي">←</button><button class="btn" data-act="cal-m" data-id="${t0.slice(0, 7)}">اليوم</button></div></div>
+  <div class="calk">${Object.entries(CALK).map(([k, [l, c]]) => `<button class="ck-${c}${off[k] ? ' off' : ''}" data-act="cal-k" data-id="${k}" aria-pressed="${!off[k]}"><i></i>${l}</button>`).join('')}</div>
+  <section class="panel cal"><div class="cgrid">${['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'].map(d => `<div class="chd">${d}</div>`).join('')}${cells}</div></section>
+  <section class="panel" style="margin-top:16px"><h2>بنود ${MONTHS[mo - 1]} (${monthItems.length})</h2>${monthItems.length ? `<ul class="list">${monthItems.map(x => `<li><span class="dot k-${CALK[x.k][1]}"></span><div><a href="#${esc(x.href)}" data-act="cal-go" data-href="${esc(x.href)}" data-tab="${x.tab}">${esc(x.t)}</a><small>${fmtD(x.d)} · ${CALK[x.k][0]}${x.sub ? ' · ' + esc(x.sub) : ''}</small></div></li>`).join('')}</ul>` : empty('لا توجد بنود في هذا الشهر')}</section>`;
+}
+
+/* ---------- البحث السريع Ctrl+K ---------- */
+function paletteItems() {
+  const out = [];
+  if (isPartner()) {
+    PNAV.forEach(([k, l]) => out.push({t: l, s: 'صفحة', go: () => go(k)}));
+    out.push({t: 'رفع تسليم', s: 'إضافة', go: () => submitDelivery()});
+    vis('tasks').forEach(t => out.push({t: t.title, s: 'مهمة · ' + TST[t.status], go: () => saveTask(t)}));
+    vis('actions').forEach(a => out.push({t: a.title, s: 'إجراء · ' + AST[a.status], go: () => saveAction(a)}));
+    vis('requests').forEach(q => out.push({t: q.title, s: 'تسليم مطلوب · ' + REQST[reqSt(q)], go: () => submitDelivery('requests', q.id)}));
+    return out;
+  }
+  NAV.filter(n => !n[2] || n[2]()).forEach(([k, l]) => out.push({t: l, s: 'صفحة', go: () => go(k)}));
+  const firstP = visibleProjects().find(canManage), firstW = visibleProjects().find(canWork);
+  if (firstP) {
+    out.push({t: 'مهمة جديدة', s: 'إضافة', go: () => saveTask(null, firstP.id)}, {t: 'إجراء جديد', s: 'إضافة', go: () => saveAction(null, firstP.id)}, {t: 'اجتماع جديد', s: 'إضافة', go: () => saveMeeting(null, firstP.id)}, {t: 'تقرير حالة أسبوعي', s: 'إضافة', go: () => newReport(firstP.id, 'weekly')});
+  }
+  if (firstW) out.push({t: 'جمعية جديدة', s: 'إضافة', go: () => saveOrg(null, firstW.id)});
+  visibleProjects().forEach(p => out.push({t: p.name, s: 'مشروع', go: () => go('project-' + p.id)}));
+  const tab = (pid, t) => () => { S.ui.ptab = t; go('project-' + pid); render(); };
+  vis('tasks').forEach(t => out.push({t: t.title, s: 'مهمة · ' + TST[t.status] + ' · ' + userName(t.assigneeId), go: () => canEditTask(t) ? saveTask(t) : tab(t.projectId, 'plan')()}));
+  vis('orgs').forEach(o => out.push({t: o.name, s: 'جمعية · ' + OST[o.stage], go: () => go('org-' + o.id)}));
+  vis('actions').forEach(a => out.push({t: a.title, s: 'إجراء · ' + AST[a.status] + ' · ' + userName(a.ownerId), go: tab(a.projectId, 'actions')}));
+  vis('events').forEach(e => out.push({t: e.title, s: EVT[e.type] + ' · ' + fmtD(e.date), go: tab(e.projectId, 'events')}));
+  vis('risks').forEach(r => out.push({t: r.title, s: RTYPE[r.type] + ' · الدرجة ' + score(r), go: tab(r.projectId, 'risks')}));
+  vis('meetings').forEach(m => out.push({t: m.title, s: 'اجتماع · ' + fmtD(m.date), go: () => viewMeeting(m.id)}));
+  vis('indicators').forEach(i => out.push({t: i.name, s: 'مؤشر · ' + indFmt(i, indVal(i)) + (+i.target ? ' من ' + indFmt(i, +i.target) : ''), go: () => drillInd(i)}));
+  return out;
+}
+const norm = x => String(x || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ًٌٍَُِّْـ]/g, '');
+function openPalette() {
+  if (!S.me || !['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(role())) return;
+  const all = paletteItems();
+  let sel = 0, res = [];
+  openModal(`<div class="pal"><input id="pal-q" placeholder="ابحث عن مهمة أو جمعية أو إجراء أو صفحة، أو اكتب «جديد»…" autocomplete="off" aria-label="بحث"><ul id="pal-r" role="listbox"></ul><p class="muted pal-h">↑↓ للتنقل · Enter للفتح · Esc للإغلاق</p></div>`);
+  const q = $('#pal-q'), ul = $('#pal-r');
+  const draw = () => {
+    const words = norm(q.value).split(/\s+/).filter(Boolean);
+    res = (words.length ? all.filter(x => { const h = norm(x.t + ' ' + x.s); return words.every(w => h.includes(w)); }) : all.filter(x => x.s === 'صفحة' || x.s === 'إضافة')).slice(0, 40);
+    sel = Math.min(sel, Math.max(0, res.length - 1));
+    ul.innerHTML = res.length ? res.map((x, k) => `<li role="option" aria-selected="${k === sel}" class="${k === sel ? 'on' : ''}" data-k="${k}"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></li>`).join('') : '<li class="none">لا نتائج</li>';
+    const on = ul.querySelector('.on'); if (on) on.scrollIntoView({block: 'nearest'});
+  };
+  const pick = k => { const x = res[k]; if (!x) return; modalCancel = null; closeModal(); x.go(); };
+  q.addEventListener('input', () => { sel = 0; draw(); });
+  q.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, res.length - 1); draw(); e.preventDefault(); } else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); draw(); e.preventDefault(); } else if (e.key === 'Enter') { pick(sel); e.preventDefault(); } });
+  ul.addEventListener('click', e => { const li = e.target.closest('li[data-k]'); if (li) pick(+li.dataset.k); });
+  draw(); q.focus();
+}
+
+
+/* ---------- بوابة الجهات الشريكة ---------- */
+const subsOf = (col, id) => S.data.submissions.filter(x => x.targetCol === col && x.targetId === id).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+const subTag = st => `<span class="pill c-${{submitted: 'amber', accepted: 'green', returned: 'red'}[st] || 'hold'}">${esc(SUBST[st] || REQST[st] || REQST.open)}</span>`;
+const reqSt = q => q.status || 'open';
+function dueTxt(d, done) {
+  if (!d) return '—';
+  const n = diffDays(d, todayStr());
+  return `${fmtD(d)}${done ? '' : `<br><small class="${n < 0 ? 'c-red' : n <= 3 ? 'c-amber' : 'muted'}">${n < 0 ? 'متأخر ' + -n + ' يوم' : n === 0 ? 'اليوم' : 'بعد ' + n + ' يوم'}</small>`}`;
+}
+function partnerItems() {
+  const t0 = todayStr(), out = [];
+  vis('requests').filter(q => reqSt(q) !== 'accepted').forEach(q => out.push({kind: 'تسليم مطلوب', col: 'requests', x: q, title: q.title, due: q.due, st: REQST[reqSt(q)], open: reqSt(q) !== 'submitted'}));
+  vis('tasks').filter(t => t.status !== 'done').forEach(t => out.push({kind: 'مهمة', col: 'tasks', x: t, title: t.title, due: t.dueDate, st: TST[t.status], open: true}));
+  vis('actions').filter(a => a.status !== 'done').forEach(a => out.push({kind: 'إجراء', col: 'actions', x: a, title: a.title, due: a.dueDate, st: AST[a.status], open: true}));
+  return out.sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')));
+}
+function itemActs(it) {
+  const x = it.x;
+  if (it.col === 'requests') return `<button class="btn sm pri" data-act="submit" data-col="requests" data-id="${esc(x.id)}">رفع التسليم</button>`;
+  return `${it.col === 'tasks' ? `<button class="btn sm" data-act="edit-task" data-id="${esc(x.id)}">تحديث الحالة</button>` : `<button class="btn sm" data-act="edit-action" data-id="${esc(x.id)}">تحديث</button>`} <button class="btn sm" data-act="submit" data-col="${it.col}" data-id="${esc(x.id)}">رفع تسليم</button>`;
+}
+function noOrg() {
+  return `<div class="head"><div><h1>بوابة الجهات الشريكة</h1></div></div><section class="panel">${empty('لم تُربط بجهتك بعد. يحدد مدير مكتب المشاريع اسم الجهة في ملفك، ثم تظهر هنا المهام والتسليمات المطلوبة منكم.')}</section>`;
+}
+function portalView() {
+  if (!myOrg()) return noOrg();
+  const t0 = todayStr(), items = partnerItems(), late = items.filter(i => i.due && i.due < t0 && i.open);
+  const reqs = vis('requests'), subs = vis('submissions').sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+  const ps = [...new Set([...items.map(i => i.x.projectId), ...reqs.map(q => q.projectId)])].map(proj).filter(Boolean);
+  if (isAssoc() && S.me.projectId && !ps.some(p => p.id === S.me.projectId) && proj(S.me.projectId)) ps.push(proj(S.me.projectId));
+  const pm = ps.map(p => user(p.managerId) || {name: userName(p.managerId)});
+  const journey = isAssoc() ? assocJourney() : '';
+  return `<div class="head"><div><h1>بوابة ${esc(myOrg())}</h1><p>${ps.map(p => esc(p.name)).join('، ') || 'لا توجد مشاريع مرتبطة بعد'} · ${fmtD(t0)}</p></div><div class="tools"><button class="btn pri" data-act="submit">رفع تسليم</button></div></div>
+  <div class="kpis">
+    <div class="kpi"><small>${icon('tasks', 'sm')}مطلوب منكم</small><b>${items.filter(i => i.open).length}</b><span>مهام وإجراءات وتسليمات مفتوحة</span></div>
+    <div class="kpi${late.length ? ' warn' : ''}"><small>${icon('clock', 'sm')}متأخرة</small><b>${late.length}</b><span>تجاوزت موعدها</span></div>
+    <div class="kpi"><small>${icon('upload', 'sm')}بانتظار المراجعة</small><b>${subs.filter(x => x.status === 'submitted').length}</b><span>تسليمات أرسلتموها</span></div>
+    <div class="kpi${subs.some(x => x.status === 'returned') ? ' warn' : ''}"><small>${icon('info', 'sm')}معادة للتعديل</small><b>${subs.filter(x => x.status === 'returned').length}</b><span>تحتاج إعادة رفع</span></div>
+    <div class="kpi"><small>${icon('check', 'sm')}مقبولة</small><b>${subs.filter(x => x.status === 'accepted').length}</b><span>من ${subs.length} تسليم</span></div>
+  </div>
+  ${journey}
+  <div class="grid g2">
+  <section class="panel" style="grid-column:1/-1"><h2>المطلوب منكم حسب الموعد</h2>${items.length ? `<ul class="list">${items.slice(0, 12).map(i => { const n = i.due ? diffDays(i.due, t0) : 99; return `<li>${lvDot(n < 0 ? 'high' : n <= 3 ? 'medium' : 'low')}<div style="flex:1"><b>${esc(i.title)}</b><small>${esc(i.kind)} · ${esc(i.st)} · ${i.due ? fmtD(i.due) + (n < 0 ? ` · <span class="c-red">متأخر ${-n} يوم</span>` : n === 0 ? ' · اليوم' : ` · بعد ${n} يوم`) : 'بلا موعد'}</small></div><div class="tools">${itemActs(i)}</div></li>`; }).join('')}</ul>` : empty('لا يوجد مطلوب منكم حالياً')}</section>
+  <section class="panel"><h2>آخر التسليمات <a href="#deliveries">الكل</a></h2>${subs.length ? `<ul class="list">${subs.slice(0, 6).map(x => `<li><div style="flex:1"><b>${esc(x.title)}</b><small>${fmtD(localDate(x.submittedAt))}${x.reviewNote ? ' · ملاحظة المراجع: ' + esc(x.reviewNote) : ''}</small></div>${subTag(x.status)}</li>`).join('')}</ul>` : empty('لم ترفعوا أي تسليم بعد')}</section>
+  <section class="panel"><h2>للتواصل</h2>${pm.length ? `<dl class="info">${pm.map((u, k) => `<div><dt>مدير المشروع · ${esc(ps[k].name)}</dt><dd>${esc(u.name)}${u.email ? `<br><small dir="ltr">${esc(u.email)}</small>` : ''}${u.phone ? `<br><small dir="ltr">${esc(u.phone)}</small>` : ''}</dd></div>`).join('')}</dl>` : empty('—')}<p class="muted" style="font-size:13px">ارفعوا الملفات على Google Drive أو OneDrive، واجعلوا الرابط متاحاً للعرض، ثم الصقوه في نموذج «رفع تسليم».</p></section></div>`;
+}
+function ptasksView() {
+  if (!myOrg()) return noOrg();
+  const t0 = todayStr(), show = S.ui.pshow || 'open';
+  let ts = vis('tasks'), as = vis('actions');
+  if (show === 'open') { ts = ts.filter(t => t.status !== 'done'); as = as.filter(a => a.status !== 'done'); }
+  const row = (col, x, st, due) => `<tr><td><b>${esc(x.title)}</b>${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ''}${linksHtml(x)}</td><td>${col === 'tasks' ? 'مهمة' : 'إجراء'}</td><td>${esc((proj(x.projectId) || {}).name || '')}</td><td class="n">${dueTxt(due, x.status === 'done')}</td><td>${statusTag(col === 'tasks' ? TST : AST, x.status)}</td><td>${col === 'tasks' ? progBar(x.status === 'done' ? 100 : +x.progress || 0) : ''}</td><td class="acts">${x.status !== 'done' ? itemActs({col, x}) : ''}</td></tr>`;
+  const rows = [...ts.map(t => [t.dueDate, row('tasks', t, t.status, t.dueDate)]), ...as.map(a => [a.dueDate, row('actions', a, a.status, a.dueDate)])].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(x => x[1]);
+  return `<div class="head"><div><h1>المهام المطلوبة من ${esc(myOrg())}</h1><p>حدّثوا حالة كل مهمة ونسبة إنجازها، وارفعوا ما يثبت التنفيذ</p></div><div class="tools"><div class="seg"><button class="${show === 'open' ? 'on' : ''}" data-act="pshow" data-id="open">المفتوحة</button><button class="${show === 'all' ? 'on' : ''}" data-act="pshow" data-id="all">الكل</button></div></div></div>
+  <section class="panel">${rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>البند</th><th>النوع</th><th>المشروع</th><th>الموعد</th><th>الحالة</th><th>الإنجاز</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : empty('لا توجد مهام مسندة إلى جهتكم')}</section>`;
+}
+function deliveriesView() {
+  if (!myOrg()) return noOrg();
+  const reqs = vis('requests').sort((a, b) => String(a.due).localeCompare(String(b.due)));
+  const subs = vis('submissions').sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+  const target = x => { if (x.targetCol === 'general') return 'تسليم عام'; const c = {requests: S.data.requests, tasks: S.data.tasks, actions: S.data.actions}[x.targetCol]; const t = c && c.find(y => y.id === x.targetId); return t ? t.title : '—'; };
+  return `<div class="head"><div><h1>التسليمات</h1><p>التسليمات المطلوبة من ${esc(myOrg())} وحالة مراجعتها</p></div><div class="tools"><button class="btn pri" data-act="submit">رفع تسليم</button></div></div>
+  <section class="panel"><h2>التسليمات المطلوبة</h2>${reqs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الحالة</th><th>آخر ملاحظة</th><th></th></tr></thead><tbody>
+  ${reqs.map(q => { const last = subsOf('requests', q.id)[0]; return `<tr><td><b>${esc(q.title)}</b>${q.details ? `<br><small class="muted">${esc(q.details)}</small>` : ''}</td><td class="n">${dueTxt(q.due, reqSt(q) === 'accepted')}</td><td>${subTag(reqSt(q))}</td><td>${last && last.reviewNote ? esc(last.reviewNote) : '—'}</td><td class="acts">${reqSt(q) !== 'accepted' ? `<button class="btn sm${reqSt(q) === 'submitted' ? '' : ' pri'}" data-act="submit" data-col="requests" data-id="${esc(q.id)}">${reqSt(q) === 'open' ? 'رفع التسليم' : 'رفع نسخة جديدة'}</button>` : ''}</td></tr>`; }).join('')}
+  </tbody></table></div>` : empty('لا توجد تسليمات مطلوبة حالياً')}</section>
+  <section class="panel" style="margin-top:16px"><h2>سجل ما رفعتموه (${subs.length})</h2>${subs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>التسليم</th><th>مرتبط بـ</th><th>أُرسل في</th><th>الحالة</th><th>ملاحظة المراجع</th></tr></thead><tbody>
+  ${subs.map(x => `<tr><td><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a>${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ''}</td><td>${esc(target(x))}</td><td class="n">${fmtD(localDate(x.submittedAt))}<br><small class="muted">${esc(x.submittedByName || '')}</small></td><td>${subTag(x.status)}</td><td>${esc(x.reviewNote || '—')}</td></tr>`).join('')}
+  </tbody></table></div>` : empty('لم ترفعوا أي تسليم بعد')}</section>`;
+}
+async function submitDelivery(col, id) {
+  const opts = [...vis('requests').filter(q => reqSt(q) !== 'accepted').map(q => ['requests:' + q.id, 'تسليم مطلوب: ' + q.title]), ...vis('tasks').filter(t => t.status !== 'done').map(t => ['tasks:' + t.id, 'مهمة: ' + t.title]), ...vis('actions').filter(a => a.status !== 'done').map(a => ['actions:' + a.id, 'إجراء: ' + a.title]), ['general:', 'تسليم عام (غير مرتبط بطلب)']];
+  const cur = col && id ? col + ':' + id : opts[0][0], curT = (opts.find(o => o[0] === cur) || opts[0])[1].replace(/^[^:]+:\s*/, '');
+  const v = await formModal({title: 'رفع تسليم', submit: 'إرسال للمراجعة', values: {target: cur, title: curT}, fields: [
+    {k: 'target', label: 'مرتبط بـ', type: 'select', req: true, options: opts, wide: true},
+    {k: 'title', label: 'عنوان التسليم', req: true, wide: true},
+    {k: 'link', label: 'رابط الملف', type: 'url', req: true, wide: true, hint: 'ارفع الملف على Google Drive أو OneDrive، وفعّل المشاركة «لأي شخص لديه الرابط»، ثم الصق الرابط هنا'},
+    {k: 'note', label: 'ملاحظات للمراجع', type: 'textarea', wide: true}]});
+  if (!v) return;
+  if (!/^https?:\/\//i.test(v.link)) { toast('الرابط يجب أن يبدأ بـ \u2066https://\u2069', 'err'); return; }
+  const [tc, tid] = v.target.split(':');
+  const tgt = tc === 'general' ? {projectId: (visibleProjects()[0] || {}).id || S.me.projectId, org: myOrg()} : findIn(tc, tid);
+  if (!tgt || !tgt.projectId) { toast('تعذّر تحديد المشروع، تواصلوا مع مدير المشروع', 'err'); return; }
+  const p = proj(tgt.projectId);
+  await run(async () => {
+    await B().add('submissions', {projectId: tgt.projectId, org: tgt.org || myOrg(), targetCol: tc, targetId: tid, title: v.title, link: v.link, note: v.note, status: 'submitted', submittedBy: S.me.id, submittedByName: S.me.name, submittedAt: nowISO(), access: p ? projAccess(p) : []});
+    if (tc === 'requests') await B().update('requests', tid, {status: 'submitted', updatedAt: nowISO(), updatedBy: S.me.id});
+  }, 'أُرسل التسليم للمراجعة');
+}
+
+
+function scorePair(t, pre, post) {
+  const has = +post > 0 || +pre > 0, mx = Math.max(100, +pre || 0, +post || 0);
+  return `<div class="pp"><b>${t}</b>${has ? `<div class="pp-row"><span>القبلي</span><div class="bar"><i style="width:${(+pre || 0) / mx * 100}%;background:var(--gray)"></i></div><span>${pre === '' || pre == null ? '—' : num(pre)}</span></div><div class="pp-row"><span>البعدي</span><div class="bar"><i style="width:${(+post || 0) / mx * 100}%"></i></div><span>${+post > 0 ? num(post) : '—'}</span></div>${+post > 0 && pre !== '' && pre != null ? `<small class="muted">التحسن ${signed(+post - +pre)} نقطة</small>` : ''}` : '<small class="muted">تظهر بعد القياس</small>'}</div>`;
+}
+function assocJourney() {
+  const o = vis('orgs')[0];
+  if (!o) return `<section class="panel">${empty('جارٍ تحميل بيانات جمعيتكم… إن استمر ظهور هذه الرسالة فتواصلوا مع مدير المشروع.')}</section>`;
+  const r = rank(o), a = o.attN ? {n: +o.attN, a: +o.attA, pct: +o.attA / +o.attN * 100} : (S.mode === 'demo' ? orgAtt(o) : null), t0 = todayStr();
+  const up = scheduleOf(o.projectId).filter(e => e.status === 'planned' && e.date >= t0 && rank({stage: e.minStage || 'accepted'}) <= Math.max(r, 0)).slice(0, 5);
+  const flags = [['أتمت ورش التأسيس', o.foundationDone || r >= 3], ['الجلسة الاستشارية', o.sessionDone], ['وحدة الإسناد', o.unitDone], ['تقديم عرض عبر اعتماد', o.offerSubmitted], ['ترسية', o.awarded]];
+  return `<section class="panel"><h2>مسيرة ${esc(o.name)} في المسرعة</h2><div class="stepper">${ORDER.map((st, k) => `<div class="${o.stage === 'excluded' ? '' : k < r ? 'done' : k === r ? 'cur' : ''}"><i>${k + 1}</i><span>${OST[st]}</span></div>`).join('')}</div>${o.stage === 'excluded' ? '<p class="c-red">الجمعية خارج المسار حالياً، تواصلوا مع مدير المشروع.</p>' : ''}</section>
+  <div class="grid g2" style="margin:16px 0">
+  <section class="panel"><h2>الحضور</h2>${a ? `<div style="display:flex;gap:16px;align-items:center">${ring(a.pct, 84)}<div><b style="font-size:22px">${a.a} من ${a.n}</b><br><span class="muted">فعالية حضرتموها</span><br>${a.pct >= ATT_MIN() ? '<span class="tag ok">تستوفون شرط الانتقال</span>' : `<span class="tag" style="color:var(--red)">الانتقال للمرحلة التالية يتطلب ${ATT_MIN()}% حضوراً</span>`}</div></div>` : empty('يظهر بعد أول ورشة')}</section>
+  <section class="panel"><h2>الورش والفعاليات القادمة</h2>${up.length ? `<ul class="list">${up.map(e => `<li><span class="dot k-ev"></span><div><b>${esc(e.title)}</b><small>${fmtD(e.date)} · ${esc(EVT[e.type] || '')}${e.presenter ? ' · ' + esc(e.presenter) : ''}</small></div></li>`).join('')}</ul>` : empty('لا توجد فعاليات قادمة لمرحلتكم الآن')}</section>
+  <section class="panel"><h2>نتائج القياس</h2>${scorePair('القياس المعرفي', o.knowPre, o.knowPost)}${scorePair('مقياس الجاهزية', o.readyPre, o.readyPost)}</section>
+  <section class="panel"><h2>الإنجازات</h2><ul class="checks2">${flags.map(([l, v]) => `<li class="${v ? 'on' : ''}">${v ? '✓' : '○'} ${l}</li>`).join('')}</ul></section></div>`;
+}
+
+
+function assocDeliveriesPanel(p, can) {
+  const an = assocNames(p.id), t0 = todayStr();
+  const reqs = S.data.requests.filter(q => q.projectId === p.id && an.has(q.org));
+  const subs = S.data.submissions.filter(x => x.projectId === p.id && an.has(x.org));
+  if (!reqs.length && !subs.length) return '';
+  const pend = subs.filter(x => x.status === 'submitted').sort((a, b) => String(a.submittedAt).localeCompare(String(b.submittedAt)));
+  const orgLink = name => { const o = orgsOf(p.id).find(x => x.name.trim() === name); return o ? `<a href="#org-${esc(o.id)}">${esc(name)}</a>` : esc(name); };
+  const target = x => { if (x.targetCol === 'general') return 'تسليم عام'; const c = {requests: S.data.requests, tasks: S.data.tasks, actions: S.data.actions}[x.targetCol]; const t = c && c.find(y => y.id === x.targetId); return t ? t.title : '—'; };
+  const groups = {};
+  reqs.forEach(q => { const k = q.title + '|' + q.due; (groups[k] = groups[k] || {title: q.title, due: q.due, list: []}).list.push(q); });
+  const G = Object.values(groups).sort((a, b) => String(a.due).localeCompare(String(b.due)));
+  return `<section class="panel" style="margin-top:16px"><h2>تسليمات الجمعيات <small class="muted" style="font-weight:400">${pend.length ? `<span class="c-amber">${pend.length} بانتظار مراجعتك</span>` : 'لا شيء بانتظار المراجعة'}</small></h2>
+  ${pend.length ? `<h3 class="ksec">بانتظار المراجعة</h3><ul class="list">${pend.map(x => `<li data-rid="${esc(x.id)}"><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><small>${orgLink(x.org)} · مرتبط بـ: ${esc(target(x))} · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</li>`).join('')}</ul>` : ''}
+  ${G.length ? `<h3 class="ksec">التسليمات المطلوبة</h3><div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الجمعيات</th><th>سلّمت</th><th>مقبول</th><th>لم تسلّم</th></tr></thead><tbody>
+  ${G.map(g => { const st = k => g.list.filter(q => reqSt(q) === k); const notYet = g.list.filter(q => ['open', 'returned'].includes(reqSt(q))); const late = g.due && g.due < t0;
+    return `<tr><td><b>${esc(g.title)}</b></td><td class="n">${dueTxt(g.due, !notYet.length)}</td><td class="n">${g.list.length}</td><td class="n">${st('submitted').length}</td><td class="n c-green">${st('accepted').length}</td><td>${notYet.length ? `<span class="${late ? 'c-red' : ''}">${notYet.map(q => orgLink(q.org) + (reqSt(q) === 'returned' ? ' <small>(معاد)</small>' : '')).join('، ')}</span>` : '<span class="c-green">✓ الكل</span>'}</td></tr>`; }).join('')}
+  </tbody></table></div>` : ''}</section>`;
+}
+
+/* ---------- الجهات الشريكة من جهة فريق المشروع ---------- */
+function projPartners(p, m, can) {
+  const an = assocNames(p.id);
+  const orgs = [...new Set([...partnerOrgs().filter(o => !an.has(o)).filter(o => S.data.users.some(u => u.role === 'partner' && (u.org || '').trim() === o && projAccess(p).includes(u.id)) || [...S.data.tasks, ...S.data.actions, ...S.data.requests].some(x => x.projectId === p.id && x.org === o))])];
+  const t0 = todayStr();
+  if (!orgs.length) return `<section class="panel"><h2>الجهات الشريكة</h2>${empty('لا توجد جهات شريكة مرتبطة بالمشروع. أضف مستخدماً بدور «جهة شريكة» واكتب اسم جهته، ثم أضفه لفريق المشروع.')}</section>`;
+  return orgs.map(o => {
+    const ts = S.data.tasks.filter(x => x.projectId === p.id && x.org === o), as = S.data.actions.filter(x => x.projectId === p.id && x.org === o);
+    const reqs = S.data.requests.filter(x => x.projectId === p.id && x.org === o).sort((a, b) => String(a.due).localeCompare(String(b.due)));
+    const subs = S.data.submissions.filter(x => x.projectId === p.id && x.org === o).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+    const pend = subs.filter(x => x.status === 'submitted'), users = S.data.users.filter(u => u.role === 'partner' && (u.org || '').trim() === o);
+    const lateN = [...ts.filter(x => x.status !== 'done' && x.dueDate < t0), ...as.filter(x => x.status !== 'done' && x.dueDate < t0), ...reqs.filter(x => reqSt(x) !== 'accepted' && x.due < t0)].length;
+    const target = x => { if (x.targetCol === 'general') return 'تسليم عام'; const c = {requests: S.data.requests, tasks: S.data.tasks, actions: S.data.actions}[x.targetCol]; const t = c && c.find(y => y.id === x.targetId); return t ? t.title : '—'; };
+    return `<section class="panel porg"><h2><span>${icon('team')} ${esc(o)} <small class="muted" style="font-weight:400">${users.map(u => esc(u.name)).join('، ') || 'لا يوجد مستخدم مرتبط'}</small></span>${can ? `<button class="btn sm pri" data-act="add-req" data-id="${esc(p.id)}" data-org="${esc(o)}">طلب تسليم جديد</button>` : ''}</h2>
+    <div class="kpis"><div class="kpi"><small>مهام وإجراءات مفتوحة</small><b>${ts.filter(x => x.status !== 'done').length + as.filter(x => x.status !== 'done').length}</b><span>من ${ts.length + as.length}</span></div><div class="kpi${lateN ? ' warn' : ''}"><small>متأخرة</small><b>${lateN}</b><span>مهام وتسليمات</span></div><div class="kpi${pend.length ? ' warn' : ''}"><small>بانتظار مراجعتك</small><b>${pend.length}</b><span>تسليم</span></div><div class="kpi"><small>تسليمات مقبولة</small><b>${subs.filter(x => x.status === 'accepted').length}</b><span>من ${reqs.length} مطلوب</span></div></div>
+    ${pend.length ? `<h3 class="ksec">بانتظار المراجعة</h3><ul class="list">${pend.map(x => `<li><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><small>مرتبط بـ: ${esc(target(x))} · ${esc(x.submittedByName || '')} · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</li>`).join('')}</ul>` : ''}
+    <h3 class="ksec">التسليمات المطلوبة (${reqs.length})</h3>${reqs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الحالة</th><th>عدد مرات الرفع</th>${can ? '<th></th>' : ''}</tr></thead><tbody>${reqs.map(q => `<tr><td><b>${esc(q.title)}</b>${q.details ? `<br><small class="muted">${esc(q.details)}</small>` : ''}</td><td class="n">${dueTxt(q.due, reqSt(q) === 'accepted')}</td><td>${subTag(reqSt(q))}</td><td class="n">${subsOf('requests', q.id).length}</td>${can ? `<td class="acts">${remBtnReq(q)}<button class="btn sm" data-act="edit-req" data-id="${esc(q.id)}">تعديل</button> <button class="btn sm del" data-act="del-req" data-id="${esc(q.id)}">حذف</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : empty('لم تُطلب تسليمات من هذه الجهة بعد')}
+    <h3 class="ksec">المهام والإجراءات المسندة (${ts.length + as.length})</h3>${ts.length + as.length ? `<ul class="list">${[...ts.map(x => ['مهمة', x, TST]), ...as.map(x => ['إجراء', x, AST])].sort((a, b) => String(a[1].dueDate).localeCompare(String(b[1].dueDate))).map(([k, x, M2]) => `<li>${lvDot(x.status !== 'done' && x.dueDate < t0 ? 'high' : x.status === 'done' ? 'low' : 'medium')}<div><b>${esc(x.title)}</b><small>${k} · ${esc(M2[x.status] || '')} · ${fmtD(x.dueDate)}</small></div></li>`).join('')}</ul>` : empty('اختر «الجهة المسؤولة» عند تعديل أي مهمة أو إجراء ليظهر هنا وفي بوابة الجهة')}
+    ${subs.filter(x => x.status !== 'submitted').length ? `<details style="margin-top:12px"><summary class="muted">سجل التسليمات المراجَعة (${subs.filter(x => x.status !== 'submitted').length})</summary><ul class="list" style="margin-top:8px">${subs.filter(x => x.status !== 'submitted').map(x => `<li><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a><small>${fmtD(localDate(x.submittedAt))}${x.reviewNote ? ' · ' + esc(x.reviewNote) : ''}</small></div>${subTag(x.status)}</li>`).join('')}</ul></details>` : ''}</section>`;
+  }).join('');
+}
+const remBtnReq = q => '';
+async function saveRequest(q, pid, org) {
+  const p = proj(q ? q.projectId : pid); if (!p) return;
+  const v = await formModal({title: q ? 'تعديل التسليم المطلوب' : 'طلب تسليم جديد', values: q || {org: org || '', due: addDays(todayStr(), 7)}, fields: [
+    {k: 'org', label: 'الجهة أو الجمعية', type: 'select', req: true, options: [...new Set([...partnerOrgs(), ...assocNames(p.id), ...(org ? [org] : [])])].map(o => [o, (assocNames(p.id).has(o) ? 'جمعية مستفيدة: ' : '') + o])},
+    {k: 'due', label: 'موعد التسليم', type: 'date', req: true},
+    {k: 'title', label: 'المطلوب', req: true, wide: true},
+    {k: 'details', label: 'التفاصيل والمواصفات', type: 'textarea', wide: true}]});
+  if (!v) return;
+  q ? childUpd('requests', q.id, v, 'حُفظ') : childAdd('requests', p, {...v, status: 'open'}, 'أُرسل الطلب إلى بوابة الجهة');
+}
+async function bulkRequest(pid) {
+  const p = proj(pid); if (!p) return;
+  const v = await formModal({title: 'طلب تسليم من الجمعيات', submit: 'إرسال الطلب', values: {stage: 'enablement', due: addDays(todayStr(), 7)}, fields: [
+    {k: 'stage', label: 'الجمعيات في مرحلة', type: 'select', options: ORDER.map(st => [st, OST[st] + ' (' + orgsOf(pid).filter(o => o.stage === st).length + ')'])},
+    {k: 'due', label: 'موعد التسليم', type: 'date', req: true},
+    {k: 'title', label: 'المطلوب', req: true, wide: true, hint: 'مثال: نموذج 1 — سجل المنافسات، أو نموذج 2 و3 — حصر الخدمات'},
+    {k: 'details', label: 'التفاصيل والمواصفات', type: 'textarea', wide: true}]});
+  if (!v) return;
+  const list = orgsOf(pid).filter(o => o.stage === v.stage);
+  if (!list.length) { toast('لا توجد جمعيات في هذه المرحلة', 'err'); return; }
+  await run(async () => { for (const o of list) await B().add('requests', {org: o.name.trim(), due: v.due, title: v.title, details: v.details, status: 'open', projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id}); }, `أُرسل الطلب إلى ${list.length} جمعية`);
+}
+function orgDeliveries(o, p) {
+  const name = o.name.trim(), reqs = S.data.requests.filter(q => q.projectId === p.id && q.org === name).sort((a, b) => String(a.due).localeCompare(String(b.due)));
+  const subs = S.data.submissions.filter(x => x.projectId === p.id && x.org === name).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+  if (!reqs.length && !subs.length) return '';
+  const can = canManage(p);
+  return `<section class="panel"><h2>التسليمات</h2>
+  ${subs.filter(x => x.status === 'submitted').map(x => `<div class="pendrow"><div><a href="${esc(x.link)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><small class="muted"> · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</div>`).join('')}
+  ${reqs.length ? `<ul class="list" style="margin-top:8px">${reqs.map(q => `<li><div style="flex:1"><b>${esc(q.title)}</b><small>${fmtD(q.due)}</small></div>${subTag(reqSt(q))}</li>`).join('')}</ul>` : ''}</section>`;
+}
+async function review(id, ok) {
+  const x = findIn('submissions', id); if (!x) return;
+  let note = '';
+  if (!ok) { const v = await formModal({title: 'إعادة التسليم للتعديل', submit: 'إعادة', fields: [{k: 'note', label: 'ما المطلوب تعديله؟', type: 'textarea', req: true, wide: true}]}); if (!v) return; note = v.note; }
+  await run(async () => {
+    await B().update('submissions', id, {status: ok ? 'accepted' : 'returned', reviewNote: note, reviewedBy: S.me.id, reviewedAt: nowISO()});
+    if (x.targetCol === 'requests') await B().update('requests', x.targetId, {status: ok ? 'accepted' : 'returned', updatedAt: nowISO(), updatedBy: S.me.id});
+  }, ok ? 'قُبل التسليم' : 'أُعيد التسليم للجهة مع الملاحظة');
+}
+
+/* ---------- صفحات المحفظة ---------- */
+
+function tasksView() {
+  const t0 = todayStr();
+  if (S.ui.tscope == null) S.ui.tscope = isStaff() ? 'all' : 'mine';
+  const view = S.ui.tview || 'board';
+  let list = vis('tasks');
+  if (S.ui.tscope !== 'all') list = list.filter(t => t.assigneeId === S.me.id);
+  if (S.ui.tst === 'late') list = list.filter(t => t.status !== 'done' && t.dueDate && t.dueDate < t0);
+  else if (S.ui.tst === 'ms') list = list.filter(t => t.milestone);
+  else if (S.ui.tst && view === 'table') list = list.filter(t => t.status === S.ui.tst);
+  if (S.ui.tproj) list = list.filter(t => t.projectId === S.ui.tproj);
+  if (S.ui.tph) list = list.filter(t => t.phaseId === S.ui.tph);
+  list = list.slice().sort((a, b) => (a.status === 'done') - (b.status === 'done') || String(a.dueDate).localeCompare(String(b.dueDate)));
+  const multi = visibleProjects().length > 1, phs = visibleProjects().flatMap(p => (p.phases || []).map(ph => [ph.id, ph.name]));
+  const filters = `<select id="flt-tscope" data-filter="tscope"><option value="mine"${S.ui.tscope !== 'all' ? ' selected' : ''}>مهامي</option><option value="all"${S.ui.tscope === 'all' ? ' selected' : ''}>كل المهام</option></select>
+  ${sel('tst', [['late', 'المتأخرة'], ['ms', 'المعالم فقط'], ...(view === 'table' ? opts(TST) : [])], 'كل المهام')}${multi ? sel('tproj', projOpts(), 'كل المشاريع') : ''}${phs.length ? sel('tph', phs, 'كل المراحل') : ''}`;
+  return `<div class="head"><div><h1>المهام والمعالم</h1><p>${list.length} مهمة${view === 'board' ? ' · اسحب البطاقة بين الأعمدة لتغيير حالتها' : ''}</p></div>
+  <div class="tools"><div class="seg" role="group" aria-label="طريقة العرض"><button class="${view === 'board' ? 'on' : ''}" data-act="tview" data-id="board">لوحة</button><button class="${view === 'table' ? 'on' : ''}" data-act="tview" data-id="table">جدول</button></div>${filters}<button class="btn" data-act="export" data-k="tasks">تصدير Excel</button></div></div>
+  ${view === 'board' ? board(list, multi) : `<section class="panel">${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المهمة</th><th>المشروع</th><th>المسؤول</th><th>الاستحقاق</th><th>الحالة</th><th>الإنجاز</th><th></th></tr></thead><tbody>
+  ${list.map(t => { const late = t.status !== 'done' && t.dueDate && t.dueDate < t0, can = canManage(proj(t.projectId)), own = canUpdateOwn(t, 'assigneeId'); return `<tr><td>${t.milestone ? '<span class="tag gold">معلم</span> ' : ''}<b>${esc(t.title)}</b>${linksHtml(t)}</td><td>${projLink(t.projectId)}</td><td>${esc(userName(t.assigneeId))}</td><td class="n${late ? ' c-red' : ''}">${fmtD(t.dueDate)}</td><td>${statusTag(TST, t.status)}</td><td style="min-width:120px">${progBar(t.status === 'done' ? 100 : +t.progress || 0)}</td><td class="acts">${remBtn('tasks', t)}${can || own ? `<button class="btn sm" data-act="edit-task" data-id="${esc(t.id)}">${can ? 'تعديل' : 'تحديث'}</button>` : ''}</td></tr>`; }).join('')}
+  </tbody></table></div>` : empty(S.ui.tscope === 'all' ? 'لا توجد مهام مطابقة' : 'لا توجد مهام مسندة إليك بهذه التصفية')}</section>`}`;
+}
+function risksView() {
+  let list = vis('risks');
+  const st = S.ui.rst == null ? 'open' : S.ui.rst;
+  if (st) list = list.filter(r => r.status === st);
+  if (S.ui.rtype) list = list.filter(r => r.type === S.ui.rtype);
+  if (S.ui.rproj) list = list.filter(r => r.projectId === S.ui.rproj);
+  list = list.slice().sort((a, b) => score(b) - score(a));
+  const addable = visibleProjects().filter(canManage);
+  return `<div class="head"><div><h1>المخاطر والقضايا</h1><p>${list.length} سجل</p></div>
+  <div class="tools"><select id="flt-rst" data-filter="rst"><option value="open"${st === 'open' ? ' selected' : ''}>المفتوحة</option><option value="closed"${st === 'closed' ? ' selected' : ''}>المغلقة</option><option value=""${st === '' ? ' selected' : ''}>الكل</option></select>
+  ${sel('rtype', RTYPE, 'المخاطر والقضايا')}${sel('rproj', projOpts(), 'كل المشاريع')}<button class="btn" data-act="export" data-k="risks">تصدير Excel</button>${addable.length ? '<button class="btn pri" data-act="add-risk">إضافة</button>' : ''}</div></div>
+  <div class="grid g2"><section class="panel" style="grid-column:1/-1">${list.length ? riskRows(list, true) : empty('لا توجد سجلات مطابقة')}</section>
+  <section class="panel"><h2>خريطة المخاطر (حسب التصفية)</h2>${heatMap(list.filter(r => r.status !== 'closed'))}</section></div>`;
+}
+function actionsView() {
+  const t0 = todayStr();
+  let list = vis('actions');
+  const st = S.ui.ast == null ? 'open' : S.ui.ast;
+  if (st === 'late') list = list.filter(a => a.status !== 'done' && a.dueDate && a.dueDate < t0);
+  else if (st) list = list.filter(a => a.status === st);
+  if (S.ui.amine === 'mine') list = list.filter(a => a.ownerId === S.me.id);
+  if (S.ui.aproj) list = list.filter(a => a.projectId === S.ui.aproj);
+  list = list.slice().sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+  const addable = visibleProjects().filter(canManage);
+  return `<div class="head"><div><h1>متابعة الإجراءات</h1><p>الإجراءات المتفق عليها في الاجتماعات واللجان</p></div>
+  <div class="tools"><select id="flt-ast" data-filter="ast"><option value="open"${st === 'open' ? ' selected' : ''}>المفتوحة</option><option value="late"${st === 'late' ? ' selected' : ''}>المتأخرة</option><option value="done"${st === 'done' ? ' selected' : ''}>المنجزة</option><option value=""${st === '' ? ' selected' : ''}>الكل</option></select>
+  <select id="flt-amine" data-filter="amine"><option value="">كل المسؤولين</option><option value="mine"${S.ui.amine === 'mine' ? ' selected' : ''}>المسندة إليّ</option></select>${sel('aproj', projOpts(), 'كل المشاريع')}<button class="btn" data-act="export" data-k="actions">تصدير Excel</button>${addable.length ? '<button class="btn pri" data-act="add-action">إجراء جديد</button>' : ''}</div></div>
+  <section class="panel">${list.length ? actionRows(list, true) : empty('لا توجد إجراءات مطابقة')}</section>`;
+}
+function alertsView() {
+  const al = alerts();
+  const g = lv => al.filter(a => a.lv === lv);
+  const allRecs = visibleProjects().filter(p => p.status === 'active').flatMap(p => recs(p).map(r => ({...r, p})));
+  const o = {high: 0, medium: 1, low: 2};
+  allRecs.sort((a, b) => o[a.lv] - o[b.lv]);
+  return `<div class="head"><div><h1>التنبيهات والتوصيات</h1><p>تُحسب تلقائياً من بيانات المشاريع عند كل تحديث</p></div></div>
+  <div class="grid g2">
+  <section class="panel"><h2>تنبيهات عالية (${g('high').length})</h2>${alertList(g('high'))}</section>
+  <section class="panel"><h2>تنبيهات متوسطة ومنخفضة (${g('medium').length + g('low').length})</h2>${alertList([...g('medium'), ...g('low')])}</section>
+  <section class="panel" style="grid-column:1/-1"><h2>توصيات استباقية</h2>${allRecs.length ? `<ul class="list">${allRecs.map(r => `<li>${lvDot(r.lv)}<div>${esc(r.t)}<small><a href="#project-${esc(r.p.id)}">${esc(r.p.name)}</a></small></div></li>`).join('')}</ul>` : empty('لا توجد توصيات')}</section></div>`;
+}
+function reportsView() {
+  const list = vis('reports').slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const can = visibleProjects().some(canManage);
+  return `<div class="head"><div><h1>تقارير الحالة</h1><p>تقارير أسبوعية وشهرية تُبنى تلقائياً من بيانات المشروع وتُستكمل بملاحظات مدير المشروع</p></div>
+  <div class="tools">${can ? '<button class="btn pri" data-act="new-report" data-type="weekly">تقرير أسبوعي</button><button class="btn" data-act="new-report" data-type="monthly">تقرير شهري</button>' : ''}</div></div>
+  <section class="panel">${list.length ? reportRows(list, true) : empty('لم تصدر تقارير بعد')}</section>`;
+}
+function usersView() {
+  const us = S.data.users.slice().sort((a, b) => (a.role === 'pending' ? 0 : 1) - (b.role === 'pending' ? 0 : 1) || byName(a, b));
+  return `<div class="head"><div><h1>المستخدمون والصلاحيات</h1><p>${S.mode === 'demo' ? 'في الوضع الفعلي يسجّل المستخدم حسابه بنفسه، ثم تحدد دوره هنا.' : 'يسجّل المستخدم حسابه بنفسه، ثم يظهر هنا «بانتظار التفعيل» لتحدد دوره.'}</p></div>
+  <div class="tools">${S.mode === 'demo' ? '<button class="btn pri" data-act="add-user">مستخدم تجريبي جديد</button>' : ''}</div></div>
+  <section class="panel"><div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الجهة (للجمعيات)</th><th>المشاريع</th><th>نشاط اليوم</th><th></th></tr></thead><tbody>
+  ${us.map(u => `<tr${u.role === 'disabled' ? ' class="u-off"' : ''}><td><b>${esc(u.name)}</b>${u.role === 'pending' ? ' <span class="pill c-amber">جديد</span>' : u.role === 'disabled' ? ' <span class="pill c-red">موقوف</span>' : ''}</td><td dir="ltr" style="text-align:end">${esc(u.email)}</td>
+  <td><select data-act="set-role" data-id="${esc(u.id)}" aria-label="الدور"${u.id === S.me.id ? ' disabled' : ''}>${opts(ROLES).map(([k, l]) => `<option value="${k}"${u.role === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${mailBadge(u)}</td>
+  <td>${esc(u.org || '—')}</td><td class="n">${S.data.projects.filter(p => projAccess(p).includes(u.id)).length}</td>
+  <td class="n">${u.role === 'pending' ? '<span class="muted">—</span>' : `<button class="btn sm act-b" data-act="act-profile" data-id="${esc(u.id)}" title="عرض ساعات العمل">${icon('clock', 'sm')}${hm(actMins(actOf(u.id, todayStr())))}</button>`}</td>
+  <td class="acts"><button class="btn sm" data-act="edit-user" data-id="${esc(u.id)}">تعديل</button>${u.id === S.me.id ? '' : u.role === 'disabled' ? ` <button class="btn sm" data-act="user-on" data-id="${esc(u.id)}">إعادة التفعيل</button> <button class="btn sm del" data-act="del-user" data-id="${esc(u.id)}">حذف نهائي</button>` : ` <button class="btn sm del" data-act="user-off" data-id="${esc(u.id)}">إيقاف الحساب</button>`}</td></tr>`).join('')}
+  </tbody></table></div></section>`;
+}
+
+/* ---------- النماذج والإجراءات ---------- */
+const userOpts = roles => S.data.users.filter(u => !roles || roles.includes(u.role)).slice().sort(byName).map(u => [u.id, u.name + (u.org ? ' — ' + u.org : '') + ' (' + (ROLES[u.role] || '') + ')']);
+function projectFields(p) {
+  const f = [
+    {k: 'name', label: 'اسم المشروع', req: true, wide: true},
+    {k: 'code', label: 'رمز المشروع'},
+    {k: 'sponsor', label: 'الجهة الراعية / الممولة'},
+    {k: 'description', label: 'الوصف والأهداف', type: 'textarea', wide: true},
+    {k: 'startDate', label: 'تاريخ البداية', type: 'date', req: true},
+    {k: 'endDate', label: 'تاريخ النهاية', type: 'date', req: true},
+    {k: 'budget', label: `الميزانية (${CUR})`, type: 'number'},
+    {k: 'spent', label: `المصروف حتى الآن (${CUR})`, type: 'number'},
+    {k: 'phase', label: 'المرحلة', type: 'select', options: opts(PHASES)},
+    {k: 'status', label: 'الحالة', type: 'select', options: opts(PST)},
+    {k: 'priority', label: 'الأولوية', type: 'select', options: opts(PRI)},
+    {k: 'progress', label: 'نسبة الإنجاز اليدوية', type: 'range', hint: 'تُستخدم فقط إن لم تكن للمشروع مهام؛ وإلا تُحسب من المهام'},
+    {k: 'link', label: 'رابط مجلد المستندات (Google Drive أو SharePoint)', type: 'url', wide: true},
+    {k: 'regOpen', label: 'نموذج التسجيل العام للجمعيات مفتوح', type: 'check', wide: true},
+    {k: 'memberIds', label: 'الفريق والجمعيات المشاركة', type: 'multi', wide: true, options: userOpts(['member', 'partner', 'pm'])}
+  ];
+  if (isPMO()) f.splice(3, 0, {k: 'managerId', label: 'مدير المشروع', type: 'select', req: true, empty: 'اختر', options: userOpts(['pm', 'pmo'])});
+  return f;
+}
+async function saveProject(p) {
+  const v = await formModal({title: p ? 'تعديل المشروع' : 'مشروع جديد', fields: projectFields(p), values: p || {status: 'active', phase: 'init', priority: 'medium', startDate: todayStr(), memberIds: []}});
+  if (!v) return;
+  v.memberIds = (v.memberIds || []).filter(id => id !== (v.managerId || (p && p.managerId)));
+  if (!p) {
+    let id;
+    const ok = await run(async () => { id = await B().add('projects', {...v, createdAt: nowISO(), createdBy: S.me.id}); await publishPublic({...v, id}); }, 'أُضيف المشروع');
+    if (ok && id) go('project-' + id);
+    return;
+  }
+  const merged = {...p, ...v}, oldA = projAccess(p).sort().join(), newA = projAccess(merged).sort();
+  await run(async () => {
+    await B().update('projects', p.id, {...v, updatedAt: nowISO(), updatedBy: S.me.id});
+    if (v.name !== p.name || !!v.regOpen !== !!p.regOpen) await publishPublic({...p, ...v});
+    if (oldA !== newA.join()) {
+      const ops = [];
+      CHILD.forEach(col => S.data[col].filter(x => x.projectId === p.id).forEach(x => ops.push({col, id: x.id, patch: {access: newA}})));
+      if (ops.length) { const r = await B().batchEach(ops); if (r.fail) toast(`تعذّر تحديث صلاحية ${r.fail} من بنود المشروع`, 'err'); }
+    }
+  }, 'حُفظت التعديلات');
+}
+async function delProject(p) {
+  const n = CHILD.reduce((a, c) => a + S.data[c].filter(x => x.projectId === p.id).length, 0);
+  if (await trashFlow('projects', p.id, p.name, `حذف مشروع «${p.name}» وكل ما يتبعه (${n} سجل)؟ يُنقل إلى سلة المحذوفات ويمكنك استعادته.`)) go('projects');
+}
+async function pickProject(title) {
+  const ps = visibleProjects().filter(p => canManage(p) && p.status !== 'done' && p.status !== 'cancelled');
+  if (ps.length === 1) return ps[0];
+  const v = await formModal({title, submit: 'متابعة', fields: [{k: 'pid', label: 'المشروع', type: 'select', req: true, empty: 'اختر المشروع', options: ps.slice().sort(byName).map(p => [p.id, p.name])}]});
+  return v ? proj(v.pid) : null;
+}
+const LINKS_F = {k: 'links', label: 'روابط الملفات والمستندات', type: 'textarea', wide: true, hint: 'ضع كل رابط في سطر مستقل (Google Drive أو OneDrive أو غيرهما). يمكنك كتابة اسم قبل الرابط، مثل: محضر الاجتماع | https://...'};
+function parseLinks(txt) {
+  return String(txt || '').split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => {
+    let [name, url] = l.includes('|') ? l.split('|').map(x => x.trim()) : ['', l];
+    if (!url) { url = name; name = ''; }
+    if (!/^https?:\/\//i.test(url) && /\.[a-z]{2,}/i.test(url)) url = 'https://' + url;
+    return /^https?:\/\/\S+$/i.test(url) ? (name ? name + ' | ' + url : url) : null;
+  }).filter(Boolean).slice(0, 20);
+}
+function linksHtml(t) {
+  const ls = (t && t.links) || []; if (!ls.length) return '';
+  return `<span class="tlinks">${ls.map((l, k) => { const [n, u] = l.includes(' | ') ? l.split(' | ') : ['', l]; let host = ''; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch (e) {} const lab = n || (/drive\.google|docs\.google/.test(host) ? 'Google Drive' : /sharepoint|onedrive|1drv/.test(host) ? 'OneDrive' : host || 'رابط'); return `<a class="tlink" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(u)}">${icon('link', 'sm')}${esc(ls.length > 1 && !n ? lab + ' ' + (k + 1) : lab)}</a>`; }).join('')}</span>`;
+}
+async function saveTask(t, pid, phId) {
+  const p = proj(t ? t.projectId : pid); if (!p) return;
+  const full = canManage(p), team = teamOpts(p, t && t.assigneeId);
+  const fields = full ? [
+    {k: 'title', label: 'المهمة', req: true, wide: true},
+    {k: 'phaseId', label: 'المرحلة', type: 'select', empty: 'بدون مرحلة', options: (p.phases || []).map(ph => [ph.id, ph.name])},
+    {k: 'assigneeId', label: 'المسؤول', type: 'select', empty: 'غير محدد', options: team},
+    {k: 'org', label: 'الجهة الشريكة المسؤولة', type: 'select', empty: 'فريق المشروع', options: partnerOrgs().map(o => [o, o]), hint: 'تظهر المهمة في بوابة هذه الجهة، وتستطيع تحديثها'},
+    {k: 'weight', label: 'الوزن النسبي', type: 'select', options: [['1', '1 (عادي)'], ['2', '2'], ['3', '3'], ['5', '5 (كبير)']]},
+    {k: 'startDate', label: 'البداية', type: 'date'},
+    {k: 'dueDate', label: 'الاستحقاق', type: 'date', req: true},
+    {k: 'status', label: 'الحالة', type: 'select', options: opts(TST)},
+    {k: 'progress', label: 'نسبة الإنجاز', type: 'range'},
+    {k: 'milestone', label: 'معلم رئيسي (Milestone)', type: 'check', wide: true},
+    {k: 'note', label: 'ملاحظات', type: 'textarea', wide: true},
+    LINKS_F
+  ] : [
+    {k: 'status', label: 'الحالة', type: 'select', options: opts(TST)},
+    {k: 'progress', label: 'نسبة الإنجاز', type: 'range'},
+    {k: 'note', label: 'ملاحظات وعوائق', type: 'textarea', wide: true},
+    LINKS_F
+  ];
+  const v = await formModal({title: t ? (full ? 'تعديل المهمة' : `تحديث: ${t.title}`) : 'مهمة جديدة', fields, values: t ? {...t, weight: String(t.weight || 1), links: (t.links || []).join('\n')} : {status: 'todo', progress: 0, weight: '1', startDate: todayStr(), phaseId: phId || ''}});
+  if (!v) return;
+  if (v.weight) v.weight = Number(v.weight);
+  v.links = parseLinks(v.links);
+  if (full && !v.org && v.assigneeId) { const au = user(v.assigneeId); if (au && au.role === 'partner' && au.org) v.org = au.org.trim(); }
+  if (v.status === 'done') v.progress = 100;
+  else if (v.progress >= 100) v.progress = 95;
+  if (v.status === 'todo' && v.progress > 0) v.status = 'doing';
+  v.completedAt = v.status === 'done' ? ((t && t.completedAt) || todayStr()) : null;
+  v.updatedAt = nowISO(); v.updatedBy = S.me.id;
+  if (t) await run(() => B().update('tasks', t.id, v), 'حُفظت المهمة');
+  else await run(() => B().add('tasks', {...v, projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id}), 'أُضيفت المهمة');
+}
+async function saveRisk(r, pid) {
+  let p = proj(r ? r.projectId : pid);
+  if (!p) p = await pickProject('إضافة خطر أو قضية');
+  if (!p) return;
+  const scale = [['1', '1 - منخفض جداً'], ['2', '2 - منخفض'], ['3', '3 - متوسط'], ['4', '4 - مرتفع'], ['5', '5 - مرتفع جداً']];
+  const v = await formModal({title: r ? 'تعديل' : `خطر أو قضية جديدة — ${p.name}`, values: r ? {...r, probability: String(r.probability), impact: String(r.impact)} : {type: 'risk', probability: '3', impact: '3', status: 'open'}, fields: [
+    {k: 'type', label: 'النوع', type: 'select', options: opts(RTYPE), hint: 'الخطر محتمل الحدوث، والقضية حدثت فعلاً'},
+    {k: 'status', label: 'الحالة', type: 'select', options: opts(RST)},
+    {k: 'title', label: 'الوصف', req: true, wide: true},
+    {k: 'probability', label: 'الاحتمال', type: 'select', options: scale},
+    {k: 'impact', label: 'الأثر', type: 'select', options: scale},
+    {k: 'ownerId', label: 'المسؤول', type: 'select', empty: 'غير محدد', options: teamOpts(p, r && r.ownerId)},
+    {k: 'mitigation', label: 'خطة المعالجة', type: 'textarea', wide: true}
+  ]});
+  if (!v) return;
+  v.probability = Number(v.probability); v.impact = Number(v.impact); v.updatedAt = nowISO(); v.updatedBy = S.me.id;
+  if (r) await run(() => B().update('risks', r.id, v), 'حُفظ');
+  else await run(() => B().add('risks', {...v, projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id}), 'أُضيف للسجل');
+}
+async function saveAction(a, pid) {
+  let p = proj(a ? a.projectId : pid);
+  if (!p) p = await pickProject('إجراء جديد');
+  if (!p) return;
+  const full = canManage(p);
+  const fields = full ? [
+    {k: 'title', label: 'الإجراء المطلوب', req: true, wide: true},
+    {k: 'ownerId', label: 'المسؤول', type: 'select', empty: 'غير محدد', options: teamOpts(p, a && a.ownerId)},
+    {k: 'org', label: 'الجهة الشريكة المسؤولة', type: 'select', empty: 'فريق المشروع', options: partnerOrgs().map(o => [o, o])},
+    {k: 'dueDate', label: 'الاستحقاق', type: 'date', req: true},
+    {k: 'source', label: 'المصدر', hint: 'مثل: اجتماع الحالة الأسبوعي، لجنة التوجيه'},
+    {k: 'status', label: 'الحالة', type: 'select', options: opts(AST)},
+    {k: 'note', label: 'ملاحظات', type: 'textarea', wide: true}
+  ] : [
+    {k: 'status', label: 'الحالة', type: 'select', options: opts(AST)},
+    {k: 'note', label: 'ملاحظات', type: 'textarea', wide: true}
+  ];
+  const v = await formModal({title: a ? 'تحديث الإجراء' : `إجراء جديد — ${p.name}`, fields, values: a || {status: 'open', dueDate: addDays(todayStr(), 7)}});
+  if (!v) return;
+  v.completedAt = v.status === 'done' ? ((a && a.completedAt) || todayStr()) : null;
+  v.updatedAt = nowISO(); v.updatedBy = S.me.id;
+  if (a) await run(() => B().update('actions', a.id, v), 'حُفظ الإجراء');
+  else await run(() => B().add('actions', {...v, projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id}), 'أُضيف الإجراء');
+}
+
+/* ---------- تقارير الحالة ---------- */
+function draftReport(p, type, end) {
+  const days = type === 'monthly' ? 30 : 7, start = addDays(end, -days + 1), nextEnd = addDays(end, days);
+  const m = M(p), ts = tasksOf(p.id);
+  const done = ts.filter(t => t.status === 'done' && t.completedAt && t.completedAt >= start && t.completedAt <= end);
+  const evDone = eventsOf(p.id).filter(e => e.status === 'done' && e.date >= start && e.date <= end);
+  const progressing = ts.filter(t => t.status === 'doing' && t.updatedAt && localDate(t.updatedAt) >= start);
+  const next = ts.filter(t => t.status !== 'done' && ((t.dueDate && t.dueDate > end && t.dueDate <= nextEnd) || (t.status === 'doing' && (!t.startDate || t.startDate <= nextEnd))));
+  const issues = [
+    ...m.overdue.map(t => `مهمة متأخرة: ${t.title} (${diffDays(end, t.dueDate)} يوم)`),
+    ...m.blocked.map(t => `مهمة متعثرة: ${t.title}${t.note ? ' — ' + t.note : ''}`),
+    ...m.risks.filter(r => r.type === 'issue').map(r => `قضية مفتوحة: ${r.title}`),
+    ...m.actsOverdue.map(a => `إجراء متأخر: ${a.title} (المسؤول: ${userName(a.ownerId)})`)
+  ];
+  const summary = `الإنجاز الفعلي ${pct(m.actual)} مقابل ${pct(m.planned)} مخطط (انحراف ${signed(m.sv)} نقطة). المصروف ${money(m.spent)} من ${money(m.budget)}${m.cpi !== null ? '، ومؤشر أداء التكلفة ' + m.cpi.toFixed(2) : ''}.${m.forecastEnd ? ' الانتهاء المتوقع ' + fmtD(m.forecastEnd) + (m.delay > 0 ? ' بتأخير ' + m.delay + ' يوم.' : ' ضمن الموعد.') : ''}`;
+  const lines = a => a.length ? a.map(x => '• ' + x).join('\n') : '';
+  return {type, date: end, periodStart: start, rag: m.rag === 'hold' || m.rag === 'done' ? 'green' : m.rag, summary,
+    achievements: lines([...done.map(t => `اكتمل: ${t.title}`), ...evDone.map(e => `نُفذت: ${e.title}${+e.invited ? ' (الحضور ' + pct(+e.attended / +e.invited * 100) + ')' : ''}`), ...progressing.map(t => `تقدّم: ${t.title} (${pct(t.progress)})`)]),
+    next: lines(next.map(t => `${t.title} — ${fmtD(t.dueDate)} (${userName(t.assigneeId)})`)),
+    issues: lines(issues),
+    support: lines(recs(p).filter(r => r.lv === 'high').map(r => r.t)),
+    kpis: lines(indsOf(p.id).filter(i => +i.target > 0).sort((a, b) => (+a.code || 0) - (+b.code || 0)).map(i => `${i.name}: ${indFmt(i, indVal(i))} من ${indFmt(i, +i.target)}`)),
+    risks: m.risks.slice().sort((a, b) => score(b) - score(a)).slice(0, 5).map(r => ({title: r.title, score: score(r), mitigation: r.mitigation || ''})),
+    metrics: {actual: Math.round(m.actual), planned: Math.round(m.planned), spent: m.spent, budget: m.budget, cpi: m.cpi, forecastEnd: m.forecastEnd}};
+}
+async function newReport(pid, type) {
+  let p = proj(pid);
+  if (!p) p = await pickProject(`تقرير ${RTYPES[type]} جديد`);
+  if (!p) return;
+  const d = draftReport(p, type, todayStr());
+  const v = await formModal({title: `تقرير ${RTYPES[type]} — ${p.name} (${fmtD(d.periodStart)} – ${fmtD(d.date)})`, submit: 'حفظ التقرير', values: d, fields: [
+    {k: 'rag', label: 'المؤشر العام', type: 'select', options: [['green', RAG.green], ['amber', RAG.amber], ['red', RAG.red]], hint: 'مقترح تلقائياً من البيانات، ويمكن لمدير المشروع تعديله'},
+    {k: 'summary', label: 'الملخص', type: 'textarea', wide: true},
+    {k: 'achievements', label: 'الإنجازات خلال الفترة', type: 'textarea', wide: true},
+    {k: 'kpis', label: 'المؤشرات', type: 'textarea', wide: true},
+    {k: 'next', label: 'المخطط للفترة القادمة', type: 'textarea', wide: true},
+    {k: 'issues', label: 'العوائق والقضايا', type: 'textarea', wide: true},
+    {k: 'support', label: 'الدعم والقرارات المطلوبة', type: 'textarea', wide: true}
+  ]});
+  if (!v) return;
+  const rec = {...d, ...v, projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id};
+  let nid = null;
+  if (await run(async () => { nid = await B().add('reports', rec); }, 'حُفظ التقرير') && nid) { S.ui.lastRep = {...rec, id: nid}; viewReport(S.ui.lastRep); }
+}
+function reportHtml(r) {
+  const p = proj(r.projectId) || {}, m = r.metrics || {};
+  const block = (t, v) => `<h4>${t}</h4>${v ? `<p>${esc(v)}</p>` : '<p class="muted">لا يوجد</p>'}`;
+  return `<div class="rhead"><div><b style="font-size:18px">${esc(p.name || '')}</b><br><span class="muted">تقرير ${esc(RTYPES[r.type] || '')} · ${fmtD(r.periodStart)} – ${fmtD(r.date)} · أعدّه ${esc(userName(r.createdBy))}</span></div>${ragPill(r.rag || 'green')}</div>
+  <div class="kpis" style="margin:10px 0"><div class="kpi"><small>الإنجاز</small><b>${pct(m.actual)}</b><span>المخطط ${pct(m.planned)}</span></div><div class="kpi"><small>المصروف</small><b>${pct(m.budget ? m.spent / m.budget * 100 : 0)}</b><span>${money(m.spent)}</span></div><div class="kpi"><small>الانتهاء المتوقع</small><b style="font-size:18px">${m.forecastEnd ? fmtD(m.forecastEnd) : fmtD(p.endDate)}</b></div></div>
+  ${block('الملخص', r.summary)}${block('الإنجازات خلال الفترة', r.achievements)}${r.kpis ? block('المؤشرات', r.kpis) : ''}${block('المخطط للفترة القادمة', r.next)}${block('العوائق والقضايا', r.issues)}${block('الدعم والقرارات المطلوبة', r.support)}
+  <h4>أبرز المخاطر</h4>${(r.risks || []).length ? `<ul>${r.risks.map(x => `<li>${esc(x.title)} (الدرجة ${x.score})${x.mitigation ? ' — ' + esc(x.mitigation) : ''}</li>`).join('')}</ul>` : '<p class="muted">لا يوجد</p>'}`;
+}
+const findRep = id => S.data.reports.find(x => x.id === id) || (S.ui.lastRep && S.ui.lastRep.id === id ? S.ui.lastRep : null);
+function viewReport(r) {
+  openModal(`<div class="rep">${reportHtml(r)}</div><div class="mact"><button class="btn pri" data-act="pdf-report" data-id="${esc(r.id)}">تنزيل PDF</button><button class="btn" data-act="print-report" data-id="${esc(r.id)}">طباعة</button><button class="btn" data-act="copy-report" data-id="${esc(r.id)}">نسخ النص</button><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(reportText(r))}" target="_blank" rel="noopener">إرسال بواتساب</a><button class="btn" data-close>إغلاق</button></div>`, null, true);
+}
+function reportText(r) {
+  const p = proj(r.projectId) || {};
+  return [`تقرير حالة ${RTYPES[r.type] || ''}: ${p.name || ''}`, `الفترة: ${fmtD(r.periodStart)} – ${fmtD(r.date)} | المؤشر: ${RAG[r.rag] || ''}`, '', 'الملخص:', r.summary || '—', '', 'الإنجازات:', r.achievements || '—', '', 'المخطط للفترة القادمة:', r.next || '—', '', 'العوائق والقضايا:', r.issues || '—', '', 'الدعم المطلوب:', r.support || '—'].join('\n');
+}
+
+/* ---------- المستخدمون ---------- */
+async function saveUser(u) {
+  const fields = [{k: 'name', label: 'الاسم', req: true}, {k: 'email', label: 'البريد', type: 'email', req: !u}, {k: 'phone', label: 'الجوال (للتذكير بواتساب)', type: 'tel'}, {k: 'role', label: 'الدور', type: 'select', options: opts(ROLES)}, {k: 'org', label: 'الجهة / الجمعية', hint: 'للجهات الشريكة: اسم الجهة'}];
+  if (u && S.mode === 'firebase') fields.splice(1, 1);
+  const v = await formModal({title: u ? 'تعديل المستخدم' : 'مستخدم جديد', fields, values: u || {role: 'member'}});
+  if (!v) return;
+  if (u && u.id === S.me.id) v.role = u.role;
+  if (u) await run(() => B().update('users', u.id, {...v, updatedAt: nowISO()}), 'حُفظ');
+  else await run(() => B().add('users', {...v, createdAt: nowISO()}), 'أُضيف المستخدم');
+}
+
+/* ---------- الأحداث ---------- */
+const ACT = {
+  'demo-login': d => Demo.loginAs(d.id),
+  'demo-reset': async () => { if (await confirmBox('استبدال كل البيانات الحالية في هذا المتصفح بالبيانات النموذجية؟', 'إعادة')) { Demo.reset(); toast('أُعيدت البيانات النموذجية'); } },
+  logout: () => { tCacheSet(null); setVars(null); themeKey = null; return B().logout(); },
+  google: () => run(() => FB.google()),
+  'toggle-signup': () => { S.ui.signup = !S.ui.signup; render(); },
+  forgot: async () => {
+    const email = ($('#l-email') || {}).value || '';
+    if (!email) { $('#l-err').textContent = 'اكتب بريدك أولاً ثم اضغط «نسيت كلمة المرور»'; return; }
+    run(() => FB.reset(email.trim()), 'أُرسل رابط إعادة التعيين إلى بريدك');
+  },
+  'dq-more': d => { S.ui[d.k] = !S.ui[d.k]; render(); },
+  'goto-ptab': d => { S.ui.ptab = d.tab; if (location.hash === '#project-' + d.id) render(); else location.hash = 'project-' + d.id; },
+  changelog: () => { if (isPMO()) showChangelog(); },
+  'goto-alert': d => { closeModal(); S.ui.ptab = d.tab || 'overview'; if (d.ph) S.ui.openPh = d.ph; S.ui.hl = d.ref || (d.ph ? 'ph:' + d.ph : 'tabs'); if (location.hash === '#project-' + d.id) render(); else location.hash = 'project-' + d.id; },
+  ptab: d => { const o = $('.tabs button.on'); S.ui.pillFrom = o ? {x: o.offsetLeft, y: o.offsetTop, w: o.offsetWidth, h: o.offsetHeight} : null; S.ui.ptab = d.id; render(); },
+  'add-project': () => saveProject(null),
+  'edit-project': d => saveProject(proj(d.id)),
+  'del-project': d => delProject(proj(d.id)),
+  'add-task': d => saveTask(null, d.id, d.ph),
+  'add-phase': d => savePhase(proj(d.id)),
+  'edit-phase': d => savePhase(proj(d.id), d.ph),
+  'del-phase': async d => { const p = proj(d.id), ph = (p.phases || []).find(x => x.id === d.ph); if (ph && await confirmBox(`حذف مرحلة «${ph.name}»؟`)) run(() => B().update('projects', p.id, {phases: p.phases.filter(x => x.id !== ph.id)}), 'حُذفت المرحلة'); },
+  'add-wp': d => saveWp(null, d.id), 'edit-wp': d => saveWp(findIn('wps', d.id)), 'del-wp': d => delChild('wps', d.id, 'name'),
+  'add-org': d => saveOrg(null, d.id), 'edit-org': d => saveOrg(findIn('orgs', d.id)), 'del-org': d => delChild('orgs', d.id, 'name'), 'import-orgs': d => importOrgs(d.id),
+  'add-ev': d => saveEvent(null, d.id), 'edit-ev': d => saveEvent(findIn('events', d.id)), 'del-ev': d => delChild('events', d.id, 'title'),
+  'add-ind': d => saveInd(null, d.id), 'edit-ind': d => saveInd(findIn('indicators', d.id)),
+  'add-del': d => saveDel(null, d.id), 'edit-del': d => saveDel(findIn('deliverables', d.id)), 'del-del': d => delChild('deliverables', d.id, 'title'),
+  'add-lf': d => saveLf(null, d.id), 'edit-lf': d => saveLf(findIn('logframe', d.id)), 'del-lf': d => delChild('logframe', d.id, 'level'),
+  'import-seed': () => importSeed(),
+  'import-projects': () => importProjects(),
+  submit: d => submitDelivery(d.col, d.id),
+  'invite-org': d => inviteOrg(d.id),
+  'bulk-req': d => bulkRequest(d.id),
+  pshow: d => { S.ui.pshow = d.id; render(); },
+  'add-req': d => saveRequest(null, d.id, d.org), 'edit-req': d => saveRequest(findIn('requests', d.id)), 'del-req': d => delChild('requests', d.id, 'title'),
+  'rev-ok': d => review(d.id, true), 'rev-back': d => review(d.id, false),
+  palette: () => openPalette(),
+  navtog: () => { S.ui.navOpen = !S.ui.navOpen; render(); if (S.ui.navOpen) { const a = $('#sidenav a'); if (a) a.focus(); } },
+  skip: () => { const m = $('#main'); if (m) m.focus(); },
+  'my-profile': async () => {
+    const v = await formModal({title: 'ملفي', values: S.me, fields: [{k: 'name', label: 'الاسم', req: true}, {k: 'phone', label: 'الجوال (يُستخدم في تذكيرات واتساب)', type: 'tel'}]});
+    if (v) run(() => B().update('users', S.me.id, {...v, updatedAt: nowISO()}), 'حُفظ ملفك');
+  },
+  drill: d => drillDash(d.k),
+  'drill-ind': d => { const i = findIn('indicators', d.id); if (i) drillInd(i); },
+  'export-last': () => { const l = S.ui.lastList; if (l) exportXlsx(l.name, l.headers, l.rows); },
+  export: d => runExport(d.k, d.id),
+  'print-kpis': d => { const p = proj(d.id); printHtml(`مؤشرات ${p.name}`, indTable(indsOf(p.id).slice().sort((a, b) => (+a.code || 0) - (+b.code || 0)), false)); },
+  'print-org': d => { const o = findIn('orgs', d.id); if (o) printHtml(`ملف جمعية: ${o.name}`, orgView(o.id).replace(/<div class="tools">[\s\S]*?<\/div><\/div>/, '</div>')); },
+  'print-meet': d => { const m = findIn('meetings', d.id); if (m) printHtml('محضر اجتماع', meetingHtml(m)); },
+  'ptab-orgs': d => { S.ui.ptab = 'orgs'; const o = location.hash.match(/org-(.+)/); const x = o && findIn('orgs', o[1]); if (x) go('project-' + x.projectId); },
+  'ptab-kpis': d => { S.ui.ptab = 'kpis'; go('project-' + d.id); render(); },
+  tview: d => { S.ui.tview = d.id; if (d.id === 'board' && !['late', 'ms', ''].includes(S.ui.tst || '')) S.ui.tst = ''; render(); },
+  kview: d => { S.ui.kview = d.id; render(); },
+  ofield: d => { S.ui.ofield = S.ui.ofield === d.id ? '' : d.id; render(); },
+  'g-zoom': d => { S.ui.gz = d.id; render(); },
+  'g-tog': d => { const r = route(), p = proj(r.id); S.ui.gx = S.ui.gx || {}; const cur = p && ((p.phases || []).find(ph => phaseInfo(p, ph).current) || {}).id; const was = S.ui.gx[d.id] === undefined ? d.id === cur : S.ui.gx[d.id]; S.ui.gx[d.id] = !was; render(); },
+  'g-all': d => { const p = proj(route().id); S.ui.gx = {}; (p && p.phases || []).forEach(ph => { S.ui.gx[ph.id] = d.id === '1'; }); render(); },
+  'g-today': () => { S.ui.gScroll = ''; render(); },
+  'cal-m': d => { S.ui.cm = d.id; render(); },
+  'cal-k': d => { S.ui.calOff = S.ui.calOff || {}; S.ui.calOff[d.id] = !S.ui.calOff[d.id]; render(); },
+  'cal-go': d => { S.ui.ptab = d.tab; closeModal(); go(d.href); render(); },
+  'cal-day': d => { const its = calItems().filter(x => x.d === d.id); showList('بنود ' + fmtD(d.id), '', ['النوع', 'البند', 'تفاصيل'], its.map(x => [CALK[x.k][0], x.t, x.sub || ''])); },
+  att: d => { const e = findIn('events', d.id); if (e) attendance(e); },
+  'att-all': () => { $$('#attf .attlist input').forEach(i => { i.checked = true; }); $('#attf').dispatchEvent(new Event('change')); },
+  'att-none': () => { $$('#attf .attlist input').forEach(i => { i.checked = false; }); $('#attf').dispatchEvent(new Event('change')); },
+  promote: d => { S.ui.promFrom = ''; promote(d.id); },
+  scores: d => scoresGrid(d.id),
+  'reg-link': d => { const url = regLink(d.id); openModal(`<h3>رابط نموذج التسجيل</h3><p class="muted">أرسل هذا الرابط لجمعية أفق لتنشره مع الإعلان. لا يحتاج من يفتحه إلى حساب، وتصل الطلبات إلى قسم «طلبات التسجيل الواردة».</p><input id="rl" value="${esc(url)}" dir="ltr" readonly onclick="this.select()"><div class="mact"><button class="btn pri" data-act="copy-rl">نسخ الرابط</button><button class="btn" data-close>إغلاق</button></div>`); },
+  'copy-rl': async () => { try { await navigator.clipboard.writeText($('#rl').value); toast('نُسخ الرابط'); } catch (e) { $('#rl').select(); toast('حدّد الرابط وانسخه يدوياً'); } },
+  'reg-toggle': d => { const p = proj(d.id); run(async () => { await B().update('projects', p.id, {regOpen: !p.regOpen, updatedAt: nowISO()}); await publishPublic({...p, regOpen: !p.regOpen}); }, p.regOpen ? 'أُغلق التسجيل العام' : 'فُتح التسجيل العام'); },
+  'reg-accept': d => regAccept(d.id),
+  'reg-reject': async d => { const x = S.data.registrations.find(r => r.id === d.id); if (x && await confirmBox(`رفض طلب «${x.name}» وحذفه؟`, 'رفض')) run(() => B().remove('registrations', x.id), 'حُذف الطلب'); },
+  'reg-again': () => { S.ui.regDone = ''; render(); },
+  'add-meet': d => saveMeeting(null, d.id),
+  'view-meet': d => viewMeeting(d.id),
+  'edit-meet': d => { closeModal(); saveMeeting(findIn('meetings', d.id)); },
+  'meet-items': d => { closeModal(); addMeetItems(d.id); },
+  remind: d => remind(d.col, d.id),
+  'send-wa': () => { const r = S.ui.rem || {}; openExt(`https://wa.me/${r.ph || ''}?text=${encodeURIComponent($('#rem-t').value)}`); },
+  'send-mail': () => { const r = S.ui.rem || {}; openExt(`mailto:${r.email || ''}?subject=${encodeURIComponent(r.subj || '')}&body=${encodeURIComponent($('#rem-t').value)}`); },
+  'copy-rem': async () => { try { await navigator.clipboard.writeText($('#rem-t').value); toast('نُسخ النص'); } catch (e) { toast('تعذّر النسخ', 'err'); } },
+  'edit-task': d => saveTask(S.data.tasks.find(x => x.id === d.id)),
+  'del-task': d => { const t = S.data.tasks.find(x => x.id === d.id); if (t) trashFlow('tasks', t.id, t.title); },
+  'add-risk': d => saveRisk(null, d.id),
+  'edit-risk': d => saveRisk(S.data.risks.find(x => x.id === d.id)),
+  'del-risk': d => { const r = S.data.risks.find(x => x.id === d.id); if (r) trashFlow('risks', r.id, r.title); },
+  'add-action': d => saveAction(null, d.id),
+  'edit-action': d => saveAction(S.data.actions.find(x => x.id === d.id)),
+  'done-action': d => run(() => B().update('actions', d.id, {status: 'done', completedAt: todayStr(), updatedAt: nowISO(), updatedBy: S.me.id}), 'أُغلق الإجراء'),
+  'del-action': d => { const a = S.data.actions.find(x => x.id === d.id); if (a) trashFlow('actions', a.id, a.title); },
+  'new-report': d => newReport(d.id, d.type || 'weekly'),
+  'view-report': d => { const r = S.data.reports.find(x => x.id === d.id); if (r) viewReport(r); },
+  'print-report': d => { const r = findRep(d.id); if (r) printHtml('تقرير حالة المشروع', reportHtml(r)); },
+  'pdf-report': d => { const r = findRep(d.id); if (r) { const p = proj(r.projectId) || {}; exportPdf('تقرير حالة المشروع', reportHtml(r), `تقرير ${RTYPES[r.type] || ''} - ${p.code || p.name || ''} - ${r.date || todayStr()}`); } },
+  'copy-report': async d => { const r = findRep(d.id); try { await navigator.clipboard.writeText(reportText(r)); toast('نُسخ نص التقرير'); } catch (e) { toast('تعذّر النسخ في هذا المتصفح', 'err'); } },
+  'del-report': d => { const r = S.data.reports.find(x => x.id === d.id); if (r) trashFlow('reports', r.id, `تقرير ${RTYPES[r.type] || ''} ${fmtD(r.date)}`.replace(/\s+/g, ' ')); },
+  'trash-restore': async d => { if (await run(() => restoreTrash(d.id), 'استُعيد العنصر إلى مكانه')) render(); },
+  'trash-purge': async d => { const t = S.data.trash.find(x => x.id === d.id); if (t && await confirmBox(`حذف «${t.title}» نهائياً؟ لا يمكن استعادته بعد ذلك.`, 'حذف نهائي')) run(() => B().remove('trash', t.id), 'حُذف نهائياً'); },
+  'act-profile': d => activityProfile(d.id),
+  'theme-new': () => themeForm(),
+  'theme-edit': d => themeForm(S.data.themes.find(x => x.id === d.id)),
+  'theme-del': d => { const t = S.data.themes.find(x => x.id === d.id); if (t) trashFlow('themes', t.id, 'ثيم ' + t.name); },
+  'theme-preview': d => { S.ui.previewTheme = S.ui.previewTheme === d.id ? '' : d.id; render(); },
+  'notify-approval': d => { const u = user(d.id); if (u) notifyApproval(u, u.role, true); },
+  'act-day': d => { S.ui.actDay = d.day; activityProfile(d.id); },
+  'print-exec': () => printHtml(`الملخص التنفيذي — ${fmtD(todayStr())}`, executiveHtml()),
+  'add-user': () => saveUser(null),
+  'edit-user': d => saveUser(user(d.id)),
+  'user-off': async d => {
+    const u = user(d.id); if (!u || !await confirmBox(`إيقاف حساب «${u.name}»؟ لن يستطيع الدخول أو رؤية أي بيانات، ويمكنك إعادة تفعيله لاحقاً.`, 'إيقاف الحساب')) return;
+    run(async () => { await B().update('users', u.id, {role: 'disabled', prevRole: u.role, disabledAt: nowISO(), disabledBy: S.me.id}); await dropInvite(u.email); }, `أُوقف حساب ${u.name}`);
+  },
+  'user-on': async d => {
+    const u = user(d.id); if (!u) return;
+    const r = u.prevRole && u.prevRole !== 'disabled' && u.prevRole !== 'pending' ? u.prevRole : 'member';
+    if (await confirmBox(`إعادة تفعيل حساب «${u.name}» بدور «${ROLES[r]}»؟ تستطيع تغيير الدور بعدها من القائمة.`)) run(() => B().update('users', u.id, {role: r, disabledAt: null, updatedAt: nowISO()}), `أُعيد تفعيل حساب ${u.name}`);
+  },
+  'del-user': async d => {
+    const u = user(d.id); if (!u || !await confirmBox(`حذف ملف «${u.name}» نهائياً؟ إن دخل بنفس البريد لاحقاً سيظهر كحساب جديد «بانتظار التفعيل». لمنعه من تسجيل الدخول نهائياً احذف حسابه أيضاً من Firebase ← Authentication.`, 'حذف نهائي')) return;
+    run(async () => { await dropInvite(u.email); await B().remove('users', u.id); }, 'حُذف ملف المستخدم');
+  }
+};
+
+document.addEventListener('click', e => {
+  const ov = e.target.closest('[data-ov]');
+  if (ov && e.target === ov) { closeModal(true); return; }
+  if (e.target.closest('[data-close]')) { closeModal(true); return; }
+  const a = e.target.closest('[data-act]');
+  if (a && a.tagName !== 'SELECT') { e.preventDefault(); const f = ACT[a.dataset.act]; if (f) f(a.dataset); return; }
+  const row = e.target.closest('tr[data-href]');
+  if (row && !e.target.closest('a,button,select,input')) go(row.dataset.href);
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.act === 'tc-status') { setTaskStatus(el.dataset.id, el.value); return; }
+  if (el.dataset.act === 'set-role') {
+    const u = user(el.dataset.id);
+    if (u) { const was = u.role; run(() => B().update('users', u.id, {role: el.value, updatedAt: nowISO()}), `أصبح دور ${u.name}: ${ROLES[el.value]}`).then(ok => { if (ok && was === 'pending' && el.value !== 'pending') notifyApproval(u, el.value); }); }
+  } else if (el.dataset.filter && el.tagName === 'SELECT') { S.ui[el.dataset.filter] = el.value; render(); }
+});
+document.addEventListener('input', e => { const el = e.target; if (el.dataset.filter && el.tagName === 'INPUT') { S.ui[el.dataset.filter] = el.value; render(); } });
+document.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details.phase') && d.open) S.ui.openPh = d.dataset.ph; }, true);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#modal-root').innerHTML) closeModal(true);
+  else if (e.key === 'Tab' && $('#modal-root').innerHTML) {
+    const f = $$('#modal-root a[href], #modal-root button:not([disabled]), #modal-root input:not([disabled]), #modal-root select, #modal-root textarea').filter(x => x.offsetParent !== null);
+    if (f.length) { const first = f[0], last = f[f.length - 1]; if (e.shiftKey && document.activeElement === first) { last.focus(); e.preventDefault(); } else if (!e.shiftKey && document.activeElement === last) { first.focus(); e.preventDefault(); } }
+  }
+  else if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K' || e.code === 'KeyK')) { e.preventDefault(); if (!$('#pal-q')) openPalette(); }
+});
+const tipEl = document.createElement('div'); tipEl.id = 'tip'; tipEl.setAttribute('role', 'tooltip'); document.body.appendChild(tipEl);
+document.addEventListener('mouseover', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (!t) { tipEl.classList.remove('on'); return; } tipEl.textContent = t.dataset.tip; tipEl.classList.add('on'); });
+document.addEventListener('mousemove', e => { if (!tipEl.classList.contains('on')) return; const w = tipEl.offsetWidth, h = tipEl.offsetHeight; let x = e.clientX - w / 2, y = e.clientY - h - 14; if (y < 6) y = e.clientY + 18; x = clamp(x, 6, innerWidth - w - 6); tipEl.style.transform = `translate(${x}px,${y}px)`; });
+document.addEventListener('scroll', () => tipEl.classList.remove('on'), true);
+document.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('[data-task]'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.task); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); tipEl.classList.remove('on'); });
+document.addEventListener('dragend', e => { const c = e.target.closest && e.target.closest('[data-task]'); if (c) c.classList.remove('dragging'); $$('.bcol.over').forEach(x => x.classList.remove('over')); });
+document.addEventListener('dragover', e => { const col = e.target.closest && e.target.closest('[data-drop]'); if (!col) return; e.preventDefault(); $$('.bcol.over').forEach(x => x !== col && x.classList.remove('over')); col.classList.add('over'); });
+document.addEventListener('drop', e => { const col = e.target.closest && e.target.closest('[data-drop]'); if (!col) return; e.preventDefault(); col.classList.remove('over'); const id = e.dataTransfer.getData('text/plain'); if (id) setTaskStatus(id, col.dataset.drop); });
+document.addEventListener('submit', async e => {
+  const f = e.target;
+  if (!f.dataset.form) return;
+  e.preventDefault();
+  if (f.dataset.form === 'register') { submitRegistration(f); return; }
+  const email = ($('#l-email').value || '').trim(), pw = $('#l-pw').value, err = $('#l-err');
+  err.textContent = '';
+  if (!email || !pw) { err.textContent = 'اكتب البريد وكلمة المرور'; return; }
+  try {
+    if (f.dataset.form === 'signup') {
+      const name = ($('#l-name').value || '').trim();
+      if (!name) { err.textContent = 'اكتب اسمك'; return; }
+      await FB.signup(name, email, pw);
+    } else await FB.login(email, pw);
+  } catch (x) { err.textContent = errMsg(x); }
+});
+window.addEventListener('hashchange', () => { S.ui.navOpen = false; const r = route(); if (r.v !== 'project') S.ui.ptab = 'overview'; render(); window.scrollTo(0, 0); });
+
+/* ---------- البيانات النموذجية ---------- */
+function seed() { return window.PMO_SEED ? window.PMO_SEED() : Object.fromEntries(COLS.map(c => [c, []])); }
+/* ---------- التشغيل ---------- */
+if (S.mode === 'firebase') FB.init(); else Demo.init();
+})();

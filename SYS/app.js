@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.6.2';
 const CHANGELOG = [
+  {v: '1.6.2', d: '2026-12-17', items: ['إشعار القبول نص جاهز يُرسل عبر الواتساب أو البريد أو يُنسخ، ويُفتح تلقائياً عند تفعيل حساب جديد', 'إخفاء زر الإشعار عن حسابك أنت']},
   {v: '1.6.1', d: '2026-12-17', items: ['«إيقاف الحساب» بدل الحذف: المستخدم الموقوف لا يستطيع الدخول ولا يُعاد إنشاء حسابه تلقائياً، مع زر إعادة التفعيل والحذف النهائي']},
   {v: '1.6.0', d: '2026-12-17', items: ['إشعار القبول بالبريد عبر Firebase (إضافة Trigger Email)، مع حالة الإرسال وزر إعادة الإرسال في صفحة المستخدمين']},
   {v: '1.5.2', d: '2026-12-17', items: ['الثيم المخصّص يظهر فوراً عند فتح المنصة، دون ظهور الألوان الأصلية لثوانٍ']},
@@ -634,6 +635,7 @@ const IC = {
   handshake: '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.9-3.9a3 3 0 0 0-4.2 0l-.9.9a1 1 0 1 1-3-3l2.8-2.8a5.8 5.8 0 0 1 7.1-.9l.5.3a2 2 0 0 0 1.4.3L21 4"/><path d="m21 3 1 11h-2M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3M3 4h8"/>',
   box: '<path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"/><path d="M3.3 7 12 12l8.7-5M12 22V12M7.5 4.3l9 5.2"/>',
   tree: '<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   palette: '<circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 2a10 10 0 0 0 0 20 2 2 0 0 0 2-2c0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3a2 2 0 0 1 2-2h2.4A5.6 5.6 0 0 0 22 10c0-4.4-4.5-8-10-8z"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>'
@@ -967,14 +969,37 @@ function approvalHtml(name, role) {
 }
 const mailOf = uid => S.data.mail.filter(m => m.uid === uid).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
 function mailBadge(u) {
-  if (CFG.mailVia !== 'firebase' || u.role === 'pending' || u.role === 'disabled') return '';
+  if (u.role === 'pending' || u.role === 'disabled' || (S.me && u.id === S.me.id)) return '';
+  if (CFG.mailVia !== 'firebase') return u.notifiedAt
+    ? `<button class="btn sm ml-b done" data-act="notify-approval" data-id="${esc(u.id)}" title="أُبلغ في ${esc(fmtD(String(u.notifiedAt).slice(0, 10)))}. اضغط لإعادة الإرسال">${icon('check', 'sm')}أُبلغ بالقبول</button>`
+    : `<button class="btn sm ml-b" data-act="notify-approval" data-id="${esc(u.id)}" title="رسالة قبول جاهزة للإرسال">${icon('msg', 'sm')}إشعار القبول</button>`;
   const m = mailOf(u.id), st = m && m.delivery && m.delivery.state;
   if (!m) return `<button class="btn sm ml-b" data-act="notify-approval" data-id="${esc(u.id)}" title="إرسال إشعار القبول بالبريد">${icon('msg', 'sm')}إرسال إشعار</button>`;
   if (st === 'SUCCESS') return `<span class="ml-s ok" title="${esc(fmtD((m.createdAt || '').slice(0, 10)))}">${icon('check', 'sm')}أُرسل الإشعار</span>`;
   if (st === 'ERROR') return `<button class="btn sm ml-b err" data-act="notify-approval" data-id="${esc(u.id)}" title="${esc(m.delivery.error || '')}">${icon('info', 'sm')}تعذّر الإرسال، أعد المحاولة</button>`;
   return `<span class="ml-s" title="بانتظار إضافة البريد في Firebase">${icon('clock', 'sm')}قيد الإرسال</span>`;
 }
+/* الإشعار اليدوي: نص جاهز يُرسل عبر الواتساب أو البريد أو يُنسخ — بلا أي خدمة مدفوعة */
+const waPhone = ph => { let d = String(ph || '').replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('05') && d.length === 10) d = '966' + d.slice(1); else if (d.startsWith('5') && d.length === 9) d = '966' + d; return d.length >= 10 ? d : ''; };
+function approvalText(u, role) {
+  const url = location.origin + location.pathname, app = CFG.appName || 'منصة إدارة المشاريع';
+  return `مرحباً ${u.name || ''}،\n\nيسعدنا إبلاغك بأن حسابك في «${app}» قد فُعّل، وصلاحيتك: ${role}.\n\nتستطيع الدخول الآن بنفس الطريقة التي سجّلت بها (حساب Google أو البريد وكلمة المرور):\n${url}\n\nمع التحية،\n${S.me.name || ''}\n${CFG.orgName || ''}`;
+}
+function manualNotify(u, newRole) {
+  const role = ROLES[newRole] || newRole, txt = approvalText(u, role), ph = waPhone(u.phone);
+  const subj = `تم قبول حسابك في ${CFG.appName || 'منصة إدارة المشاريع'}`;
+  openModal(`<h3>إشعار قبول ${esc(u.name || '')}</h3><p class="muted" style="margin-top:0">رسالة جاهزة. أرسلها بالطريقة التي تناسبك، ويمكنك تعديل النص قبل الإرسال.</p>
+  <textarea id="nt-txt" class="nt-txt" rows="11" dir="rtl" aria-label="نص الإشعار">${esc(txt)}</textarea>
+  <div class="nt-to">${u.phone ? `${icon('msg', 'sm')}<span dir="ltr">${esc(u.phone)}</span>` : `<span class="muted">لا يوجد رقم جوال في ملفه، فسيطلب منك الواتساب اختيار جهة الاتصال.</span>`}${u.email ? ` · <span dir="ltr">${esc(u.email)}</span>` : ''}</div>
+  <div class="mact nt-act"><button class="btn pri nt-wa" id="nt-wa">${icon('msg', 'sm')}إرسال عبر الواتساب</button>${u.email ? `<button class="btn" id="nt-mail">${icon('report', 'sm')}فتح في البريد</button>` : ''}<button class="btn" id="nt-copy">${icon('copy', 'sm')}نسخ النص</button><button class="btn" data-close>إغلاق</button></div>`, null, true);
+  const done = how => { B().update('users', u.id, {notifiedAt: nowISO(), notifiedVia: how}).catch(e => console.warn('notified', e)); };
+  const cur = () => $('#nt-txt').value;
+  $('#nt-wa').onclick = () => { window.open(`https://wa.me/${ph}?text=${encodeURIComponent(cur())}`, '_blank', 'noopener'); done('whatsapp'); toast('فُتح الواتساب برسالة القبول'); };
+  if (u.email) $('#nt-mail').onclick = () => { location.href = `mailto:${encodeURIComponent(u.email)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(cur())}`; done('email'); };
+  $('#nt-copy').onclick = async () => { try { await navigator.clipboard.writeText(cur()); } catch (e) { $('#nt-txt').select(); document.execCommand('copy'); } done('copy'); toast('نُسخ نص الإشعار'); };
+}
 async function notifyApproval(u, newRole, manual) {
+  if (CFG.mailVia !== 'firebase' && !CFG.mailHook) { manualNotify(u, newRole); return; }
   if (!u.email) { toast(`لا يوجد بريد مسجّل لـ ${u.name}`, 'err'); return; }
   if (CFG.mailVia === 'firebase') {
     const role = ROLES[newRole] || newRole;

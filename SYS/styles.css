@@ -702,3 +702,10 @@ tr.u-off td{opacity:.62}tr.u-off td.acts{opacity:1}
 .date-btn { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--side, #17345e); cursor: pointer; }
 .date-btn:hover, .date-btn:focus-visible { background: var(--goldsoft, #f4efe4); }
 .date-pk { position: absolute; left: 6px; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+
+/* مؤشر الاتصال */
+.pres{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:8px;vertical-align:middle;flex:none;box-shadow:0 0 0 2px var(--panel,#fff)}
+.pres.on{background:#1f9d55;box-shadow:0 0 0 2px var(--panel,#fff),0 0 0 4px rgba(31,157,85,.22);animation:presPulse 2.4s ease-out infinite}
+.pres.off{background:#d64545}
+@keyframes presPulse{0%{box-shadow:0 0 0 2px var(--panel,#fff),0 0 0 0 rgba(31,157,85,.45)}70%{box-shadow:0 0 0 2px var(--panel,#fff),0 0 0 7px rgba(31,157,85,0)}100%{box-shadow:0 0 0 2px var(--panel,#fff),0 0 0 0 rgba(31,157,85,0)}}
+@media (prefers-reduced-motion:reduce){.pres.on{animation:none}}

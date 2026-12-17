@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.8.2';
+const APP_VERSION = '1.9.0';
 const CHANGELOG = [
+  {v: '1.9.0', d: '2026-12-17', items: ['مؤشر اتصال بجانب كل اسم في تبويب المستخدمين: دائرة خضراء لمن يستخدم المنصة الآن وحمراء لغير المتصل، مع وقت آخر ظهور عند الوقوف عليها']},
   {v: '1.8.2', d: '2026-12-17', items: ['خانة «الدور في المشروع» أصبحت قائمة تعرض كل الأدوار دائماً، مع خيار «دور آخر…» لكتابة دور جديد']},
   {v: '1.8.1', d: '2026-12-17', items: ['التواريخ والأرقام في النماذج تظهر بالأرقام الإنجليزية دائماً حتى لو كانت لغة المتصفح عربية، مع زر تقويم بجانب كل تاريخ']},
   {v: '1.8.0', d: '2026-12-17', items: ['مديرون مشاركون لكل مشروع بصلاحيات مدير المشروع كاملة، يحددهم مدير المكتب أو مدير المشروع']},
@@ -305,7 +306,7 @@ const Demo = {
     COLS.forEach(c => { S.data[c] = S.data[c] || []; });
     S.me = S.data.users.find(u => u.id === me) || null;
     COLS.forEach(c => S.loaded.add(c)); demoActivity();
-    S.ready = true; render();
+    S.ready = true; render(); setTimeout(() => ping(true, true), 1500);
   },
   save() { try { localStorage.setItem(DKEY, JSON.stringify(S.data)); } catch (e) {} },
   log(e) { if (e) { S.data.logs.unshift({id: uid(), ...e}); S.data.logs.length = Math.min(S.data.logs.length, 1000); } },
@@ -314,6 +315,7 @@ const Demo = {
   async remove(col, id) { const o = S.data[col].find(x => x.id === id); this.log(logEntry(col, id, 'delete', o, null)); S.data[col] = S.data[col].filter(x => x.id !== id); this.save(); render(); },
   async idToken() { return null; },
   async put(col, id, obj) { S.data[col] = (S.data[col] || []).filter(x => x.id !== id); const o = {id, ...clean(obj)}; S.data[col].push(o); this.log(logEntry(col, id, 'create', null, o)); this.save(); render(); },
+  async ping(day, on) { const id = S.me.id + '_' + day; let a = S.data.activity.find(x => x.id === id); if (!a) { a = {id, uid: S.me.id, date: day, h: {}}; S.data.activity.push(a); } a.seen = nowISO(); a.on = on; this.save(); },
   async track(day, mins) { const id = S.me.id + '_' + day; let a = S.data.activity.find(x => x.id === id); if (!a) { a = {id, uid: S.me.id, date: day, h: {}}; S.data.activity.push(a); } Object.entries(mins).forEach(([h, m]) => { a.h[h] = (a.h[h] || 0) + m; }); this.save(); },
   async set(col, id, obj) { if (!S.data[col]) return; const o = S.data[col].find(x => x.id === id); if (o) Object.assign(o, obj); else S.data[col].push({id, ...obj}); this.save(); },
   async register(data) { S.data.registrations.push({id: uid(), ...data}); this.save(); },
@@ -369,7 +371,7 @@ const FB = {
       S.me = {id: u.uid, ...(s.data() || {role: 'pending', name: u.email})};
       S.ready = true;
       if (prev !== S.me.role) this.subscribe();
-      render();
+      render(); setTimeout(() => ping(true, true), 1500);
     }, e => toast(errMsg(e), 'err'));
   },
   subscribe() {
@@ -436,6 +438,7 @@ const FB = {
   async set(col, id, obj) { await this.F.setDoc(this.F.doc(this.db, col, id), clean(obj), {merge: true}); },
   async idToken() { return this.auth.currentUser ? this.auth.currentUser.getIdToken() : null; },
   async put(col, id, obj) { const o = clean(obj); await this.F.setDoc(this.F.doc(this.db, col, id), o); this.log(logEntry(col, id, 'create', null, o)); },
+  async ping(day, on) { const F = this.F; await F.setDoc(F.doc(this.db, 'activity', S.me.id + '_' + day), {uid: S.me.id, date: day, name: S.me.name || '', seen: new Date().toISOString(), on}, {merge: true}); },
   async track(day, mins) { const F = this.F, h = {}; Object.entries(mins).forEach(([k, m]) => { h[k] = F.increment(m); }); await F.setDoc(F.doc(this.db, 'activity', S.me.id + '_' + day), {uid: S.me.id, date: day, name: S.me.name || '', h}, {merge: true}); },
   async register(data) { await this.F.setDoc(this.F.doc(this.db, 'registrations', uid()), clean(data)); },
   async createAccount(email, inv) {
@@ -1131,6 +1134,40 @@ async function flushAct() {
 setInterval(flushAct, 5 * 60000);
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAct(); });
 addEventListener('pagehide', flushAct);
+/* ---------- حالة الاتصال: نبضة كل دقيقتين أثناء الاستخدام، وإشارة خروج عند إخفاء الصفحة أو إغلاقها ---------- */
+const PR = {at: 0, on: null};
+const prOK = () => S.me && S.ready && S.mode && !['pending', 'disabled'].includes(role());
+function ping(on, force) {
+  if (!prOK()) return;
+  const now = Date.now();
+  if (!force && PR.on === on && now - PR.at < 110000) return;
+  PR.at = now; PR.on = on;
+  B().ping?.(dstr(new Date()), on)?.catch?.(e => console.warn('ping', e));
+}
+setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - WT.last <= 5 * 60000) ping(true); else if (PR.on) ping(false, true); }, 30000);
+addEventListener('visibilitychange', () => ping(document.visibilityState === 'visible', true));
+addEventListener('pagehide', () => ping(false, true));
+const ONLINE_MS = 4 * 60000;
+function presence(uid) {
+  let seen = '', on = false;
+  for (const a of S.data.activity) if (a.uid === uid && a.seen && a.seen > seen) { seen = a.seen; on = a.on !== false; }
+  const t = seen ? new Date(seen).getTime() : 0;
+  return {online: !!t && on && Date.now() - t < ONLINE_MS, t};
+}
+function agoTxt(t) {
+  if (!t) return 'لا يوجد ظهور مسجّل بعد';
+  const m = Math.floor((Date.now() - t) / 60000);
+  if (m < 1) return 'آخر ظهور: قبل أقل من دقيقة';
+  if (m < 60) return `آخر ظهور: قبل ${m} د`;
+  const h = Math.floor(m / 60); if (h < 24) return `آخر ظهور: قبل ${h} س`;
+  const d = Math.floor(h / 24); return `آخر ظهور: قبل ${d} ${d === 1 ? 'يوم' : d === 2 ? 'يومين' : d <= 10 ? 'أيام' : 'يوماً'}`;
+}
+function presDot(uid) {
+  const p = uid === S.me?.id ? {online: true, t: Date.now()} : presence(uid);
+  const tip = p.online ? 'متصل الآن على المنصة' : 'غير متصل — ' + agoTxt(p.t);
+  return `<span class="pres ${p.online ? 'on' : 'off'}" data-pres="${esc(uid)}" role="img" aria-label="${esc(tip)}" title="${esc(tip)}"></span>`;
+}
+setInterval(() => { $$('[data-pres]').forEach(el => { const w = document.createElement('span'); w.innerHTML = presDot(el.dataset.pres); el.replaceWith(w.firstChild); }); }, 30000);
 const actOf = (uid, day) => S.data.activity.find(a => a.uid === uid && a.date === day);
 const actMins = a => a ? Object.values(a.h || {}).reduce((x, y) => x + (+y || 0), 0) : 0;
 const hm = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? `${h} س${r ? ' ' + r + ' د' : ''}` : `${r} د`; };
@@ -2802,7 +2839,7 @@ function usersView() {
   return `<div class="head"><div><h1>المستخدمون والصلاحيات</h1><p>${S.mode === 'demo' ? 'في الوضع الفعلي يسجّل المستخدم حسابه بنفسه، ثم تحدد دوره هنا.' : 'يسجّل المستخدم حسابه بنفسه، ثم يظهر هنا «بانتظار التفعيل» لتحدد دوره.'}</p></div>
   <div class="tools">${S.mode === 'demo' ? '<button class="btn pri" data-act="add-user">مستخدم تجريبي جديد</button>' : ''}</div></div>
   <section class="panel"><div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الجهة (للجمعيات)</th><th>المشاريع</th><th>نشاط اليوم</th><th></th></tr></thead><tbody>
-  ${us.map(u => `<tr${u.role === 'disabled' ? ' class="u-off"' : ''}><td><b>${esc(u.name)}</b>${u.role === 'pending' ? ' <span class="pill c-amber">جديد</span>' : u.role === 'disabled' ? ' <span class="pill c-red">موقوف</span>' : ''}</td><td dir="ltr" style="text-align:end">${esc(u.email)}</td>
+  ${us.map(u => `<tr${u.role === 'disabled' ? ' class="u-off"' : ''}><td>${u.role === 'pending' || u.role === 'disabled' ? '' : presDot(u.id)}<b>${esc(u.name)}</b>${u.role === 'pending' ? ' <span class="pill c-amber">جديد</span>' : u.role === 'disabled' ? ' <span class="pill c-red">موقوف</span>' : ''}</td><td dir="ltr" style="text-align:end">${esc(u.email)}</td>
   <td><select data-act="set-role" data-id="${esc(u.id)}" aria-label="الدور"${u.id === S.me.id ? ' disabled' : ''}>${opts(ROLES).map(([k, l]) => `<option value="${k}"${u.role === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${mailBadge(u)}</td>
   <td>${esc(u.org || '—')}</td><td class="n">${S.data.projects.filter(p => projAccess(p).includes(u.id)).length}</td>
   <td class="n">${u.role === 'pending' ? '<span class="muted">—</span>' : `<button class="btn sm act-b" data-act="act-profile" data-id="${esc(u.id)}" title="عرض ساعات العمل">${icon('clock', 'sm')}${hm(actMins(actOf(u.id, todayStr())))}</button>`}</td>
@@ -3035,7 +3072,7 @@ async function saveUser(u) {
 const ACT = {
   'demo-login': d => Demo.loginAs(d.id),
   'demo-reset': async () => { if (await confirmBox('استبدال كل البيانات الحالية في هذا المتصفح بالبيانات النموذجية؟', 'إعادة')) { Demo.reset(); toast('أُعيدت البيانات النموذجية'); } },
-  logout: () => { tCacheSet(null); setVars(null); themeKey = null; return B().logout(); },
+  logout: async () => { if (prOK()) { PR.on = null; try { await B().ping?.(dstr(new Date()), false); } catch (e) {} } tCacheSet(null); setVars(null); themeKey = null; return B().logout(); },
   google: () => run(() => FB.google()),
   'toggle-signup': () => { S.ui.signup = !S.ui.signup; render(); },
   forgot: async () => {

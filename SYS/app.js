@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.8.1';
+const APP_VERSION = '1.8.2';
 const CHANGELOG = [
+  {v: '1.8.2', d: '2026-12-17', items: ['خانة «الدور في المشروع» أصبحت قائمة تعرض كل الأدوار دائماً، مع خيار «دور آخر…» لكتابة دور جديد']},
   {v: '1.8.1', d: '2026-12-17', items: ['التواريخ والأرقام في النماذج تظهر بالأرقام الإنجليزية دائماً حتى لو كانت لغة المتصفح عربية، مع زر تقويم بجانب كل تاريخ']},
   {v: '1.8.0', d: '2026-12-17', items: ['مديرون مشاركون لكل مشروع بصلاحيات مدير المشروع كاملة، يحددهم مدير المكتب أو مدير المشروع']},
   {v: '1.7.1', d: '2026-12-17', items: ['تحديد دور كل شخص داخل فريق المشروع (مثل محلل أعمال أو قائد الفريق التقني)، ويظهر بجانب اسمه عند الإسناد']},
@@ -1588,14 +1589,19 @@ function projReports(p, m, can) {
   <section class="panel" style="margin-top:16px"><h2>تقارير الحالة الدورية ${can ? `<span class="tools"><button class="btn sm pri" data-act="new-report" data-id="${esc(p.id)}" data-type="weekly">تقرير أسبوعي</button><button class="btn sm" data-act="new-report" data-id="${esc(p.id)}" data-type="monthly">تقرير شهري</button></span>` : ''}</h2>${list.length ? reportRows(list) : empty('لم يصدر تقرير حالة بعد. يُبنى التقرير تلقائياً من بيانات المشروع ثم تكمله.')}</section>`;
 }
 const PROJ_ROLES = ['مدير المشروع', 'نائب مدير المشروع', 'منسق المشروع', 'محلل أعمال', 'قائد الفريق التقني', 'مطوّر', 'مصمم تجربة المستخدم', 'مسؤول الجودة والاختبار', 'مسؤول الأمن السيبراني', 'مسؤول الامتثال', 'مستشار', 'مدرب', 'مسؤول التواصل والتسويق', 'مسؤول مالي', 'ممثل الجهة الشريكة', 'ممثل الجهة المستفيدة', 'راعي المشروع', 'عضو اللجنة التوجيهية'];
+function roleSelect(p, id, u) {
+  const cur = (p.teamRoles || {})[id] || '', def = id === p.managerId ? 'مدير المشروع' : coMgr(p).includes(id) ? 'مدير مشارك' : '';
+  const list = cur && !PROJ_ROLES.includes(cur) ? [cur, ...PROJ_ROLES] : PROJ_ROLES;
+  return `<select class="trole" data-pid="${esc(p.id)}" data-uid="${esc(id)}" data-cur="${esc(cur)}" aria-label="دور ${esc(u.name)} في المشروع"><option value=""${cur ? '' : ' selected'}>${esc(def ? def + ' (افتراضي)' : '— بدون دور —')}</option>${list.map(r => `<option value="${esc(r)}"${r === cur ? ' selected' : ''}>${esc(r)}</option>`).join('')}<option value="__other">✎ دور آخر…</option></select>`;
+}
 function projTeam(p) {
   const ids = projAccess(p), can = canManage(p);
-  return `<section class="panel"><h2>فريق المشروع</h2>${can ? `<datalist id="proj-roles">${PROJ_ROLES.map(r => `<option value="${esc(r)}">`).join('')}</datalist>` : ''}<div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>الدور في المشروع</th><th>الدور في النظام</th><th>الجهة</th><th>مهام مفتوحة</th></tr></thead><tbody>
+  return `<section class="panel"><h2>فريق المشروع</h2><div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>الدور في المشروع</th><th>الدور في النظام</th><th>الجهة</th><th>مهام مفتوحة</th></tr></thead><tbody>
   ${ids.map(id => { const u = user(id) || {name: '—'}, r = teamRole(p, id); const open = tasksOf(p.id).filter(t => t.assigneeId === id && t.status !== 'done').length;
     return `<tr><td><b>${esc(u.name)}</b>${id === p.managerId ? ' <span class="tag">مدير المشروع</span>' : coMgr(p).includes(id) ? ' <span class="tag gold">مدير مشارك</span>' : ''}</td>
-    <td>${can ? `<input class="trole" list="proj-roles" data-pid="${esc(p.id)}" data-uid="${esc(id)}" value="${esc(((p.teamRoles || {})[id]) || '')}" placeholder="${esc(id === p.managerId ? 'مدير المشروع' : coMgr(p).includes(id) ? 'مدير مشارك' : 'اختر أو اكتب الدور')}" aria-label="دور ${esc(u.name)} في المشروع" maxlength="50">` : r ? `<span class="tag gold">${esc(r)}</span>` : '<span class="muted">—</span>'}</td>
+    <td>${can ? roleSelect(p, id, u)  : r ? `<span class="tag gold">${esc(r)}</span>` : '<span class="muted">—</span>'}</td>
     <td>${esc(ROLES[u.role] || '—')}</td><td>${esc(u.org || '—')}</td><td class="n">${open}</td></tr>`; }).join('')}
-  </tbody></table></div>${can ? '<p class="muted" style="font-size:13px">اختر الدور من القائمة أو اكتب دوراً جديداً، ويُحفظ عند الخروج من الخانة. ويظهر الدور بجانب الاسم عند إسناد المهام والإجراءات. لإضافة أعضاء: «تعديل المشروع» ثم اختر من قائمة الفريق.</p>' : ''}</section>
+  </tbody></table></div>${can ? '<p class="muted" style="font-size:13px">اختر الدور من القائمة ويُحفظ مباشرة، أو اختر «دور آخر…» لكتابة دور غير موجود. ويظهر الدور بجانب الاسم عند إسناد المهام والإجراءات. لإضافة أعضاء: «تعديل المشروع» ثم اختر من قائمة الفريق.</p>' : ''}</section>
   <section class="panel" style="margin-top:16px"><h2>${icon('team', 'sm')}عبء الفريق خلال الأسابيع الستة القادمة</h2>${workload([p])}</section>`;
 }
 
@@ -3166,6 +3172,14 @@ document.addEventListener('change', e => {
   if (el.dataset.act === 'tc-status') { setTaskStatus(el.dataset.id, el.value); return; }
   if (el.classList.contains('trole')) {
     const p = proj(el.dataset.pid); if (!p || !canManage(p)) return;
+    if (el.value === '__other') {
+      el.value = el.dataset.cur || '';
+      formModal({title: `دور ${userName(el.dataset.uid)} في المشروع`, fields: [{k: 'r', label: 'اكتب الدور', req: true, wide: true}], values: {r: el.dataset.cur || ''}}).then(o => {
+        if (!o) return; const v = o.r.slice(0, 50), cur = {...(p.teamRoles || {})}; cur[el.dataset.uid] = v;
+        run(() => B().update('projects', p.id, {teamRoles: cur, updatedAt: nowISO()}), `دور ${userName(el.dataset.uid)}: ${v}`);
+      });
+      return;
+    }
     const v = el.value.trim().slice(0, 50), cur = {...(p.teamRoles || {})};
     if ((cur[el.dataset.uid] || '') === v) return;
     if (v) cur[el.dataset.uid] = v; else delete cur[el.dataset.uid];

@@ -691,7 +691,7 @@ tr.u-off td{opacity:.62}tr.u-off td.acts{opacity:1}
 .tool-name{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);min-width:0}
 @media(max-width:640px){.tool-row{grid-template-columns:auto auto 1fr}.tool-name{grid-column:1/-1}}
 /* دور الشخص داخل فريق المشروع */
-.trole{font:inherit;font-size:14px;width:100%;max-width:240px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink)}
+.trole{font:inherit;font-size:14px;width:100%;max-width:240px;cursor:pointer;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink)}
 .trole:focus{outline:2px solid var(--gold);outline-offset:1px;border-color:var(--gold)}
 
 /* حقول التاريخ والأرقام بأرقام لاتينية */

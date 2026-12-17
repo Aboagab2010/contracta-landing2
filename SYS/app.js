@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 const CHANGELOG = [
+  {v: '1.6.1', d: '2026-12-17', items: ['«إيقاف الحساب» بدل الحذف: المستخدم الموقوف لا يستطيع الدخول ولا يُعاد إنشاء حسابه تلقائياً، مع زر إعادة التفعيل والحذف النهائي']},
   {v: '1.6.0', d: '2026-12-17', items: ['إشعار القبول بالبريد عبر Firebase (إضافة Trigger Email)، مع حالة الإرسال وزر إعادة الإرسال في صفحة المستخدمين']},
   {v: '1.5.2', d: '2026-12-17', items: ['الثيم المخصّص يظهر فوراً عند فتح المنصة، دون ظهور الألوان الأصلية لثوانٍ']},
   {v: '1.5.1', d: '2026-12-17', items: ['شعار الثيم يظهر نسخة بيضاء تلقائية بلا صندوق على القائمة الداكنة، مع خيار البطاقة البيضاء أو الشعار كما هو']},
@@ -54,7 +55,7 @@ const nowISO = () => new Date().toISOString();
 const clean = o => JSON.parse(JSON.stringify(o));
 
 /* ---------- التسميات ---------- */
-const ROLES = {pmo:'مدير مكتب المشاريع', pm:'مدير مشروع', member:'عضو فريق', partner:'جهة شريكة', assoc:'جمعية مستفيدة', exec:'الإدارة العليا', pending:'بانتظار التفعيل'};
+const ROLES = {pmo:'مدير مكتب المشاريع', pm:'مدير مشروع', member:'عضو فريق', partner:'جهة شريكة', assoc:'جمعية مستفيدة', exec:'الإدارة العليا', pending:'بانتظار التفعيل', disabled:'حساب موقوف'};
 const PHASES = {init:'البدء', plan:'التخطيط', exec:'التنفيذ', close:'الإغلاق'};
 const PST = {active:'نشط', hold:'متوقف', done:'مكتمل', cancelled:'ملغى'};
 const TST = {todo:'لم تبدأ', doing:'قيد التنفيذ', blocked:'متعثرة', done:'مكتملة'};
@@ -732,6 +733,7 @@ function render() {
   const r = route();
   if (r.v === 'register') { app.innerHTML = registerView(r.id); return; }
   if (!S.me) { app.innerHTML = loginView(); return; }
+  if (role() === 'disabled') { app.innerHTML = disabledView(); return; }
   if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(role())) { app.innerHTML = pendingView(); return; }
   const V = isPartner() ? {portal: portalView, ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView} : {dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView(), themes: () => isPMO() ? themesView() : dashboardView()};
   const key = r.v + (r.id || '') + (r.v === 'project' ? S.ui.ptab : '');
@@ -965,7 +967,7 @@ function approvalHtml(name, role) {
 }
 const mailOf = uid => S.data.mail.filter(m => m.uid === uid).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
 function mailBadge(u) {
-  if (CFG.mailVia !== 'firebase' || u.role === 'pending') return '';
+  if (CFG.mailVia !== 'firebase' || u.role === 'pending' || u.role === 'disabled') return '';
   const m = mailOf(u.id), st = m && m.delivery && m.delivery.state;
   if (!m) return `<button class="btn sm ml-b" data-act="notify-approval" data-id="${esc(u.id)}" title="إرسال إشعار القبول بالبريد">${icon('msg', 'sm')}إرسال إشعار</button>`;
   if (st === 'SUCCESS') return `<span class="ml-s ok" title="${esc(fmtD((m.createdAt || '').slice(0, 10)))}">${icon('check', 'sm')}أُرسل الإشعار</span>`;
@@ -1051,7 +1053,7 @@ function trashView() {
 const WT = {last: Date.now(), pend: {}, day: ''};
 ['pointerdown', 'keydown', 'wheel', 'touchstart', 'mousemove'].forEach(ev => addEventListener(ev, () => { WT.last = Date.now(); }, {passive: true, capture: true}));
 setInterval(() => {
-  if (!S.me || !S.ready || role() === 'pending' || document.visibilityState !== 'visible' || Date.now() - WT.last > 5 * 60000) return;
+  if (!S.me || !S.ready || role() === 'pending' || role() === 'disabled' || document.visibilityState !== 'visible' || Date.now() - WT.last > 5 * 60000) return;
   const d = new Date(), day = dstr(d), h = pad(d.getHours());
   if (WT.day && day !== WT.day) flushAct();
   WT.day = day; WT.pend[h] = (WT.pend[h] || 0) + 1;
@@ -1119,6 +1121,13 @@ function loginView() {
     </div>
     ${su ? '<p class="muted" style="font-size:13px">بعد إنشاء الحساب يفعّله مدير مكتب المشاريع ويحدد دورك.</p>' : ''}
   </form></div></div>`;
+}
+async function dropInvite(email) {
+  if (!email) return;
+  try { await B().remove('invites', String(email).toLowerCase()); } catch (e) { console.warn('invite', e); }
+}
+function disabledView() {
+  return `<div class="boot"><div class="lbox" style="text-align:center"><h2>تم إيقاف حسابك</h2><p class="muted">حسابك (${esc(S.me.email || '')}) موقوف حالياً ولا يملك صلاحية الدخول إلى ${esc(CFG.appName || 'المنصة')}. إن كان ذلك خطأ فتواصل مع مدير مكتب المشاريع.</p><button class="btn" data-act="logout">تسجيل الخروج</button></div></div>`;
 }
 function pendingView() {
   return `<div class="boot"><div class="lbox" style="text-align:center"><h2>حسابك بانتظار التفعيل</h2><p class="muted">مرحباً ${esc(S.me.name)}. أُبلغ مدير مكتب المشاريع بتسجيلك، وستظهر لك المشاريع بعد أن يحدد دورك. لا حاجة لإعادة تحميل الصفحة.</p><button class="btn" data-act="logout">تسجيل الخروج</button></div></div>`;
@@ -2660,11 +2669,11 @@ function usersView() {
   return `<div class="head"><div><h1>المستخدمون والصلاحيات</h1><p>${S.mode === 'demo' ? 'في الوضع الفعلي يسجّل المستخدم حسابه بنفسه، ثم تحدد دوره هنا.' : 'يسجّل المستخدم حسابه بنفسه، ثم يظهر هنا «بانتظار التفعيل» لتحدد دوره.'}</p></div>
   <div class="tools">${S.mode === 'demo' ? '<button class="btn pri" data-act="add-user">مستخدم تجريبي جديد</button>' : ''}</div></div>
   <section class="panel"><div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الجهة (للجمعيات)</th><th>المشاريع</th><th>نشاط اليوم</th><th></th></tr></thead><tbody>
-  ${us.map(u => `<tr><td><b>${esc(u.name)}</b>${u.role === 'pending' ? ' <span class="pill c-amber">جديد</span>' : ''}</td><td dir="ltr" style="text-align:end">${esc(u.email)}</td>
+  ${us.map(u => `<tr${u.role === 'disabled' ? ' class="u-off"' : ''}><td><b>${esc(u.name)}</b>${u.role === 'pending' ? ' <span class="pill c-amber">جديد</span>' : u.role === 'disabled' ? ' <span class="pill c-red">موقوف</span>' : ''}</td><td dir="ltr" style="text-align:end">${esc(u.email)}</td>
   <td><select data-act="set-role" data-id="${esc(u.id)}" aria-label="الدور"${u.id === S.me.id ? ' disabled' : ''}>${opts(ROLES).map(([k, l]) => `<option value="${k}"${u.role === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${mailBadge(u)}</td>
   <td>${esc(u.org || '—')}</td><td class="n">${S.data.projects.filter(p => projAccess(p).includes(u.id)).length}</td>
   <td class="n">${u.role === 'pending' ? '<span class="muted">—</span>' : `<button class="btn sm act-b" data-act="act-profile" data-id="${esc(u.id)}" title="عرض ساعات العمل">${icon('clock', 'sm')}${hm(actMins(actOf(u.id, todayStr())))}</button>`}</td>
-  <td class="acts"><button class="btn sm" data-act="edit-user" data-id="${esc(u.id)}">تعديل</button>${u.id !== S.me.id ? ` <button class="btn sm del" data-act="del-user" data-id="${esc(u.id)}">حذف</button>` : ''}</td></tr>`).join('')}
+  <td class="acts"><button class="btn sm" data-act="edit-user" data-id="${esc(u.id)}">تعديل</button>${u.id === S.me.id ? '' : u.role === 'disabled' ? ` <button class="btn sm" data-act="user-on" data-id="${esc(u.id)}">إعادة التفعيل</button> <button class="btn sm del" data-act="del-user" data-id="${esc(u.id)}">حذف نهائي</button>` : ` <button class="btn sm del" data-act="user-off" data-id="${esc(u.id)}">إيقاف الحساب</button>`}</td></tr>`).join('')}
   </tbody></table></div></section>`;
 }
 
@@ -2997,7 +3006,19 @@ const ACT = {
   'print-exec': () => printHtml(`الملخص التنفيذي — ${fmtD(todayStr())}`, executiveHtml()),
   'add-user': () => saveUser(null),
   'edit-user': d => saveUser(user(d.id)),
-  'del-user': async d => { const u = user(d.id); if (u && await confirmBox(`حذف المستخدم «${u.name}»؟ لن يستطيع الدخول للنظام.`)) run(() => B().remove('users', u.id), 'حُذف المستخدم'); }
+  'user-off': async d => {
+    const u = user(d.id); if (!u || !await confirmBox(`إيقاف حساب «${u.name}»؟ لن يستطيع الدخول أو رؤية أي بيانات، ويمكنك إعادة تفعيله لاحقاً.`, 'إيقاف الحساب')) return;
+    run(async () => { await B().update('users', u.id, {role: 'disabled', prevRole: u.role, disabledAt: nowISO(), disabledBy: S.me.id}); await dropInvite(u.email); }, `أُوقف حساب ${u.name}`);
+  },
+  'user-on': async d => {
+    const u = user(d.id); if (!u) return;
+    const r = u.prevRole && u.prevRole !== 'disabled' && u.prevRole !== 'pending' ? u.prevRole : 'member';
+    if (await confirmBox(`إعادة تفعيل حساب «${u.name}» بدور «${ROLES[r]}»؟ تستطيع تغيير الدور بعدها من القائمة.`)) run(() => B().update('users', u.id, {role: r, disabledAt: null, updatedAt: nowISO()}), `أُعيد تفعيل حساب ${u.name}`);
+  },
+  'del-user': async d => {
+    const u = user(d.id); if (!u || !await confirmBox(`حذف ملف «${u.name}» نهائياً؟ إن دخل بنفس البريد لاحقاً سيظهر كحساب جديد «بانتظار التفعيل». لمنعه من تسجيل الدخول نهائياً احذف حسابه أيضاً من Firebase ← Authentication.`, 'حذف نهائي')) return;
+    run(async () => { await dropInvite(u.email); await B().remove('users', u.id); }, 'حُذف ملف المستخدم');
+  }
 };
 
 document.addEventListener('click', e => {

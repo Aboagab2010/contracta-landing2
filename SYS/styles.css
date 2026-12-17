@@ -674,3 +674,4 @@ tr.crit td:first-child{box-shadow:inset -4px 0 0 var(--red)}
 .ml-s{color:var(--muted)}.ml-s.ok{color:var(--green)}.ml-b.err{color:var(--red);border-color:var(--red)}
 .ml-b .ic,.ml-s .ic{width:13px;height:13px}
 td>select[data-act="set-role"]+.ml-b,td>select[data-act="set-role"]+.ml-s{display:flex;width:max-content}
+tr.u-off td{opacity:.62}tr.u-off td.acts{opacity:1}

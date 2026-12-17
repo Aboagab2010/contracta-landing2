@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.7.1';
+const APP_VERSION = '1.8.0';
 const CHANGELOG = [
+  {v: '1.8.0', d: '2026-12-17', items: ['مديرون مشاركون لكل مشروع بصلاحيات مدير المشروع كاملة، يحددهم مدير المكتب أو مدير المشروع']},
   {v: '1.7.1', d: '2026-12-17', items: ['تحديد دور كل شخص داخل فريق المشروع (مثل محلل أعمال أو قائد الفريق التقني)، ويظهر بجانب اسمه عند الإسناد']},
   {v: '1.7.0', d: '2026-12-17', items: ['تخصيص أدوات كل مشروع (التبويبات الظاهرة وأسماؤها) لمدير المكتب، مع قوالب جاهزة', 'استيراد Excel يشمل كل عناصر المشروع: المخاطر والإجراءات والمؤشرات وحزم العمل وجدول التقارير والإطار المنطقي والاجتماعات والجهات الشريكة وروابط الملفات والأدوات المفعّلة']},
   {v: '1.6.2', d: '2026-12-17', items: ['إشعار القبول نص جاهز يُرسل عبر الواتساب أو البريد أو يُنسخ، ويُفتح تلقائياً عند تفعيل حساب جديد', 'إخفاء زر الإشعار عن حسابك أنت']},
@@ -85,7 +86,7 @@ const SUBST = {submitted: 'بانتظار المراجعة', accepted: 'مقبو
 const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations', 'trash', 'activity', 'themes', 'mail'];
 const MTYPE = {team:'اجتماع الفريق', steering:'لجنة التوجيه', partner:'مع الجهة الشريكة', other:'أخرى'};
 const COLL = {themes:'ثيم', requests:'تسليم مطلوب', submissions:'تسليم', projects:'مشروع', tasks:'مهمة', risks:'خطر / قضية', actions:'إجراء', reports:'تقرير حالة', wps:'حزمة عمل', indicators:'مؤشر', events:'فعالية', orgs:'جمعية', deliverables:'تقرير مجدول', logframe:'الإطار المنطقي', meetings:'اجتماع', users:'مستخدم'};
-const KEYL = {status:'الحالة', progress:'الإنجاز', title:'العنوان', name:'الاسم', dueDate:'الاستحقاق', startDate:'البداية', endDate:'النهاية', assigneeId:'المسؤول', ownerId:'المسؤول', managerId:'مدير المشروع', memberIds:'الفريق', stage:'المرحلة', note:'ملاحظات', notes:'ملاحظات', phaseId:'المرحلة', role:'الدور', achieved:'المحقق', target:'المستهدف', attended:'الحضور', invited:'المدعوون', attendees:'الحاضرون', date:'التاريخ', due:'موعد التسليم', mitigation:'خطة المعالجة', probability:'الاحتمال', impact:'الأثر', knowPre:'المعرفي القبلي', knowPost:'المعرفي البعدي', readyPre:'الجاهزية القبلي', readyPost:'الجاهزية البعدي', unitDone:'الوحدة', sessionDone:'الجلسة', offerSubmitted:'العرض', awarded:'الترسية', budget:'الميزانية', spent:'المصروف', phases:'المراحل', milestone:'معلم', weight:'الوزن', link:'الرابط', regOpen:'التسجيل العام', phone:'الجوال', teamRoles: 'أدوار الفريق', tools: 'أدوات المشروع', labels: 'أسماء التبويبات', links: 'روابط الملفات', foundationDone:'أتمت التأسيس', accountEmail:'بريد حساب الجمعية', invitedAt:'تاريخ الدعوة', attN:'فعاليات مدعوة إليها', attA:'فعاليات حضرتها', org:'الجهة', details:'التفاصيل', link:'الرابط', reviewNote:'ملاحظة المراجعة', field:'المجال', city:'المحافظة', contactName:'الممثل', email:'البريد', regNo:'رقم الترخيص', opportunity:'المنافسة', docsLink:'رابط المستندات', type:'النوع', presenter:'المقدم', source:'المصدر', code:'الرمز', description:'الوصف', sponsor:'الجهة الراعية', priority:'الأولوية'};
+const KEYL = {status:'الحالة', progress:'الإنجاز', title:'العنوان', name:'الاسم', dueDate:'الاستحقاق', startDate:'البداية', endDate:'النهاية', assigneeId:'المسؤول', ownerId:'المسؤول', managerId:'مدير المشروع', memberIds:'الفريق', stage:'المرحلة', note:'ملاحظات', notes:'ملاحظات', phaseId:'المرحلة', role:'الدور', achieved:'المحقق', target:'المستهدف', attended:'الحضور', invited:'المدعوون', attendees:'الحاضرون', date:'التاريخ', due:'موعد التسليم', mitigation:'خطة المعالجة', probability:'الاحتمال', impact:'الأثر', knowPre:'المعرفي القبلي', knowPost:'المعرفي البعدي', readyPre:'الجاهزية القبلي', readyPost:'الجاهزية البعدي', unitDone:'الوحدة', sessionDone:'الجلسة', offerSubmitted:'العرض', awarded:'الترسية', budget:'الميزانية', spent:'المصروف', phases:'المراحل', milestone:'معلم', weight:'الوزن', link:'الرابط', regOpen:'التسجيل العام', phone:'الجوال', coManagerIds: 'المديرون المشاركون', teamRoles: 'أدوار الفريق', tools: 'أدوات المشروع', labels: 'أسماء التبويبات', links: 'روابط الملفات', foundationDone:'أتمت التأسيس', accountEmail:'بريد حساب الجمعية', invitedAt:'تاريخ الدعوة', attN:'فعاليات مدعوة إليها', attA:'فعاليات حضرتها', org:'الجهة', details:'التفاصيل', link:'الرابط', reviewNote:'ملاحظة المراجعة', field:'المجال', city:'المحافظة', contactName:'الممثل', email:'البريد', regNo:'رقم الترخيص', opportunity:'المنافسة', docsLink:'رابط المستندات', type:'النوع', presenter:'المقدم', source:'المصدر', code:'الرمز', description:'الوصف', sponsor:'الجهة الراعية', priority:'الأولوية'};
 const opts = o => Object.entries(o);
 
 /* ---------- الحالة ---------- */
@@ -102,10 +103,11 @@ const isPMO = () => role() === 'pmo';
 const isStaff = () => ['pmo', 'pm', 'exec'].includes(role());
 const seesAll = () => ['pmo', 'exec'].includes(role());
 const canCreateProject = () => isPMO();
-const canManage = p => !!p && (isPMO() || (role() === 'pm' && p.managerId === S.me.id));
+const coMgr = p => (p && p.coManagerIds) || [];
+const canManage = p => !!p && (isPMO() || (role() === 'pm' && p.managerId === S.me.id) || (['pm', 'member'].includes(role()) && coMgr(p).includes(S.me.id)));
 const canUpdateOwn = (item, key) => !!item && role() !== 'exec' && (item[key] === S.me.id || ((role() === 'partner' || role() === 'assoc') && !!item.org && item.org === (S.me.org || '').trim()));
 const canWork = p => !!p && (canManage(p) || (role() === 'member' && (p.memberIds || []).includes(S.me.id)));
-const projAccess = p => [...new Set([p.managerId, ...(p.memberIds || [])].filter(Boolean))];
+const projAccess = p => [...new Set([p.managerId, ...coMgr(p), ...(p.memberIds || [])].filter(Boolean))];
 
 /* ---------- البيانات المرئية ---------- */
 const visibleProjects = () => seesAll() ? S.data.projects : role() === 'pm' ? S.data.projects.filter(p => p.managerId === S.me.id || (p.memberIds || []).includes(S.me.id)) : role() === 'assoc' ? S.data.projects.filter(p => p.id === S.me.projectId) : S.data.projects.filter(p => (p.memberIds || []).includes(S.me.id));
@@ -120,7 +122,7 @@ const canPartnerEdit = x => isPartner() && !!x && !!x.org && x.org === myOrg();
 const proj = id => S.data.projects.find(p => p.id === id);
 const user = id => S.data.users.find(u => u.id === id);
 const userName = id => !id ? '—' : String(id).startsWith('n:') ? String(id).slice(2) : (user(id) || {}).name || '—';
-const teamRole = (p, id) => ((p && p.teamRoles) || {})[id] || (p && id === p.managerId ? 'مدير المشروع' : '');
+const teamRole = (p, id) => ((p && p.teamRoles) || {})[id] || (p && id === p.managerId ? 'مدير المشروع' : coMgr(p).includes(id) ? 'مدير مشارك' : '');
 const teamOpts = (p, cur) => { const ids = projAccess(p); if (cur && !ids.includes(cur)) ids.push(cur); return ids.map(id => { const r = teamRole(p, id); return [id, userName(id) + (r ? ' — ' + r : '')]; }); };
 const tasksOf = pid => S.data.tasks.filter(t => t.projectId === pid);
 const risksOf = pid => S.data.risks.filter(t => t.projectId === pid);
@@ -1474,7 +1476,7 @@ function projectView(id) {
     `<div class="kpi has-ic${m.delay > 7 ? ' warn' : ''}">${icon('calok','kico')}<small>الانتهاء المتوقع</small><b style="font-size:20px">${m.forecastEnd ? fmtD(m.forecastEnd) : fmtD(p.endDate)}</b><span>${m.forecastEnd ? (m.delay > 0 ? `بتأخير ${m.delay} يوم بالوتيرة الحالية` : 'ضمن الموعد') : 'المخطط · بعد ' + (m.daysLeft ?? '—') + ' يوم'}</span></div>`,
     indOk.length ? `<div class="kpi has-ic">${icon('target','kico')}<small>مؤشرات بلغت المستهدف</small><b>${indOk.filter(i => indPct(i) >= 100).length}</b><span>من ${indOk.length} مؤشراً رقمياً</span></div>` : ''
   ].filter(Boolean).join('');
-  return `<div class="head"><div><p><a href="#projects">المشاريع</a> / ${esc(p.code || '')}</p><h1>${esc(p.name)}</h1><p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${ragPill(m.rag)} ${statusTag(PST, p.status)} <span class="tag">مدير المشروع: ${esc(userName(p.managerId))}</span> <span class="tag">${fmtD(p.startDate)} – ${fmtD(p.endDate)}</span></p></div>
+  return `<div class="head"><div><p><a href="#projects">المشاريع</a> / ${esc(p.code || '')}</p><h1>${esc(p.name)}</h1><p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${ragPill(m.rag)} ${statusTag(PST, p.status)} <span class="tag">مدير المشروع: ${esc(userName(p.managerId))}${coMgr(p).length ? ` · مشاركون: ${coMgr(p).map(id => esc(userName(id))).join('، ')}` : ''}</span> <span class="tag">${fmtD(p.startDate)} – ${fmtD(p.endDate)}</span></p></div>
   <div class="tools">${p.link ? `<a class="btn" href="${esc(p.link)}" target="_blank" rel="noopener">مجلد المستندات</a>` : ''}${isPMO() ? `<button class="btn" data-act="proj-tools" data-id="${esc(p.id)}">تخصيص الأدوات</button>` : ''}${can ? `<button class="btn" data-act="new-report" data-id="${esc(p.id)}" data-type="weekly">مسودة التقرير الأسبوعي</button><button class="btn" data-act="edit-project" data-id="${esc(p.id)}">تعديل المشروع</button>` : ''}${isPMO() ? `<button class="btn del" data-act="del-project" data-id="${esc(p.id)}">حذف</button>` : ''}</div></div>
   <div class="kpis pk">${tiles}</div>
   <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="ptab" data-id="${k}">${icon(PTABI[k])}<span>${l}</span></button>`).join('')}</div>
@@ -1557,8 +1559,8 @@ function projTeam(p) {
   const ids = projAccess(p), can = canManage(p);
   return `<section class="panel"><h2>فريق المشروع</h2>${can ? `<datalist id="proj-roles">${PROJ_ROLES.map(r => `<option value="${esc(r)}">`).join('')}</datalist>` : ''}<div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>الدور في المشروع</th><th>الدور في النظام</th><th>الجهة</th><th>مهام مفتوحة</th></tr></thead><tbody>
   ${ids.map(id => { const u = user(id) || {name: '—'}, r = teamRole(p, id); const open = tasksOf(p.id).filter(t => t.assigneeId === id && t.status !== 'done').length;
-    return `<tr><td><b>${esc(u.name)}</b>${id === p.managerId ? ' <span class="tag">مدير المشروع</span>' : ''}</td>
-    <td>${can ? `<input class="trole" list="proj-roles" data-pid="${esc(p.id)}" data-uid="${esc(id)}" value="${esc(((p.teamRoles || {})[id]) || '')}" placeholder="${esc(id === p.managerId ? 'مدير المشروع' : 'اختر أو اكتب الدور')}" aria-label="دور ${esc(u.name)} في المشروع" maxlength="50">` : r ? `<span class="tag gold">${esc(r)}</span>` : '<span class="muted">—</span>'}</td>
+    return `<tr><td><b>${esc(u.name)}</b>${id === p.managerId ? ' <span class="tag">مدير المشروع</span>' : coMgr(p).includes(id) ? ' <span class="tag gold">مدير مشارك</span>' : ''}</td>
+    <td>${can ? `<input class="trole" list="proj-roles" data-pid="${esc(p.id)}" data-uid="${esc(id)}" value="${esc(((p.teamRoles || {})[id]) || '')}" placeholder="${esc(id === p.managerId ? 'مدير المشروع' : coMgr(p).includes(id) ? 'مدير مشارك' : 'اختر أو اكتب الدور')}" aria-label="دور ${esc(u.name)} في المشروع" maxlength="50">` : r ? `<span class="tag gold">${esc(r)}</span>` : '<span class="muted">—</span>'}</td>
     <td>${esc(ROLES[u.role] || '—')}</td><td>${esc(u.org || '—')}</td><td class="n">${open}</td></tr>`; }).join('')}
   </tbody></table></div>${can ? '<p class="muted" style="font-size:13px">اختر الدور من القائمة أو اكتب دوراً جديداً، ويُحفظ عند الخروج من الخانة. ويظهر الدور بجانب الاسم عند إسناد المهام والإجراءات. لإضافة أعضاء: «تعديل المشروع» ثم اختر من قائمة الفريق.</p>' : ''}</section>
   <section class="panel" style="margin-top:16px"><h2>${icon('team', 'sm')}عبء الفريق خلال الأسابيع الستة القادمة</h2>${workload([p])}</section>`;
@@ -2790,12 +2792,15 @@ function projectFields(p) {
     {k: 'memberIds', label: 'الفريق والجمعيات المشاركة', type: 'multi', wide: true, options: userOpts(['member', 'partner', 'pm'])}
   ];
   if (isPMO()) f.splice(3, 0, {k: 'managerId', label: 'مدير المشروع', type: 'select', req: true, empty: 'اختر', options: userOpts(['pm', 'pmo'])});
+  if (isPMO() || (p && role() === 'pm' && p.managerId === S.me.id)) f.splice(isPMO() ? 4 : 3, 0, {k: 'coManagerIds', label: 'مديرون مشاركون (بصلاحيات مدير المشروع كاملة)', type: 'multi', wide: true, options: userOpts(['pm', 'member']), hint: 'اختياري. يستطيعون إدارة المشروع كالمدير، ولا يغيّرون المدير أو المديرين المشاركين'});
   return f;
 }
 async function saveProject(p) {
   const v = await formModal({title: p ? 'تعديل المشروع' : 'مشروع جديد', fields: projectFields(p), values: p || {status: 'active', phase: 'init', priority: 'medium', startDate: todayStr(), memberIds: []}});
   if (!v) return;
-  v.memberIds = (v.memberIds || []).filter(id => id !== (v.managerId || (p && p.managerId)));
+  const mgr = v.managerId || (p && p.managerId);
+  if (v.coManagerIds) v.coManagerIds = [...new Set(v.coManagerIds)].filter(id => id && id !== mgr);
+  v.memberIds = [...new Set([...(v.memberIds || []), ...(v.coManagerIds || (p && p.coManagerIds) || [])])].filter(id => id !== mgr);
   if (!p) {
     let id;
     const ok = await run(async () => { id = await B().add('projects', {...v, createdAt: nowISO(), createdBy: S.me.id}); await publishPublic({...v, id}); }, 'أُضيف المشروع');

@@ -22,7 +22,8 @@ service cloud.firestore {
     }
     function projectOf(pid) { return get(/databases/$(database)/documents/projects/$(pid)).data; }
     function canManage(pid) {
-      return isPMO() || (role() == 'pm' && exists(/databases/$(database)/documents/projects/$(pid)) && projectOf(pid).managerId == request.auth.uid);
+      return isPMO() || (role() == 'pm' && exists(/databases/$(database)/documents/projects/$(pid)) && projectOf(pid).managerId == request.auth.uid)
+        || (role() in ['pm', 'member'] && exists(/databases/$(database)/documents/projects/$(pid)) && request.auth.uid in projectOf(pid).get('coManagerIds', []));
     }
     function isTeam(pid) {
       return role() == 'member' && exists(/databases/$(database)/documents/projects/$(pid)) && request.auth.uid in projectOf(pid).memberIds;
@@ -60,7 +61,12 @@ service cloud.firestore {
       allow read: if seesAll() || (role() == 'pm' && resource.data.managerId == request.auth.uid) || (isActive() && request.auth.uid in resource.data.memberIds) || (role() == 'assoc' && profile().projectId == pid);
       allow create, delete: if isPMO();
       allow update: if isPMO()
-        || (role() == 'pm' && resource.data.managerId == request.auth.uid && request.resource.data.managerId == request.auth.uid);
+        || (role() == 'pm' && resource.data.managerId == request.auth.uid && request.resource.data.managerId == request.auth.uid)
+        // المدير المشارك: يعدّل المشروع ولا يغيّر المدير ولا قائمة المديرين المشاركين ولا يُخرجهم من الفريق
+        || (role() in ['pm', 'member'] && request.auth.uid in resource.data.get('coManagerIds', [])
+            && request.resource.data.managerId == resource.data.managerId
+            && request.resource.data.get('coManagerIds', []) == resource.data.get('coManagerIds', [])
+            && request.resource.data.get('memberIds', []).hasAll(resource.data.get('coManagerIds', [])));
     }
 
     // المهام: يديرها مدير المشروع، ويحدّث المسؤول عن المهمة حالتها ونسبتها وملاحظاتها فقط

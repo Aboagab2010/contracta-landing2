@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.8.1';
 const CHANGELOG = [
+  {v: '1.8.1', d: '2026-12-17', items: ['التواريخ والأرقام في النماذج تظهر بالأرقام الإنجليزية دائماً حتى لو كانت لغة المتصفح عربية، مع زر تقويم بجانب كل تاريخ']},
   {v: '1.8.0', d: '2026-12-17', items: ['مديرون مشاركون لكل مشروع بصلاحيات مدير المشروع كاملة، يحددهم مدير المكتب أو مدير المشروع']},
   {v: '1.7.1', d: '2026-12-17', items: ['تحديد دور كل شخص داخل فريق المشروع (مثل محلل أعمال أو قائد الفريق التقني)، ويظهر بجانب اسمه عند الإسناد']},
   {v: '1.7.0', d: '2026-12-17', items: ['تخصيص أدوات كل مشروع (التبويبات الظاهرة وأسماؤها) لمدير المكتب، مع قوالب جاهزة', 'استيراد Excel يشمل كل عناصر المشروع: المخاطر والإجراءات والمؤشرات وحزم العمل وجدول التقارير والإطار المنطقي والاجتماعات والجهات الشريكة وروابط الملفات والأدوات المفعّلة']},
@@ -533,6 +534,37 @@ function fieldHtml(f, v) {
   else input = `<input type="${f.type || 'text'}" id="${id}" value="${esc(v)}"${req}${f.type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ''}>`;
   return `<label${cls}>${esc(f.label)}${f.req ? ' *' : ''}${input}${hint}</label>`;
 }
+/* أرقام لاتينية دائماً: كروم يعرض حقول التاريخ والأرقام بأرقام عربية إذا كانت لغة المتصفح عربية، فنستبدلها بحقول نصية */
+const latin = s => String(s ?? '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 1776).replace(/[٫]/g, '.').replace(/[٬،]/g, '');
+function normDate(v) {
+  v = latin(v).trim(); if (!v) return '';
+  let m = v.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = v.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return v;
+}
+const okDate = v => !v || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v + 'T00:00:00')));
+function latinize(root) {
+  $$('input[type="number"]', root).forEach(i => {
+    i.type = 'text'; i.inputMode = 'decimal'; i.classList.add('num-in'); i.autocomplete = 'off';
+    i.addEventListener('input', () => { const c = latin(i.value).replace(/[^\d.\-]/g, ''); if (c !== i.value) i.value = c; });
+  });
+  $$('input[type="date"]:not(.date-pk)', root).forEach(i => {
+    const v = i.value; i.type = 'text'; i.value = v; i.classList.add('date-in'); i.placeholder = 'YYYY-MM-DD'; i.autocomplete = 'off'; i.inputMode = 'numeric';
+    const wrap = document.createElement('span'); wrap.className = 'date-wrap'; i.replaceWith(wrap); wrap.append(i);
+    const pk = document.createElement('input'); pk.type = 'date'; pk.className = 'date-pk'; pk.tabIndex = -1; pk.setAttribute('aria-hidden', 'true');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'date-btn'; b.title = 'اختيار من التقويم'; b.setAttribute('aria-label', 'اختيار من التقويم');
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
+    wrap.append(b, pk);
+    b.onclick = () => { pk.value = okDate(i.value) ? i.value : ''; try { pk.showPicker(); } catch { pk.focus(); pk.click(); } };
+    pk.addEventListener('change', () => { i.value = pk.value; i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); i.classList.remove('bad'); });
+    i.addEventListener('blur', () => { const n = normDate(i.value); if (n !== i.value) { i.value = n; i.dispatchEvent(new Event('change', {bubbles: true})); } i.classList.toggle('bad', !okDate(i.value)); });
+  });
+}
+const LAT_Q = 'input[type="number"],input[type="date"]:not(.date-pk)';
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches?.(LAT_Q) || n.querySelector?.(LAT_Q))) latinize(n.parentNode || n); })
+  .observe(document.documentElement, {childList: true, subtree: true});
 function formModal({title, fields, values = {}, submit = 'حفظ'}) {
   return new Promise(res => {
     openModal(`<form id="mf" novalidate><h3>${esc(title)}</h3><div class="fgrid">${fields.map(f => fieldHtml(f, values[f.k])).join('')}</div><p class="err" id="mf-err"></p><div class="mact"><button class="btn pri" type="submit">${esc(submit)}</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`, () => res(null));
@@ -544,7 +576,8 @@ function formModal({title, fields, values = {}, submit = 'حفظ'}) {
         if (f.type === 'multi') out[f.k] = $$('input:checked', el).map(i => i.value);
         else if (f.type === 'check') out[f.k] = el.checked;
         else if (f.type === 'range') out[f.k] = Number(el.value) || 0;
-        else if (f.type === 'number') out[f.k] = el.value === '' ? '' : Number(el.value);
+        else if (f.type === 'number') { const t = latin(el.value).trim(); out[f.k] = t === '' ? '' : Number(t); if (t !== '' && isNaN(out[f.k])) { $('#mf-err').textContent = `«${f.label}»: أدخل رقماً صحيحاً`; el.focus(); return; } }
+        else if (f.type === 'date') { out[f.k] = normDate(el.value); if (!okDate(out[f.k])) { $('#mf-err').textContent = `«${f.label}»: اكتب التاريخ بصيغة YYYY-MM-DD أو اختره من التقويم`; el.focus(); return; } }
         else out[f.k] = el.value.trim();
         if (f.req && (out[f.k] === '' || out[f.k] == null)) { $('#mf-err').textContent = `الحقل «${f.label}» مطلوب`; el.focus(); return; }
       }

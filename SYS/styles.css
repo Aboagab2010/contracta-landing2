@@ -693,3 +693,12 @@ tr.u-off td{opacity:.62}tr.u-off td.acts{opacity:1}
 /* دور الشخص داخل فريق المشروع */
 .trole{font:inherit;font-size:14px;width:100%;max-width:240px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink)}
 .trole:focus{outline:2px solid var(--gold);outline-offset:1px;border-color:var(--gold)}
+
+/* حقول التاريخ والأرقام بأرقام لاتينية */
+.num-in, .date-in { font-variant-numeric: tabular-nums; }
+.date-wrap { position: relative; display: flex; align-items: center; width: 100%; }
+.date-wrap .date-in { width: 100%; direction: ltr; text-align: right; padding-left: 40px; }
+.date-wrap .date-in.bad { border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.12); }
+.date-btn { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--side, #17345e); cursor: pointer; }
+.date-btn:hover, .date-btn:focus-visible { background: var(--goldsoft, #f4efe4); }
+.date-pk { position: absolute; left: 6px; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }

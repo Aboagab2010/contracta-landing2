@@ -680,3 +680,13 @@ tr.u-off td{opacity:.62}tr.u-off td.acts{opacity:1}
 .nt-to{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 2px;font-size:13px}
 .nt-act{flex-wrap:wrap}.btn.nt-wa{background:#128c4a;border-color:#128c4a}.btn.nt-wa:hover{background:#0e7a40}
 .ml-b.done{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,var(--line))}
+/* ===== 1.7.0: تخصيص أدوات المشروع ===== */
+.tool-pre{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 12px}.tool-pre b{font-size:13px;color:var(--muted);margin-inline-end:4px}
+.tool-list{display:flex;flex-direction:column;gap:6px;max-height:58vh;overflow:auto;padding-inline-end:4px}
+.tool-row{display:grid;grid-template-columns:auto auto 1fr minmax(150px,210px);align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;cursor:pointer;transition:background .15s,border-color .15s}
+.tool-row:has(input[name=tl]:checked){border-color:color-mix(in srgb,var(--gold) 55%,var(--line));background:var(--goldsoft)}
+.tool-row input[name=tl]{width:18px;height:18px;accent-color:var(--pri)}
+.tool-ic .ic{width:20px;height:20px;color:var(--golddk)}
+.tool-t{display:flex;flex-direction:column;min-width:0}.tool-t small{font-size:12px}
+.tool-name{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);min-width:0}
+@media(max-width:640px){.tool-row{grid-template-columns:auto auto 1fr}.tool-name{grid-column:1/-1}}

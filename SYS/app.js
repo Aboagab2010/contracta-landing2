@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.6.2';
+const APP_VERSION = '1.7.0';
 const CHANGELOG = [
+  {v: '1.7.0', d: '2026-12-17', items: ['تخصيص أدوات كل مشروع (التبويبات الظاهرة وأسماؤها) لمدير المكتب، مع قوالب جاهزة', 'استيراد Excel يشمل كل عناصر المشروع: المخاطر والإجراءات والمؤشرات وحزم العمل وجدول التقارير والإطار المنطقي والاجتماعات والجهات الشريكة وروابط الملفات والأدوات المفعّلة']},
   {v: '1.6.2', d: '2026-12-17', items: ['إشعار القبول نص جاهز يُرسل عبر الواتساب أو البريد أو يُنسخ، ويُفتح تلقائياً عند تفعيل حساب جديد', 'إخفاء زر الإشعار عن حسابك أنت']},
   {v: '1.6.1', d: '2026-12-17', items: ['«إيقاف الحساب» بدل الحذف: المستخدم الموقوف لا يستطيع الدخول ولا يُعاد إنشاء حسابه تلقائياً، مع زر إعادة التفعيل والحذف النهائي']},
   {v: '1.6.0', d: '2026-12-17', items: ['إشعار القبول بالبريد عبر Firebase (إضافة Trigger Email)، مع حالة الإرسال وزر إعادة الإرسال في صفحة المستخدمين']},
@@ -649,6 +650,7 @@ function btnIcon(act) {
   if (act === 'trash-restore') return 'history';
   if (act === 'trash-purge') return 'trash';
   if (act === 'new-report') return 'report';
+  if (act === 'proj-tools') return 'layers';
   if (/^(add-|new-)/.test(act)) return 'plus';
   if (/^(edit-|my-profile)/.test(act)) return act === 'my-profile' ? 'user' : 'edit';
   if (/^del-/.test(act)) return 'trash';
@@ -1296,7 +1298,7 @@ function decisionItems(ps) {
   S.data.risks.filter(r => ids.has(r.projectId) && r.status !== 'closed' && score(r) >= 8 && !String(r.mitigation || '').trim()).forEach(r => out.push({lv: score(r) >= 15 ? 'high' : 'medium', ic: 'risk', kind: `${RTYPE[r.type] || 'خطر'} بلا خطة معالجة (الدرجة ${score(r)})`, t: r.title, pid: r.projectId, d: t0, btn: b('edit-risk', r.id, 'خطة معالجة', 'pri')}));
   S.data.actions.filter(a => ids.has(a.projectId) && a.status !== 'done' && a.dueDate && a.dueDate < t0).forEach(a => out.push({lv: 'medium', ic: 'actions', kind: `إجراء متأخر ${diffDays(t0, a.dueDate)} يوم`, t: a.title, sub: 'المسؤول: ' + esc(userName(a.ownerId)), pid: a.projectId, d: a.dueDate, btn: b('done-action', a.id, 'تم') + b('edit-action', a.id, 'تحديث')}));
   ps.forEach(p => {
-    const n = S.data.registrations.filter(x => x.projectId === p.id).length;
+    const n = projHas(p, 'orgs') ? S.data.registrations.filter(x => x.projectId === p.id).length : 0;
     if (n) out.push({lv: 'medium', ic: 'building', kind: 'طلبات تسجيل جمعيات', t: `${n} ${n === 1 ? 'طلب ينتظر' : 'طلبات تنتظر'} القبول أو الرفض`, pid: p.id, d: t0, btn: b('goto-ptab', p.id, 'مراجعة', 'pri', ' data-tab="orgs"')});
     const last = S.data.reports.filter(x => x.projectId === p.id).map(x => x.date).sort().pop();
     if (!last || diffDays(t0, last) > 7) out.push({lv: 'low', ic: 'report', kind: 'تقرير الحالة الأسبوعي', t: last ? `آخر تقرير قبل ${diffDays(t0, last)} يوم` : 'لم يصدر تقرير حالة بعد', pid: p.id, d: t0, btn: b('new-report', p.id, 'إعداد المسودة', 'pri', ' data-type="weekly"')});
@@ -1429,13 +1431,33 @@ function healthCell(p) {
 }
 
 const PTABI = {overview: 'layout', plan: 'map', orgs: 'building', events: 'present', kpis: 'chart', actions: 'actions', meetings: 'chats', partners: 'handshake', risks: 'risk', reports: 'report', wps: 'box', logframe: 'tree', team: 'team', log: 'history'};
+/* أدوات المشروع: يحددها مدير المكتب لكل مشروع حسب طبيعته (إن لم تُحدد تظهر كلها) */
+const projHas = (p, k) => k === 'overview' || !p || !Array.isArray(p.tools) || p.tools.includes(k);
+const TOOL_HINT = {plan: 'المراحل والمهام والمعالم ومخطط جانت', orgs: 'الجهات المستفيدة ومراحلها والتسجيل العام والتسليمات', events: 'الورش والفعاليات والحضور', kpis: 'مؤشرات الأداء ومستهدفاتها', actions: 'متابعة الإجراءات والقرارات', meetings: 'محاضر الاجتماعات وبنود المتابعة', partners: 'الجهات المنفذة ومهامها وبوابتها', risks: 'سجل المخاطر والقضايا', reports: 'تقارير الحالة وجدول التقارير المطلوبة', wps: 'حزم العمل والمخرجات', logframe: 'الإطار المنطقي (الغاية والنتائج والمخرجات)', team: 'فريق المشروع وعبء العمل', log: 'سجل التغييرات'};
+const TOOL_PRESETS = {all: ['مسرعة / برنامج جمعيات (كل الأدوات)', null], tech: ['مشروع تقني أو تطوير منتج', ['plan', 'kpis', 'actions', 'meetings', 'partners', 'risks', 'reports', 'wps', 'logframe', 'team', 'log']], light: ['مشروع خفيف (خطة ومتابعة فقط)', ['plan', 'actions', 'meetings', 'risks', 'reports', 'team', 'log']]};
+function projTools(p) {
+  const cur = Array.isArray(p.tools) ? p.tools : PTABS.map(t => t[0]), lb = p.labels || {};
+  openModal(`<h3>تخصيص أدوات المشروع</h3><p class="muted" style="margin-top:0">اختر التبويبات التي تظهر في «${esc(p.name)}»، ويمكنك تسمية أي تبويب باسم يناسب المشروع. «نظرة عامة» تظهر دائماً، ولا تُحذف أي بيانات عند إخفاء تبويب.</p>
+  <div class="tool-pre"><b>قوالب جاهزة:</b>${Object.entries(TOOL_PRESETS).map(([k, [l]]) => `<button type="button" class="btn sm" data-pre="${k}">${esc(l)}</button>`).join('')}</div>
+  <div class="tool-list">${PTABS.filter(([k]) => k !== 'overview').map(([k, l]) => `<label class="tool-row"><input type="checkbox" name="tl" value="${k}"${cur.includes(k) ? ' checked' : ''}><span class="tool-ic">${icon(PTABI[k])}</span><span class="tool-t"><b>${esc(l)}</b><small class="muted">${esc(TOOL_HINT[k] || '')}</small></span><input class="tool-name" data-k="${k}" value="${esc(lb[k] || '')}" placeholder="اسم مخصص (اختياري)" aria-label="اسم مخصص لتبويب ${esc(l)}"></label>`).join('')}</div>
+  <div class="mact"><button class="btn pri" id="tool-save">حفظ الأدوات</button><button class="btn" data-close>إلغاء</button></div>`, null, true);
+  $$('[data-pre]').forEach(b => b.onclick = () => { const set = TOOL_PRESETS[b.dataset.pre][1]; $$('[name="tl"]').forEach(c => { c.checked = !set || set.includes(c.value); }); });
+  $('#tool-save').onclick = () => {
+    const on = $$('[name="tl"]:checked').map(c => c.value), labels = {};
+    $$('.tool-name').forEach(i => { const v = i.value.trim(); if (v) labels[i.dataset.k] = v.slice(0, 40); });
+    const all = PTABS.filter(([k]) => k !== 'overview').every(([k]) => on.includes(k));
+    closeModal();
+    run(() => B().update('projects', p.id, {tools: all ? null : on, labels, updatedAt: nowISO()}), 'حُفظت أدوات المشروع');
+  };
+}
+const TOOL_AR = () => Object.fromEntries(PTABS.map(([k, l]) => [impNorm(l), k]));
 const PTABS = [['overview', 'نظرة عامة'], ['plan', 'الخطة والمراحل'], ['orgs', 'الجمعيات المستفيدة'], ['events', 'الورش والاستضافات'], ['kpis', 'المؤشرات'], ['actions', 'الإجراءات'], ['meetings', 'الاجتماعات'], ['partners', 'الجهات الشريكة'], ['risks', 'المخاطر والقضايا'], ['reports', 'التقارير'], ['wps', 'حزم العمل'], ['logframe', 'الإطار المنطقي'], ['team', 'الفريق'], ['log', 'سجل التغييرات']];
 
 function projectView(id) {
   const p = visibleProjects().find(x => x.id === id);
   if (!p) return `<div class="panel">${empty('المشروع غير موجود أو ليست لديك صلاحية عليه')}<p style="text-align:center"><a href="#projects">العودة للمشاريع</a></p></div>`;
   const m = M(p), can = canManage(p);
-  const tabs = PTABS.filter(([k]) => k === 'log' ? isStaff() : !['orgs', 'events', 'kpis', 'wps', 'logframe'].includes(k) || S.data[{orgs: 'orgs', events: 'events', kpis: 'indicators', wps: 'wps', logframe: 'logframe'}[k]].some(x => x.projectId === p.id) || canWork(p));
+  const tabs = PTABS.filter(([k]) => projHas(p, k)).map(([k, l]) => [k, (p.labels || {})[k] || l]).filter(([k]) => k === 'log' ? isStaff() : !['orgs', 'events', 'kpis', 'wps', 'logframe'].includes(k) || S.data[{orgs: 'orgs', events: 'events', kpis: 'indicators', wps: 'wps', logframe: 'logframe'}[k]].some(x => x.projectId === p.id) || canWork(p));
   const tab = tabs.some(t => t[0] === S.ui.ptab) ? S.ui.ptab : 'overview';
   const T = {overview: projOverview, plan: projPlan, wps: projWps, orgs: projOrgs, events: projEvents, kpis: projKpis, logframe: projLogframe, risks: projRisks, actions: projActions, reports: projReports, team: projTeam, meetings: projMeetings, log: projLog, partners: projPartners};
   const cur = (p.phases || []).find(ph => phaseInfo(p, ph).current);
@@ -1451,7 +1473,7 @@ function projectView(id) {
     indOk.length ? `<div class="kpi has-ic">${icon('target','kico')}<small>مؤشرات بلغت المستهدف</small><b>${indOk.filter(i => indPct(i) >= 100).length}</b><span>من ${indOk.length} مؤشراً رقمياً</span></div>` : ''
   ].filter(Boolean).join('');
   return `<div class="head"><div><p><a href="#projects">المشاريع</a> / ${esc(p.code || '')}</p><h1>${esc(p.name)}</h1><p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${ragPill(m.rag)} ${statusTag(PST, p.status)} <span class="tag">مدير المشروع: ${esc(userName(p.managerId))}</span> <span class="tag">${fmtD(p.startDate)} – ${fmtD(p.endDate)}</span></p></div>
-  <div class="tools">${p.link ? `<a class="btn" href="${esc(p.link)}" target="_blank" rel="noopener">مجلد المستندات</a>` : ''}${can ? `<button class="btn" data-act="new-report" data-id="${esc(p.id)}" data-type="weekly">مسودة التقرير الأسبوعي</button><button class="btn" data-act="edit-project" data-id="${esc(p.id)}">تعديل المشروع</button>` : ''}${isPMO() ? `<button class="btn del" data-act="del-project" data-id="${esc(p.id)}">حذف</button>` : ''}</div></div>
+  <div class="tools">${p.link ? `<a class="btn" href="${esc(p.link)}" target="_blank" rel="noopener">مجلد المستندات</a>` : ''}${isPMO() ? `<button class="btn" data-act="proj-tools" data-id="${esc(p.id)}">تخصيص الأدوات</button>` : ''}${can ? `<button class="btn" data-act="new-report" data-id="${esc(p.id)}" data-type="weekly">مسودة التقرير الأسبوعي</button><button class="btn" data-act="edit-project" data-id="${esc(p.id)}">تعديل المشروع</button>` : ''}${isPMO() ? `<button class="btn del" data-act="del-project" data-id="${esc(p.id)}">حذف</button>` : ''}</div></div>
   <div class="kpis pk">${tiles}</div>
   <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="ptab" data-id="${k}">${icon(PTABI[k])}<span>${l}</span></button>`).join('')}</div>
   ${(T[tab] || projOverview)(p, m, can)}`;
@@ -1805,15 +1827,22 @@ function drillDash(k) {
 
 /* ---------- استيراد المشاريع من Excel ---------- */
 const IMPH = {
-  p: {name: ['اسم المشروع', 'المشروع', 'الاسم', 'name'], code: ['رمز المشروع', 'الرمز', 'code'], manager: ['مدير المشروع', 'المدير', 'manager'], sponsor: ['الجهة الراعية', 'الجهة الممولة', 'الجهة الراعية / الممولة', 'sponsor'], startDate: ['تاريخ البداية', 'البداية', 'start'], endDate: ['تاريخ النهاية', 'النهاية', 'end'], budget: ['الميزانية', 'budget'], spent: ['المصروف', 'spent'], status: ['الحالة', 'status'], priority: ['الأولوية', 'priority'], description: ['الوصف', 'الوصف والأهداف', 'description'], link: ['رابط المستندات', 'رابط مجلد المستندات', 'الرابط', 'link']},
+  p: {name: ['اسم المشروع', 'المشروع', 'الاسم', 'name'], code: ['رمز المشروع', 'الرمز', 'code'], manager: ['مدير المشروع', 'المدير', 'manager'], sponsor: ['الجهة الراعية', 'الجهة الممولة', 'الجهة الراعية / الممولة', 'sponsor'], startDate: ['تاريخ البداية', 'البداية', 'start'], endDate: ['تاريخ النهاية', 'النهاية', 'end'], budget: ['الميزانية', 'budget'], spent: ['المصروف', 'spent'], status: ['الحالة', 'status'], priority: ['الأولوية', 'priority'], description: ['الوصف', 'الوصف والأهداف', 'description'], link: ['رابط المستندات', 'رابط مجلد المستندات', 'الرابط', 'link'], tools: ['الأدوات المفعلة', 'أدوات المشروع', 'التبويبات', 'tools']},
   ph: {project: ['رمز المشروع', 'المشروع', 'اسم المشروع'], name: ['اسم المرحلة', 'المرحلة', 'phase'], start: ['تاريخ البداية', 'البداية', 'start'], end: ['تاريخ النهاية', 'النهاية', 'end']},
-  t: {project: ['رمز المشروع', 'المشروع', 'اسم المشروع'], phase: ['المرحلة', 'اسم المرحلة', 'phase'], title: ['المهمة', 'اسم المهمة', 'العنوان', 'task'], assignee: ['المسؤول', 'المسؤول (البريد أو الاسم)', 'assignee'], startDate: ['تاريخ البداية', 'البداية', 'start'], dueDate: ['تاريخ الاستحقاق', 'الاستحقاق', 'تاريخ النهاية', 'النهاية', 'due'], status: ['الحالة', 'status'], progress: ['نسبة الإنجاز', 'الإنجاز', 'progress'], weight: ['الوزن', 'weight'], milestone: ['معلم', 'معلم؟', 'milestone'], note: ['ملاحظات', 'ملاحظة', 'note']}
+  t: {project: ['رمز المشروع', 'المشروع', 'اسم المشروع'], phase: ['المرحلة', 'اسم المرحلة', 'phase'], title: ['المهمة', 'اسم المهمة', 'العنوان', 'task'], assignee: ['المسؤول', 'المسؤول (البريد أو الاسم)', 'assignee'], startDate: ['تاريخ البداية', 'البداية', 'start'], dueDate: ['تاريخ الاستحقاق', 'الاستحقاق', 'تاريخ النهاية', 'النهاية', 'due'], status: ['الحالة', 'status'], progress: ['نسبة الإنجاز', 'الإنجاز', 'progress'], weight: ['الوزن', 'weight'], milestone: ['معلم', 'معلم؟', 'milestone'], note: ['ملاحظات', 'ملاحظة', 'note'], org: ['الجهة الشريكة', 'الجهة المنفذة', 'org'], links: ['روابط الملفات', 'الروابط', 'links']}
 };
 const IMP_TPL = {
-  'المشاريع': [['اسم المشروع', 'رمز المشروع', 'مدير المشروع', 'الجهة الراعية', 'تاريخ البداية', 'تاريخ النهاية', 'الميزانية', 'المصروف', 'الحالة', 'الأولوية', 'الوصف', 'رابط المستندات'], ['مسرعة جمعيات منطقة جازان', 'ACC-JZN-01', 'name@example.com', 'صندوق دعم الجمعيات', '2027-01-03', '2027-06-30', 250000, 0, 'نشط', 'عالية', 'وصف مختصر للمشروع وأهدافه', '']],
+  'المشاريع': [['اسم المشروع', 'رمز المشروع', 'مدير المشروع', 'الجهة الراعية', 'تاريخ البداية', 'تاريخ النهاية', 'الميزانية', 'المصروف', 'الحالة', 'الأولوية', 'الوصف', 'رابط المستندات', 'الأدوات المفعلة'], ['مسرعة جمعيات منطقة جازان', 'ACC-JZN-01', 'name@example.com', 'صندوق دعم الجمعيات', '2027-01-03', '2027-06-30', 250000, 0, 'نشط', 'عالية', 'وصف مختصر للمشروع وأهدافه', '', '']],
   'المراحل': [['رمز المشروع', 'اسم المرحلة', 'تاريخ البداية', 'تاريخ النهاية'], ['ACC-JZN-01', 'التهيئة والإعداد', '2027-01-03', '2027-01-20'], ['ACC-JZN-01', 'التسجيل والقبول', '2027-01-21', '2027-02-15']],
-  'المهام': [['رمز المشروع', 'المرحلة', 'المهمة', 'المسؤول', 'تاريخ البداية', 'تاريخ الاستحقاق', 'الحالة', 'نسبة الإنجاز', 'الوزن', 'معلم', 'ملاحظات'], ['ACC-JZN-01', 'التهيئة والإعداد', 'اعتماد خطة التنفيذ', 'name@example.com', '2027-01-03', '2027-01-08', 'لم تبدأ', 0, 1, 'لا', ''], ['ACC-JZN-01', 'التسجيل والقبول', 'إغلاق التسجيل واعتماد القائمة', 'اسم الشخص', '2027-02-10', '2027-02-15', 'لم تبدأ', 0, 1, 'نعم', '']],
-  'تعليمات': [['التعليمات'], ['ورقة «المشاريع» إلزامية، و«المراحل» و«المهام» اختياريتان.'], ['اربط المراحل والمهام بمشروعها عن طريق «رمز المشروع» (أو اسمه إن لم يكن له رمز).'], ['اربط المهمة بمرحلتها بكتابة اسم المرحلة كما هو في ورقة «المراحل».'], ['مدير المشروع والمسؤول: اكتب البريد المسجل في النظام ليرتبط بحسابه، أو اكتب الاسم فيظهر نصاً حتى تربطه.'], ['التواريخ بصيغة 2027-01-31 أو 31/01/2027.'], ['الحالة للمشروع: نشط، متوقف، مكتمل، ملغى. وللمهمة: لم تبدأ، قيد التنفيذ، متعثرة، مكتملة.'], ['الأولوية: عالية، متوسطة، منخفضة. «معلم»: نعم أو لا.'], ['يُتجاهل أي مشروع رمزه موجود مسبقاً في النظام.'], ['احذف صفوف الأمثلة قبل الرفع.']]
+  'المهام': [['رمز المشروع', 'المرحلة', 'المهمة', 'المسؤول', 'تاريخ البداية', 'تاريخ الاستحقاق', 'الحالة', 'نسبة الإنجاز', 'الوزن', 'معلم', 'ملاحظات', 'الجهة الشريكة', 'روابط الملفات'], ['ACC-JZN-01', 'التهيئة والإعداد', 'اعتماد خطة التنفيذ', 'name@example.com', '2027-01-03', '2027-01-08', 'لم تبدأ', 0, 1, 'لا', '', '', ''], ['ACC-JZN-01', 'التسجيل والقبول', 'إغلاق التسجيل واعتماد القائمة', 'اسم الشخص', '2027-02-10', '2027-02-15', 'لم تبدأ', 0, 1, 'نعم', '']],
+  'المخاطر': [['رمز المشروع', 'النوع', 'الوصف', 'الاحتمال', 'الأثر', 'الحالة', 'المسؤول', 'خطة المعالجة'], ['ACC-JZN-01', 'خطر', 'تأخر اعتماد الخطة من الجهة المانحة', 3, 4, 'مفتوح', 'name@example.com', 'متابعة أسبوعية مع ممثل الجهة']],
+  'الإجراءات': [['رمز المشروع', 'الإجراء', 'المسؤول', 'الجهة الشريكة', 'الاستحقاق', 'المصدر', 'الحالة', 'ملاحظات'], ['ACC-JZN-01', 'إرسال محضر اجتماع الانطلاق', 'name@example.com', '', '2027-01-10', 'اجتماع الانطلاق', 'مفتوح', '']],
+  'المؤشرات': [['رمز المشروع', 'الرمز', 'المؤشر', 'طريقة الرصد', 'المستهدف', 'الوحدة', 'وصف المستهدف', 'المحقق', 'وسيلة التحقق', 'دورية المتابعة'], ['ACC-JZN-01', '1', 'عدد الجمعيات المستفيدة', 'سجل الجمعيات', 30, 'عدد', '', 0, 'كشف المستفيدين', 'شهري']],
+  'حزم العمل': [['رمز المشروع', 'الرمز', 'حزمة العمل', 'الأعمال الرئيسة', 'المخرج الرئيس', 'المسؤول', 'الأدوار المساندة', 'الحالة'], ['ACC-JZN-01', '1', 'إدارة المشروع', 'التخطيط والمتابعة والتقارير', 'خطة معتمدة وتقارير دورية', 'name@example.com', '', 'جارية']],
+  'جدول التقارير': [['رمز المشروع', 'الرقم', 'التقرير', 'موعد التسليم', 'الفترة المغطاة', 'الحالة', 'رابط الملف', 'ملاحظات'], ['ACC-JZN-01', '1', 'التقرير الشهري الأول', '2027-02-01', 'يناير 2027', 'لم يبدأ', '', '']],
+  'الإطار المنطقي': [['رمز المشروع', 'النوع', 'الترتيب', 'المستوى', 'الوصف', 'مؤشر التحقق', 'المستهدف', 'وسيلة التحقق', 'الافتراضات'], ['ACC-JZN-01', 'مستوى', 1, 'الغاية', 'تعزيز استدامة الجمعيات', 'نسبة الجمعيات المستدامة', '60%', 'تقرير التقييم', 'استمرار دعم المانح']],
+  'الاجتماعات': [['رمز المشروع', 'العنوان', 'التاريخ', 'النوع', 'الحضور', 'جدول الأعمال', 'الخلاصة', 'القرارات'], ['ACC-JZN-01', 'اجتماع الانطلاق', '2027-01-04', 'لجنة التوجيه', 'فريق المشروع وممثل المانح', 'عرض الخطة', 'اعتُمدت الخطة', 'اعتماد الخطة\nتحديد نقاط الاتصال']],
+  'تعليمات': [['التعليمات'], ['كل الأوراق بعد «المشاريع» اختيارية. احذف أي ورقة لا تحتاجها أو اتركها فارغة.'], ['عمود «الأدوات المفعلة» في ورقة المشاريع اختياري: اكتب أسماء التبويبات مفصولة بفاصلة (مثل: الخطة والمراحل، المؤشرات، الإجراءات، المخاطر والقضايا)، أو اتركه فارغاً لتفعيلها كلها.'], ['ورقة «المشاريع» إلزامية، و«المراحل» و«المهام» اختياريتان.'], ['اربط المراحل والمهام بمشروعها عن طريق «رمز المشروع» (أو اسمه إن لم يكن له رمز).'], ['اربط المهمة بمرحلتها بكتابة اسم المرحلة كما هو في ورقة «المراحل».'], ['مدير المشروع والمسؤول: اكتب البريد المسجل في النظام ليرتبط بحسابه، أو اكتب الاسم فيظهر نصاً حتى تربطه.'], ['التواريخ بصيغة 2027-01-31 أو 31/01/2027.'], ['الحالة للمشروع: نشط، متوقف، مكتمل، ملغى. وللمهمة: لم تبدأ، قيد التنفيذ، متعثرة، مكتملة.'], ['الأولوية: عالية، متوسطة، منخفضة. «معلم»: نعم أو لا.'], ['يُتجاهل أي مشروع رمزه موجود مسبقاً في النظام.'], ['احذف صفوف الأمثلة قبل الرفع.']]
 };
 async function impTemplate() {
   try {
@@ -1866,7 +1895,9 @@ function impParse(X, wb) {
     if (e < s) { warn('المشاريع', r._row, `«${name}»: تاريخ النهاية قبل البداية، فسيُتجاهل`); return; }
     const mg = impPerson(r.manager);
     if (r.manager && !mg.real) warn('المشاريع', r._row, `«${name}»: لم أجد «${r.manager}» بين المستخدمين، فستكون أنت مدير المشروع مبدئياً`);
-    const p = {name, code, managerId: mg.real ? mg.id : S.me.id, sponsor: String(r.sponsor ?? '').trim(), startDate: s, endDate: e, budget: impNum(r.budget), spent: impNum(r.spent), status: impMap(PST, r.status, 'active'), priority: impMap(PRI, r.priority, 'medium'), phase: 'init', description: String(r.description ?? '').trim(), link: String(r.link ?? '').trim(), phases: [], tasks: [], memberIds: []};
+    const tl = String(r.tools ?? '').trim(), map = TOOL_AR(), tools = tl ? tl.split(/[،,;\n]+/).map(x => map[impNorm(x)]).filter(Boolean) : null;
+    if (tl && tools && tools.length < tl.split(/[،,;\n]+/).filter(x => x.trim()).length) warn('المشاريع', r._row, `«${name}»: بعض أسماء الأدوات غير معروفة فتجاهلتها`);
+    const p = {name, code, managerId: mg.real ? mg.id : S.me.id, tools: tools && tools.length ? tools : null, extra: {}, sponsor: String(r.sponsor ?? '').trim(), startDate: s, endDate: e, budget: impNum(r.budget), spent: impNum(r.spent), status: impMap(PST, r.status, 'active'), priority: impMap(PRI, r.priority, 'medium'), phase: 'init', description: String(r.description ?? '').trim(), link: String(r.link ?? '').trim(), phases: [], tasks: [], memberIds: []};
     out.push(p); key.set(impNorm(code), p); key.set(impNorm(name), p);
   });
   const find = v => key.get(impNorm(v)) || (out.length === 1 && !String(v ?? '').trim() ? out[0] : null);
@@ -1888,10 +1919,38 @@ function impParse(X, wb) {
     if (as.miss) warn('المهام', r._row, `المهمة «${title}»: «${as.miss}» ليس مستخدماً في النظام، ${as.id ? 'فسيظهر اسمه نصاً' : 'فستبقى بلا مسؤول'}`);
     if (as.real && as.id !== p.managerId && !p.memberIds.includes(as.id)) p.memberIds.push(as.id);
     const st = impMap(TST, r.status, 'todo'), pg = st === 'done' ? 100 : clamp(impNum(r.progress) <= 1 && String(r.progress).includes('.') ? impNum(r.progress) * 100 : impNum(r.progress), 0, 100);
-    p.tasks.push({title, phaseId: phx ? phx.id : '', assigneeId: as.id, startDate: s || '', dueDate: d || s || '', status: st, progress: pg, weight: impNum(r.weight) || 1, milestone: /^(نعم|y|yes|1|true|✓|x)$/i.test(String(r.milestone ?? '').trim()), note: String(r.note ?? '').trim(), completedAt: st === 'done' ? (d || todayStr()) : null});
+    p.tasks.push({title, phaseId: phx ? phx.id : '', org: String(r.org ?? '').trim(), links: parseLinks(String(r.links ?? '').replace(/[،;]\s*/g, '\n')), assigneeId: as.id, startDate: s || '', dueDate: d || s || '', status: st, progress: pg, weight: impNum(r.weight) || 1, milestone: /^(نعم|y|yes|1|true|✓|x)$/i.test(String(r.milestone ?? '').trim()), note: String(r.note ?? '').trim(), completedAt: st === 'done' ? (d || todayStr()) : null});
+  });
+  /* بقية عناصر المشروع: كل ورقة تُربط بمشروعها برمز المشروع */
+  const person = (v, sheet, row, what) => { const x = impPerson(v); if (x.miss && x.id) warn(sheet, row, `${what}: «${x.miss}» ليس مستخدماً في النظام، فسيظهر اسمه نصاً`); return x.id; };
+  IMPX.forEach(D => {
+    const rows = impSheet(X, wb, D.sheets, D.f) || [];
+    rows.forEach(r => {
+      const main = String(r[D.key] ?? '').trim(); if (!main) return;
+      const p = find(r.project); if (!p) { warn(D.label, r._row, `«${main}»: لم أجد مشروعه «${r.project || '—'}»`); return; }
+      const d = D.build(r, {date: v => { const x = impDate(v); if (x === null) warn(D.label, r._row, `«${main}»: تاريخ غير مفهوم`); return x || ''; }, person: (v, what) => person(v, D.label, r._row, what || main), num: impNum, map: impMap, p});
+      if (d) (p.extra[D.col] = p.extra[D.col] || []).push(d);
+    });
   });
   return {projects: out, issues};
 }
+const itx = v => String(v ?? '').trim();
+const IMPX = [
+  {col: 'risks', label: 'المخاطر', sheets: ['المخاطر', 'risks'], key: 'title', f: {project: ['رمز المشروع', 'المشروع'], type: ['النوع'], title: ['الوصف', 'الخطر', 'الخطر / القضية'], probability: ['الاحتمال'], impact: ['الأثر'], status: ['الحالة'], owner: ['المسؤول'], mitigation: ['خطة المعالجة', 'المعالجة']},
+    build: (r, h) => ({type: h.map(RTYPE, r.type, 'risk'), title: itx(r.title), probability: clamp(Math.round(h.num(r.probability)) || 3, 1, 5), impact: clamp(Math.round(h.num(r.impact)) || 3, 1, 5), status: h.map(RST, r.status, 'open'), ownerId: h.person(r.owner), mitigation: itx(r.mitigation)})},
+  {col: 'actions', label: 'الإجراءات', sheets: ['الإجراءات', 'actions'], key: 'title', f: {project: ['رمز المشروع', 'المشروع'], title: ['الإجراء', 'الإجراء المطلوب'], owner: ['المسؤول'], org: ['الجهة الشريكة'], dueDate: ['الاستحقاق', 'تاريخ الاستحقاق'], source: ['المصدر'], status: ['الحالة'], note: ['ملاحظات']},
+    build: (r, h) => { const st = h.map(AST, r.status, 'open'), due = h.date(r.dueDate); return {title: itx(r.title), ownerId: h.person(r.owner), org: itx(r.org), dueDate: due || addDays(todayStr(), 7), source: itx(r.source), status: st, note: itx(r.note), completedAt: st === 'done' ? (due || todayStr()) : null}; }},
+  {col: 'indicators', label: 'المؤشرات', sheets: ['المؤشرات', 'indicators'], key: 'name', f: {project: ['رمز المشروع', 'المشروع'], code: ['الرمز'], name: ['المؤشر'], method: ['طريقة الرصد'], target: ['المستهدف', 'المستهدف الرقمي'], unit: ['الوحدة'], targetText: ['وصف المستهدف'], achieved: ['المحقق'], verification: ['وسيلة التحقق'], frequency: ['دورية المتابعة', 'الدورية']},
+    build: (r, h) => ({code: itx(r.code), name: itx(r.name), method: itx(r.method), target: h.num(r.target), unit: /نسب|%|pct/i.test(itx(r.unit)) ? 'pct' : 'n', targetText: itx(r.targetText), auto: '', achieved: h.num(r.achieved), verification: itx(r.verification), frequency: itx(r.frequency)})},
+  {col: 'wps', label: 'حزم العمل', sheets: ['حزم العمل', 'wps'], key: 'name', f: {project: ['رمز المشروع', 'المشروع'], code: ['الرمز'], name: ['حزمة العمل'], works: ['الأعمال الرئيسة', 'الأعمال الرئيسية'], output: ['المخرج الرئيس', 'المخرج'], owner: ['المسؤول'], support: ['الأدوار المساندة'], status: ['الحالة']},
+    build: (r, h) => ({code: itx(r.code), name: itx(r.name), works: itx(r.works), output: itx(r.output), ownerId: h.person(r.owner), support: itx(r.support), status: h.map(WPST, r.status, 'todo')})},
+  {col: 'deliverables', label: 'جدول التقارير', sheets: ['جدول التقارير', 'التقارير المطلوبة', 'deliverables'], key: 'title', f: {project: ['رمز المشروع', 'المشروع'], num: ['الرقم'], title: ['التقرير'], due: ['موعد التسليم'], period: ['الفترة المغطاة'], status: ['الحالة'], link: ['رابط الملف'], notes: ['ملاحظات']},
+    build: (r, h) => { const due = h.date(r.due); return due ? {num: itx(r.num), title: itx(r.title), due, period: itx(r.period), status: h.map(DST, r.status, 'todo'), link: itx(r.link), notes: itx(r.notes)} : null; }},
+  {col: 'logframe', label: 'الإطار المنطقي', sheets: ['الإطار المنطقي', 'logframe'], key: 'change', f: {project: ['رمز المشروع', 'المشروع'], kind: ['النوع'], order: ['الترتيب'], level: ['المستوى', 'المستوى أو رمز المخرج'], change: ['الوصف', 'وصف التغيير / المخرج'], indicator: ['مؤشر التحقق', 'مؤشر التحقق / الأنشطة الرئيسية'], target: ['المستهدف'], verification: ['وسيلة التحقق'], assumptions: ['الافتراضات']},
+    build: (r, h) => ({kind: /مخرج|output/i.test(itx(r.kind)) ? 'output' : 'level', order: h.num(r.order), level: itx(r.level) || '—', change: itx(r.change), indicator: itx(r.indicator), target: itx(r.target), verification: itx(r.verification), assumptions: itx(r.assumptions)})},
+  {col: 'meetings', label: 'الاجتماعات', sheets: ['الاجتماعات', 'meetings'], key: 'title', f: {project: ['رمز المشروع', 'المشروع'], title: ['العنوان', 'عنوان الاجتماع'], date: ['التاريخ'], type: ['النوع'], attendees: ['الحضور'], agenda: ['جدول الأعمال'], summary: ['الخلاصة'], decisions: ['القرارات']},
+    build: (r, h) => ({title: itx(r.title), date: h.date(r.date) || todayStr(), type: h.map(MTYPE, r.type, 'team'), attendees: itx(r.attendees), agenda: itx(r.agenda), summary: itx(r.summary), decisions: itx(r.decisions)})}
+];
 const projCount = n => n === 1 ? 'المشروع' : n === 2 ? 'المشروعين' : n <= 10 ? n + ' مشاريع' : n + ' مشروعاً';
 async function importProjects() {
   openModal(`<h3>استيراد مشاريع من Excel</h3>
@@ -1914,7 +1973,8 @@ async function importProjects() {
       parsed = impParse(X, wb);
     } catch (e) { console.error(e); pv.innerHTML = `<p class="c-red">تعذّرت قراءة الملف. تأكد أنه ملف Excel سليم.</p>`; return; }
     const ps = parsed.projects, nT = ps.reduce((a, p) => a + p.tasks.length, 0), nP = ps.reduce((a, p) => a + p.phases.length, 0);
-    pv.innerHTML = `<div class="imp-sum"><span><b>${ps.length}</b> مشروع</span><span><b>${nP}</b> مرحلة</span><span><b>${nT}</b> مهمة</span></div>
+    const ex = IMPX.map(D => [D.label, ps.reduce((a, p) => a + ((p.extra || {})[D.col] || []).length, 0)]).filter(x => x[1]);
+    pv.innerHTML = `<div class="imp-sum"><span><b>${ps.length}</b> مشروع</span><span><b>${nP}</b> مرحلة</span><span><b>${nT}</b> مهمة</span>${ex.map(([l, n]) => `<span><b>${n}</b> ${esc(l)}</span>`).join('')}</div>
     ${ps.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المشروع</th><th>المدير</th><th>الفترة</th><th>المراحل</th><th>المهام</th><th>الحالة</th></tr></thead><tbody>${ps.map(p => `<tr><td><b>${esc(p.name)}</b>${p.code ? `<br><small class="muted">${esc(p.code)}</small>` : ''}</td><td>${esc(userName(p.managerId))}</td><td class="n">${fmtD(p.startDate)} –<br>${fmtD(p.endDate)}</td><td class="n">${p.phases.length}</td><td class="n">${p.tasks.length}</td><td>${esc(PST[p.status])}</td></tr>`).join('')}</tbody></table></div>` : '<p class="c-red">لم أجد مشاريع جديدة صالحة للإضافة في الملف.</p>'}
     ${parsed.issues.length ? `<details class="imp-iss"${ps.length ? '' : ' open'}><summary>${icon('info', 'sm')}ملاحظات على الملف (${parsed.issues.length})</summary><ul>${parsed.issues.map(x => `<li><small class="muted">ورقة ${esc(x.sheet)} · صف ${x.row}</small> ${esc(x.t)}</li>`).join('')}</ul></details>` : ''}`;
     const go = $('#imp-go'); go.disabled = !ps.length; go.textContent = ps.length ? `إضافة ${projCount(ps.length)}` : 'إضافة المشاريع';
@@ -1925,15 +1985,16 @@ async function importProjects() {
     closeModal();
     const ok = await run(async () => {
       for (const p of ps) {
-        const {tasks, ...rec} = p;
+        const {tasks, extra, ...rec} = p;
         const id = await B().add('projects', {...rec, regOpen: false, createdAt: nowISO(), createdBy: S.me.id});
         first = first || id;
-        const acc = projAccess(rec);
-        for (const t of tasks) await B().add('tasks', {...t, projectId: id, access: acc, createdAt: nowISO(), createdBy: S.me.id});
+        const acc = projAccess(rec), stamp = {projectId: id, access: acc, createdAt: nowISO(), createdBy: S.me.id};
+        for (const t of tasks) await B().add('tasks', {...t, ...stamp});
+        for (const [col, list] of Object.entries(extra || {})) for (const x of list) await B().add(col, {...x, ...stamp});
         try { await publishPublic({...rec, id}); } catch (e) { console.warn('public', e); }
         done++;
       }
-    }, `أُضيف ${projCount(ps.length)} ${ps.length === 1 ? 'بمراحله ومهامه' : 'بمراحلها ومهامها'}`);
+    }, `أُضيف ${projCount(ps.length)} ${ps.length === 1 ? 'بكل عناصره' : 'بكل عناصرها'}`);
     if (!ok && done) toast(`أُضيف ${done} من ${ps.length} قبل حدوث الخطأ`, 'err');
     if (ok && first) go(ps.length === 1 ? 'project-' + first : 'projects');
   };
@@ -3022,6 +3083,7 @@ const ACT = {
   'trash-restore': async d => { if (await run(() => restoreTrash(d.id), 'استُعيد العنصر إلى مكانه')) render(); },
   'trash-purge': async d => { const t = S.data.trash.find(x => x.id === d.id); if (t && await confirmBox(`حذف «${t.title}» نهائياً؟ لا يمكن استعادته بعد ذلك.`, 'حذف نهائي')) run(() => B().remove('trash', t.id), 'حُذف نهائياً'); },
   'act-profile': d => activityProfile(d.id),
+  'proj-tools': d => { const p = proj(d.id); if (p && isPMO()) projTools(p); },
   'theme-new': () => themeForm(),
   'theme-edit': d => themeForm(S.data.themes.find(x => x.id === d.id)),
   'theme-del': d => { const t = S.data.themes.find(x => x.id === d.id); if (t) trashFlow('themes', t.id, 'ثيم ' + t.name); },

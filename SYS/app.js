@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.10.1';
+const APP_VERSION = '1.11.0';
 const CHANGELOG = [
+  {v: '1.11.0', d: '2026-12-19', items: ['ثيم المشروع (لمدير مكتب المشاريع): زر «ثيم المشروع» داخل كل مشروع يطبّق ثيماً على المشروع كاملاً، فيظهر تلقائياً على رابط التسجيل وللجمعيات المسجلة ولمدير المشروع والمديرين المشاركين', 'تعديل الثيم يُحدِّث كل المشاريع التي تستخدمه، وصفحة الثيمات تعرض المشاريع المرتبطة بكل ثيم']},
   {v: '1.10.1', d: '2026-12-19', items: ['نموذج تسجيل الجمعيات يحفظ ما كُتب تلقائياً على الجهاز، ويستعيده عند العودة للصفحة، ويُمسح بعد الإرسال']},
   {v: '1.10.0', d: '2026-12-19', items: ['بطاقة تفاصيل لكل مهمة تُفتح بالضغط عليها، وفيها تغيير الحالة والتعديل والتذكير والفتح في المشروع والحذف', 'الضغط على يوم في التقويم يعرض بنوده في لوحة كبيرة، والضغط على البند ينقلك إليه مباشرة ويفتح بطاقة المهمة', 'المهام تظهر في التقويم بلون خاص', 'أداة «التقويم» داخل كل مشروع، ويمكن تفعيلها أو إخفاؤها من «تخصيص الأدوات»', 'بطاقة ترحيب عند الدخول بلوحة مصغرة: المشاريع والمهام والمتأخرات والتنبيهات والاستحقاقات القريبة']},
   {v: '1.9.0', d: '2026-12-17', items: ['مؤشر اتصال بجانب كل اسم في تبويب المستخدمين: دائرة خضراء لمن يستخدم المنصة الآن وحمراء لغير المتصل، مع وقت آخر ظهور عند الوقوف عليها']},
@@ -325,7 +326,7 @@ const Demo = {
     if (S.data.users.some(u => (u.email || '').toLowerCase() === email)) { const u = S.data.users.find(x => (x.email || '').toLowerCase() === email); Object.assign(u, {role: inv.role, org: inv.org, orgRef: inv.orgRef, projectId: inv.projectId}); this.save(); return false; }
     S.data.users.push({id: uid(), name: inv.name, email, phone: inv.phone || '', role: inv.role, org: inv.org, orgRef: inv.orgRef, projectId: inv.projectId, createdAt: nowISO()}); this.save(); return true;
   },
-  async publicInfo(pid) { const p = proj(pid); return p ? {title: p.name, open: !!p.regOpen} : null; },
+  async publicInfo(pid) { const p = proj(pid); return p ? {title: p.name, open: !!p.regOpen, theme: p.theme || null} : null; },
   async batchEach(ops) { await this.batch(ops); return {fail: 0}; },
   async batch(ops) { ops.forEach(({col, id, patch}) => { const o = S.data[col].find(x => x.id === id); if (o) Object.assign(o, clean(patch)); }); this.save(); render(); },
   async loginAs(id) { S.ui = {ptab: 'overview'}; S.me = S.data.users.find(u => u.id === id) || null; try { localStorage.setItem(DKEY + '-me', id); } catch (e) {} go('dashboard'); render(); },
@@ -694,6 +695,7 @@ function btnIcon(act) {
   if (act === 'trash-purge') return 'trash';
   if (act === 'new-report') return 'report';
   if (act === 'proj-tools') return 'layers';
+  if (act === 'proj-theme') return '';
   if (/^(add-|new-)/.test(act)) return 'plus';
   if (/^(edit-|my-profile)/.test(act)) return act === 'my-profile' ? 'user' : 'edit';
   if (/^del-/.test(act)) return 'trash';
@@ -778,7 +780,7 @@ function render() {
   MC.clear();
   if (!S.ready) { app.innerHTML = SKEL; return; }
   const r = route();
-  if (r.v === 'register') { app.innerHTML = registerView(r.id); regRestore(r.id); return; }
+  if (r.v === 'register') { app.innerHTML = registerView(r.id); regRestore(r.id); const pt = S.pub[r.id] && S.pub[r.id].theme, k = pt ? 'reg:' + pt.id + (pt.updatedAt || '') : 'reg:'; if (themeKey !== k) { themeKey = k; setVars(pt ? themeVars(pt) : null); } return; }
   if (!S.me) { app.innerHTML = loginView(); return; }
   if (role() === 'disabled') { app.innerHTML = disabledView(); return; }
   if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(role())) { app.innerHTML = pendingView(); return; }
@@ -873,13 +875,43 @@ function activeTheme() {
   const th = S.data.themes || [];
   if (isPMO() && S.ui.previewTheme) return th.find(t => t.id === S.ui.previewTheme) || null;
   if (!S.me || isPMO()) return null;
-  return th.find(t => (t.users || []).includes(S.me.id)) || (myOrg() ? th.find(t => (t.orgs || []).includes(myOrg())) : null) || null;
+  return th.find(t => (t.users || []).includes(S.me.id)) || (myOrg() ? th.find(t => (t.orgs || []).includes(myOrg())) : null) || projTheme();
+}
+/* ثيم المشروع: يُنسخ في وثيقة المشروع ليقرأه مديروه والجمعيات المسجلة فيه، وفي الصفحة العامة لرابط التسجيل */
+const themeSnap = t => t ? {id: t.id, name: t.name, logo: t.logo || '', logoMode: logoMode(t), side: t.side, accent: t.accent, updatedAt: t.updatedAt || ''} : null;
+function projTheme() {
+  if (!S.me || isPMO()) return null;
+  if (role() === 'assoc') return (proj(S.me.projectId) || {}).theme || null;
+  if (!['pm', 'member'].includes(role())) return null;
+  const mine = S.data.projects.filter(p => p.theme && (p.managerId === S.me.id || coMgr(p).includes(S.me.id)));
+  if (!mine.length) return null;
+  const r = route(), cur = r.v === 'project' && mine.find(p => p.id === r.id);
+  return (cur || mine.sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))[0]).theme;
+}
+async function projThemeForm(p) {
+  const th = S.data.themes.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar')), cur = p.themeId || '';
+  openModal(`<h3>ثيم المشروع</h3><p class="muted">يظهر الثيم تلقائياً لمدير المشروع والمديرين المشاركين، وللجمعيات المسجلة في المشروع، وعلى رابط نموذج التسجيل. ثيمك أنت لا يتغير.</p>
+  <div class="pth-list" role="radiogroup" aria-label="ثيم المشروع">
+  <label class="pth${cur ? '' : ' on'}"><input type="radio" name="pth" value=""${cur ? '' : ' checked'}><span class="pth-sw" style="--ts:#17345e;--ta:#b19452"><i></i><i></i></span><b>الثيم الافتراضي للمنصة</b></label>
+  ${th.map(t => { const v = themeVars(t); return `<label class="pth${cur === t.id ? ' on' : ''}"><input type="radio" name="pth" value="${esc(t.id)}"${cur === t.id ? ' checked' : ''}><span class="pth-sw" style="--ts:${v['--side']};--ta:${v['--gold']}"><i></i><i></i></span>${t.logo ? `<img src="${esc(t.logo)}" alt="">` : ''}<b>${esc(t.name)}</b></label>`; }).join('')}
+  </div>${th.length ? '' : '<p class="muted">لا توجد ثيمات بعد.</p>'}
+  <div class="mact"><button class="btn pri" id="pth-save">حفظ</button><button class="btn" data-act="theme-new">ثيم جديد</button><button class="btn" data-close>إلغاء</button></div>`);
+  $$('#modal-root [name="pth"]').forEach(r => r.onchange = () => $$('#modal-root .pth').forEach(l => l.classList.toggle('on', l.contains(r) && r.checked)));
+  $('#pth-save').onclick = async () => {
+    const id = ($('#modal-root [name="pth"]:checked') || {}).value || '', t = th.find(x => x.id === id);
+    closeModal();
+    await run(async () => { const patch = {themeId: id || null, theme: themeSnap(t), updatedAt: nowISO()}; await B().update('projects', p.id, patch); await publishPublic({...p, ...patch}); }, t ? `طُبّق ثيم «${t.name}» على المشروع` : 'عاد المشروع إلى الثيم الافتراضي');
+  };
+}
+/* عند تعديل ثيم: تُحدَّث نسخته في كل مشروع يستخدمه */
+async function syncProjThemes(t) {
+  for (const p of S.data.projects.filter(x => x.themeId === t.id)) { const patch = {theme: themeSnap(t), updatedAt: nowISO()}; await B().update('projects', p.id, patch); await publishPublic({...p, ...patch}); }
 }
 /* يُحفظ ثيم المستخدم في المتصفح ليُطبَّق فوراً عند الفتح التالي، قبل وصول البيانات من Firebase */
 const TCACHE_K = 'pmo-theme';
 const tCache = () => { try { return JSON.parse(localStorage.getItem(TCACHE_K) || 'null'); } catch (e) { return null; } };
 const tCacheSet = v => { try { if (v) localStorage.setItem(TCACHE_K, JSON.stringify(v)); else localStorage.removeItem(TCACHE_K); } catch (e) { /* مساحة المتصفح ممتلئة: نكتفي بعدم الحفظ */ } };
-const cachedFor = () => { const c = tCache(); return c && S.me && c.uid === S.me.id && !S.loaded.has('themes') && !isPMO() ? c : null; };
+const cachedFor = () => { const c = tCache(); return c && S.me && c.uid === S.me.id && !(S.loaded.has('themes') && S.loaded.has('projects')) && !isPMO() ? c : null; };
 let themeKey = null;
 function setVars(vars) {
   const st = document.documentElement.style;
@@ -888,12 +920,12 @@ function setVars(vars) {
   const mt = $('meta[name="theme-color"]'); if (mt) mt.content = vars ? vars['--side'] : '#17345e';
 }
 function applyTheme() {
-  if (!S.me) return;
+  if (!S.me) { if (themeKey && String(themeKey).startsWith('reg:') && route().v !== 'register') { themeKey = null; setVars(null); } return; }
   const c = cachedFor();
   if (c) { if (themeKey !== 'c:' + c.id) { themeKey = 'c:' + c.id; setVars(c.vars); } return; }
   const t = activeTheme(), k = t ? t.id + (t.updatedAt || '') : '';
   if (k !== themeKey) { themeKey = k; setVars(t ? themeVars(t) : null); }
-  if (isPMO() || !S.loaded.has('themes')) return;
+  if (isPMO() || !S.loaded.has('themes') || !S.loaded.has('projects')) return;
   if (!t) { if (tCache()) tCacheSet(null); return; }
   const logo = !t.logo ? '' : logoMode(t) === 'white' ? lightNow(t.logo) : t.logo, prev = tCache();
   if (t.logo && !logo) return;
@@ -959,8 +991,8 @@ async function fileToLogo(f) {
 }
 function themesView() {
   const th = S.data.themes.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
-  const who = t => [...(t.orgs || []).map(o => `<span class="tag">${icon('building', 'sm')}${esc(o)}</span>`), ...(t.users || []).map(u => `<span class="tag">${esc(userName(u))}</span>`)].join('') || '<span class="muted">غير مرتبط بأحد بعد</span>';
-  return `<div class="head"><div><h1>الثيمات</h1><p>ثيم خاص بجهة أو مستخدمين محددين: شعارها وألوانها تظهر لهم فقط. ثيمك أنت لا يتغير.</p></div><div class="tools"><button class="btn pri" data-act="theme-new">ثيم جديد</button></div></div>
+  const who = t => [...S.data.projects.filter(p => p.themeId === t.id).map(p => `<span class="tag gold">${icon('folder', 'sm')}مشروع: ${esc(p.name)}</span>`), ...(t.orgs || []).map(o => `<span class="tag">${icon('building', 'sm')}${esc(o)}</span>`), ...(t.users || []).map(u => `<span class="tag">${esc(userName(u))}</span>`)].join('') || '<span class="muted">غير مرتبط بأحد بعد</span>';
+  return `<div class="head"><div><h1>الثيمات</h1><p>ثيم خاص بجهة أو مستخدمين محددين أو بمشروع كامل (من زر «ثيم المشروع» داخل المشروع): شعاره وألوانه تظهر لهم فقط. ثيمك أنت لا يتغير.</p></div><div class="tools"><button class="btn pri" data-act="theme-new">ثيم جديد</button></div></div>
   ${S.ui.previewTheme ? `<div class="banner">${icon('eye', 'sm')}تعاين الآن ثيم «${esc((th.find(t => t.id === S.ui.previewTheme) || {}).name || '')}» كما يراه أصحابه. <button class="btn sm" data-act="theme-preview" data-id="${esc(S.ui.previewTheme)}">إنهاء المعاينة</button></div>` : ''}
   ${th.length ? `<div class="th-grid">${th.map(t => { const v = themeVars(t); return `<section class="panel th-card"><div class="th-prev" style="--ts:${v['--side']};--ta:${v['--gold']}"><div class="th-side">${t.logo ? `<div class="${logoMode(t) === 'card' ? 'th-lc' : 'th-lp'}"><img src="${esc(logoMode(t) === 'white' ? lightNow(t.logo) || t.logo : t.logo)}" alt=""></div>` : ''}<i></i><i class="on"></i><i></i></div><div class="th-main"><b></b><span></span><span></span><em></em></div></div>
     <h3>${esc(t.name)}</h3><div class="th-sw"><span style="background:${v['--side']}" title="لون القائمة"></span><span style="background:${v['--gold']}" title="لون التمييز"></span><code dir="ltr">${esc(t.side)} · ${esc(t.accent)}</code></div>
@@ -1003,7 +1035,7 @@ async function themeForm(t) {
     const taken = S.data.themes.filter(x => !t || x.id !== t.id).flatMap(x => [...(x.users || []).filter(u => rec.users.includes(u)).map(u => userName(u)), ...(x.orgs || []).filter(o => rec.orgs.includes(o))]);
     if (taken.length && !await confirmBox(`مرتبط بثيم آخر أيضاً: ${[...new Set(taken)].join('، ')}. سيظهر لهم أول ثيم يطابقهم. متابعة؟`)) return;
     closeModal();
-    await run(() => t ? B().update('themes', t.id, rec) : B().add('themes', {...rec, createdAt: nowISO(), createdBy: S.me.id}), t ? 'حُفظ الثيم' : 'أُنشئ الثيم');
+    await run(async () => { if (t) { await B().update('themes', t.id, rec); await syncProjThemes({...t, ...rec}); } else await B().add('themes', {...rec, createdAt: nowISO(), createdBy: S.me.id}); }, t ? 'حُفظ الثيم' : 'أُنشئ الثيم');
   };
 }
 
@@ -1551,7 +1583,7 @@ function projectView(id) {
     indOk.length ? `<div class="kpi has-ic">${icon('target','kico')}<small>مؤشرات بلغت المستهدف</small><b>${indOk.filter(i => indPct(i) >= 100).length}</b><span>من ${indOk.length} مؤشراً رقمياً</span></div>` : ''
   ].filter(Boolean).join('');
   return `<div class="head"><div><p><a href="#projects">المشاريع</a> / ${esc(p.code || '')}</p><h1>${esc(p.name)}</h1><p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${ragPill(m.rag)} ${statusTag(PST, p.status)} <span class="tag">مدير المشروع: ${esc(userName(p.managerId))}${coMgr(p).length ? ` · مشاركون: ${coMgr(p).map(id => esc(userName(id))).join('، ')}` : ''}</span> <span class="tag">${fmtD(p.startDate)} – ${fmtD(p.endDate)}</span></p></div>
-  <div class="tools">${p.link ? `<a class="btn" href="${esc(p.link)}" target="_blank" rel="noopener">مجلد المستندات</a>` : ''}${isPMO() ? `<button class="btn" data-act="proj-tools" data-id="${esc(p.id)}">تخصيص الأدوات</button>` : ''}${can ? `<button class="btn" data-act="new-report" data-id="${esc(p.id)}" data-type="weekly">مسودة التقرير الأسبوعي</button><button class="btn" data-act="edit-project" data-id="${esc(p.id)}">تعديل المشروع</button>` : ''}${isPMO() ? `<button class="btn del" data-act="del-project" data-id="${esc(p.id)}">حذف</button>` : ''}</div></div>
+  <div class="tools">${p.link ? `<a class="btn" href="${esc(p.link)}" target="_blank" rel="noopener">مجلد المستندات</a>` : ''}${isPMO() ? `<button class="btn" data-act="proj-theme" data-id="${esc(p.id)}">${icon('palette', 'sm')}ثيم المشروع${p.theme ? `<span class="pth-dot" style="background:${esc(themeVars(p.theme)['--gold'])}" title="${esc(p.theme.name)}"></span>` : ''}</button><button class="btn" data-act="proj-tools" data-id="${esc(p.id)}">تخصيص الأدوات</button>` : ''}${can ? `<button class="btn" data-act="new-report" data-id="${esc(p.id)}" data-type="weekly">مسودة التقرير الأسبوعي</button><button class="btn" data-act="edit-project" data-id="${esc(p.id)}">تعديل المشروع</button>` : ''}${isPMO() ? `<button class="btn del" data-act="del-project" data-id="${esc(p.id)}">حذف</button>` : ''}</div></div>
   <div class="kpis pk">${tiles}</div>
   <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="ptab" data-id="${k}">${icon(PTABI[k])}<span>${l}</span></button>`).join('')}</div>
   ${(T[tab] || projOverview)(p, m, can)}`;
@@ -2238,7 +2270,9 @@ function registerView(pid) {
     S.pub[pid] = null;
     Promise.resolve(B().publicInfo(pid)).then(x => { S.pub[pid] = x || false; render(); }).catch(() => { S.pub[pid] = false; render(); });
   }
-  const art = `<div class="art">${LOGO_L ? `<img class="logo-plain big" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : ''}<h1>${esc(info && info.title || 'التسجيل')}</h1><p>نموذج تسجيل الجمعيات. تُراجع الطلبات وفق شروط الأهلية ومعايير القبول، ويُبلَّغ الممثل بالنتيجة.</p></div>`;
+  const pt = info && info.theme;
+  const rlogo = pt && pt.logo ? (logoMode(pt) === 'white' ? lightNow(pt.logo) : pt.logo) : '';
+  const art = `<div class="art">${pt && pt.logo ? (logoMode(pt) === 'card' ? `<div class="logocard th big"><img src="${esc(pt.logo)}" alt="${esc(pt.name)}"></div>` : rlogo ? `<img class="logo-plain big" src="${esc(rlogo)}" alt="${esc(pt.name)}">` : '') : LOGO_L ? `<img class="logo-plain big" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : ''}<h1>${esc(info && info.title || 'التسجيل')}</h1><p>نموذج تسجيل الجمعيات. تُراجع الطلبات وفق شروط الأهلية ومعايير القبول، ويُبلَّغ الممثل بالنتيجة.</p></div>`;
   let body;
   if (!info) body = info === false ? '<h2>التسجيل غير متاح</h2><p class="muted">الرابط غير صحيح أو أُغلق التسجيل.</p>' : '<p class="muted">جارٍ التحميل…</p>';
   else if (!info.open) body = '<h2>أُغلق التسجيل</h2><p class="muted">شكراً لاهتمامكم، انتهت فترة التسجيل.</p>';
@@ -2327,7 +2361,7 @@ async function inviteOrg(orgId, auto) {
 const orgAccount = o => S.data.users.find(u => u.orgRef === o.id) || null;
 
 function publicData(p) {
-  return {title: p.name, open: !!p.regOpen, phases: (p.phases || []).map(ph => ({name: ph.name, start: ph.start, end: ph.end})),
+  return {title: p.name, open: !!p.regOpen, theme: p.theme || null, phases: (p.phases || []).map(ph => ({name: ph.name, start: ph.start, end: ph.end})),
     schedule: eventsOf(p.id).map(e => ({id: e.id, title: e.title, type: e.type, date: e.date, status: e.status, minStage: e.minStage || 'accepted', presenter: e.presenter || '', phaseId: e.phaseId || ''})).sort((a, b) => String(a.date).localeCompare(String(b.date)))};
 }
 async function publishPublic(p) { try { await B().set('public', p.id, {...publicData(proj(p.id) ? {...proj(p.id), ...p} : p), updatedAt: nowISO()}); } catch (e) { console.warn('public', e); } }
@@ -3311,6 +3345,7 @@ const ACT = {
   'trash-purge': async d => { const t = S.data.trash.find(x => x.id === d.id); if (t && await confirmBox(`حذف «${t.title}» نهائياً؟ لا يمكن استعادته بعد ذلك.`, 'حذف نهائي')) run(() => B().remove('trash', t.id), 'حُذف نهائياً'); },
   'act-profile': d => activityProfile(d.id),
   'proj-tools': d => { const p = proj(d.id); if (p && isPMO()) projTools(p); },
+  'proj-theme': d => { const p = proj(d.id); if (p && isPMO()) projThemeForm(p); },
   'theme-new': () => themeForm(),
   'theme-edit': d => themeForm(S.data.themes.find(x => x.id === d.id)),
   'theme-del': d => { const t = S.data.themes.find(x => x.id === d.id); if (t) trashFlow('themes', t.id, 'ثيم ' + t.name); },

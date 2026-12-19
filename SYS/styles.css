@@ -778,3 +778,15 @@ tr.tk-row:hover td{background:light-dark(#f7f9fc,#152238)}
 .wl-foot label input{width:18px;height:18px;min-height:0;padding:0;margin:0;flex:none;accent-color:var(--side)}
 .wl-foot label{flex-direction:row;white-space:nowrap}
 .reg-saved{font-size:12.5px;margin:8px 0 0;min-height:1.2em}.reg-saved .linkbtn{font-size:12.5px}
+
+/* ثيم المشروع */
+.pth-list{display:flex;flex-direction:column;gap:8px;margin:12px 0;max-height:52vh;overflow:auto}
+.pth{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;background:var(--panel)}
+.pth:hover{border-color:var(--gold)}
+.pth.on{border-color:var(--side);box-shadow:0 0 0 3px var(--goldsoft,#f4efe4)}
+.pth input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--side)}
+.pth img{height:30px;max-width:90px;object-fit:contain}
+.pth-sw{display:inline-flex;border-radius:8px;overflow:hidden;flex:none;box-shadow:0 0 0 1px var(--line)}
+.pth-sw i{width:22px;height:26px;background:var(--ts)}.pth-sw i+i{background:var(--ta)}
+.pth-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-start:6px;vertical-align:middle;box-shadow:0 0 0 2px var(--panel,#fff)}
+.logocard.big{padding:14px 20px;display:inline-block}.logocard.big img{max-height:70px}

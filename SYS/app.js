@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.11.0';
+const APP_VERSION = '1.11.1';
 const CHANGELOG = [
+  {v: '1.11.1', d: '2026-12-19', items: ['طلب تسليم من الجمعيات: خيار «كل الجمعيات في المشروع» لإرسال تسليم عام لجميع الجمعيات دفعة واحدة، مع تأكيد قبل الإرسال']},
   {v: '1.11.0', d: '2026-12-19', items: ['ثيم المشروع (لمدير مكتب المشاريع): زر «ثيم المشروع» داخل كل مشروع يطبّق ثيماً على المشروع كاملاً، فيظهر تلقائياً على رابط التسجيل وللجمعيات المسجلة ولمدير المشروع والمديرين المشاركين', 'تعديل الثيم يُحدِّث كل المشاريع التي تستخدمه، وصفحة الثيمات تعرض المشاريع المرتبطة بكل ثيم']},
   {v: '1.10.1', d: '2026-12-19', items: ['نموذج تسجيل الجمعيات يحفظ ما كُتب تلقائياً على الجهاز، ويستعيده عند العودة للصفحة، ويُمسح بعد الإرسال']},
   {v: '1.10.0', d: '2026-12-19', items: ['بطاقة تفاصيل لكل مهمة تُفتح بالضغط عليها، وفيها تغيير الحالة والتعديل والتذكير والفتح في المشروع والحذف', 'الضغط على يوم في التقويم يعرض بنوده في لوحة كبيرة، والضغط على البند ينقلك إليه مباشرة ويفتح بطاقة المهمة', 'المهام تظهر في التقويم بلون خاص', 'أداة «التقويم» داخل كل مشروع، ويمكن تفعيلها أو إخفاؤها من «تخصيص الأدوات»', 'بطاقة ترحيب عند الدخول بلوحة مصغرة: المشاريع والمهام والمتأخرات والتنبيهات والاستحقاقات القريبة']},
@@ -2898,14 +2899,16 @@ async function saveRequest(q, pid, org) {
 }
 async function bulkRequest(pid) {
   const p = proj(pid); if (!p) return;
-  const v = await formModal({title: 'طلب تسليم من الجمعيات', submit: 'إرسال الطلب', values: {stage: 'enablement', due: addDays(todayStr(), 7)}, fields: [
-    {k: 'stage', label: 'الجمعيات في مرحلة', type: 'select', options: ORDER.map(st => [st, OST[st] + ' (' + orgsOf(pid).filter(o => o.stage === st).length + ')'])},
+  const active = orgsOf(pid).filter(o => o.stage !== 'excluded');
+  const v = await formModal({title: 'طلب تسليم من الجمعيات', submit: 'إرسال الطلب', values: {stage: 'all', due: addDays(todayStr(), 7)}, fields: [
+    {k: 'stage', label: 'يُرسل إلى', type: 'select', options: [['all', 'كل الجمعيات في المشروع (' + active.length + ')'], ...ORDER.map(st => [st, 'الجمعيات في مرحلة: ' + OST[st] + ' (' + orgsOf(pid).filter(o => o.stage === st).length + ')'])], hint: 'خيار «كل الجمعيات» يشمل جميع المراحل ما عدا المستبعدة والمنسحبة'},
     {k: 'due', label: 'موعد التسليم', type: 'date', req: true},
     {k: 'title', label: 'المطلوب', req: true, wide: true, hint: 'مثال: نموذج 1 — سجل المنافسات، أو نموذج 2 و3 — حصر الخدمات'},
     {k: 'details', label: 'التفاصيل والمواصفات', type: 'textarea', wide: true}]});
   if (!v) return;
-  const list = orgsOf(pid).filter(o => o.stage === v.stage);
-  if (!list.length) { toast('لا توجد جمعيات في هذه المرحلة', 'err'); return; }
+  const list = v.stage === 'all' ? active : orgsOf(pid).filter(o => o.stage === v.stage);
+  if (!list.length) { toast(v.stage === 'all' ? 'لا توجد جمعيات في المشروع بعد' : 'لا توجد جمعيات في هذه المرحلة', 'err'); return; }
+  if (list.length > 1 && !await confirmBox(`سيُرسل الطلب «${v.title}» إلى ${list.length} جمعية، ويظهر في بوابة كل منها. متابعة؟`)) return;
   await run(async () => { for (const o of list) await B().add('requests', {org: o.name.trim(), due: v.due, title: v.title, details: v.details, status: 'open', projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id}); }, `أُرسل الطلب إلى ${list.length} جمعية`);
 }
 function orgDeliveries(o, p) {

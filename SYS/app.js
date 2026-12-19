@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.10.1';
 const CHANGELOG = [
+  {v: '1.10.1', d: '2026-12-19', items: ['نموذج تسجيل الجمعيات يحفظ ما كُتب تلقائياً على الجهاز، ويستعيده عند العودة للصفحة، ويُمسح بعد الإرسال']},
   {v: '1.10.0', d: '2026-12-19', items: ['بطاقة تفاصيل لكل مهمة تُفتح بالضغط عليها، وفيها تغيير الحالة والتعديل والتذكير والفتح في المشروع والحذف', 'الضغط على يوم في التقويم يعرض بنوده في لوحة كبيرة، والضغط على البند ينقلك إليه مباشرة ويفتح بطاقة المهمة', 'المهام تظهر في التقويم بلون خاص', 'أداة «التقويم» داخل كل مشروع، ويمكن تفعيلها أو إخفاؤها من «تخصيص الأدوات»', 'بطاقة ترحيب عند الدخول بلوحة مصغرة: المشاريع والمهام والمتأخرات والتنبيهات والاستحقاقات القريبة']},
   {v: '1.9.0', d: '2026-12-17', items: ['مؤشر اتصال بجانب كل اسم في تبويب المستخدمين: دائرة خضراء لمن يستخدم المنصة الآن وحمراء لغير المتصل، مع وقت آخر ظهور عند الوقوف عليها']},
   {v: '1.8.2', d: '2026-12-17', items: ['خانة «الدور في المشروع» أصبحت قائمة تعرض كل الأدوار دائماً، مع خيار «دور آخر…» لكتابة دور جديد']},
@@ -777,7 +778,7 @@ function render() {
   MC.clear();
   if (!S.ready) { app.innerHTML = SKEL; return; }
   const r = route();
-  if (r.v === 'register') { app.innerHTML = registerView(r.id); return; }
+  if (r.v === 'register') { app.innerHTML = registerView(r.id); regRestore(r.id); return; }
   if (!S.me) { app.innerHTML = loginView(); return; }
   if (role() === 'disabled') { app.innerHTML = disabledView(); return; }
   if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(role())) { app.innerHTML = pendingView(); return; }
@@ -2252,8 +2253,25 @@ function registerView(pid) {
     <label class="muted">البريد الإلكتروني *<input id="r-email" type="email" required dir="ltr" maxlength="120" autocomplete="email"></label>
     <label class="muted">ملاحظات<textarea id="r-notes" maxlength="1000"></textarea></label>
     <label class="ck"><input type="checkbox" id="r-ok"> أقر بصحة البيانات وموافقة الجمعية على المشاركة</label>
-    <p class="err" id="r-err"></p><button class="btn pri" type="submit">إرسال الطلب</button></form>`;
+    <p class="err" id="r-err"></p><button class="btn pri" type="submit">إرسال الطلب</button><p class="muted reg-saved" id="r-saved" aria-live="polite"></p></form>`;
   return `<div class="login">${art}<div class="form"><div class="lbox">${body}</div></div></div>`;
+}
+/* مسودة نموذج التسجيل: تُحفظ على جهاز المستخدم أثناء الكتابة وتُستعاد عند العودة للصفحة */
+const REG_F = ['name', 'field', 'city', 'regNo', 'contactName', 'phone', 'email', 'notes', 'ok'];
+const regKey = pid => 'pmo-reg-draft-' + pid;
+function regSave(f) {
+  const d = {}; let any = false;
+  REG_F.forEach(k => { const el = $('#r-' + k); if (!el) return; d[k] = el.type === 'checkbox' ? el.checked : el.value; if (d[k] && k !== 'ok') any = true; });
+  try { if (any) localStorage.setItem(regKey(f.dataset.pid), JSON.stringify({...d, at: Date.now()})); else localStorage.removeItem(regKey(f.dataset.pid)); } catch (e) {}
+  const n = $('#r-saved'); if (n) n.textContent = any ? 'حُفظت المسودة تلقائياً على هذا الجهاز' : '';
+}
+function regRestore(pid) {
+  const f = $('form[data-form="register"]'); if (!f) return;
+  let d = null; try { d = JSON.parse(localStorage.getItem(regKey(pid)) || 'null'); } catch (e) {}
+  if (!d) return;
+  if (Date.now() - (d.at || 0) > 30 * 864e5) { try { localStorage.removeItem(regKey(pid)); } catch (e) {} return; }
+  REG_F.forEach(k => { const el = $('#r-' + k); if (el && d[k] !== undefined) { if (el.type === 'checkbox') el.checked = !!d[k]; else el.value = d[k]; } });
+  const n = $('#r-saved'); if (n) n.innerHTML = 'استُعيدت بياناتك المحفوظة · <button type="button" class="linkbtn" data-act="reg-clear">مسح النموذج</button>';
 }
 async function submitRegistration(f) {
   const v = k => ($('#r-' + k).value || '').trim(), err = $('#r-err');
@@ -2263,7 +2281,7 @@ async function submitRegistration(f) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) { err.textContent = 'البريد الإلكتروني غير صحيح'; return; }
   if (!$('#r-ok').checked) { err.textContent = 'يلزم الإقرار بصحة البيانات'; return; }
   const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'جارٍ الإرسال…';
-  try { await B().register({...d, projectId: f.dataset.pid, status: 'new', createdAt: nowISO()}); S.ui.regDone = d.name; render(); }
+  try { await B().register({...d, projectId: f.dataset.pid, status: 'new', createdAt: nowISO()}); S.ui.regDone = d.name; try { localStorage.removeItem(regKey(f.dataset.pid)); } catch (e) {} render(); }
   catch (e) { err.textContent = errMsg(e); btn.disabled = false; btn.textContent = 'إرسال الطلب'; }
 }
 function regPanel(p) {
@@ -3182,6 +3200,7 @@ async function saveUser(u) {
 
 /* ---------- الأحداث ---------- */
 const ACT = {
+  'reg-clear': () => { const f = $('form[data-form="register"]'); if (!f) return; try { localStorage.removeItem(regKey(f.dataset.pid)); } catch (e) {} f.reset(); $('#r-saved').textContent = ''; },
   'demo-login': d => { Demo.loginAs(d.id); setTimeout(maybeWelcome, 600); },
   'demo-reset': async () => { if (await confirmBox('استبدال كل البيانات الحالية في هذا المتصفح بالبيانات النموذجية؟', 'إعادة')) { Demo.reset(); toast('أُعيدت البيانات النموذجية'); } },
   logout: async () => { if (prOK()) { PR.on = null; try { await B().ping?.(dstr(new Date()), false); } catch (e) {} } tCacheSet(null); setVars(null); themeKey = null; return B().logout(); },
@@ -3365,6 +3384,7 @@ const tipEl = document.createElement('div'); tipEl.id = 'tip'; tipEl.setAttribut
 document.addEventListener('mouseover', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (!t) { tipEl.classList.remove('on'); return; } tipEl.textContent = t.dataset.tip; tipEl.classList.add('on'); });
 document.addEventListener('mousemove', e => { if (!tipEl.classList.contains('on')) return; const w = tipEl.offsetWidth, h = tipEl.offsetHeight; let x = e.clientX - w / 2, y = e.clientY - h - 14; if (y < 6) y = e.clientY + 18; x = clamp(x, 6, innerWidth - w - 6); tipEl.style.transform = `translate(${x}px,${y}px)`; });
 document.addEventListener('scroll', () => tipEl.classList.remove('on'), true);
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => { const f = e.target.closest && e.target.closest('form[data-form="register"]'); if (f) regSave(f); }));
 document.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('[data-task]'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.task); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); tipEl.classList.remove('on'); });
 document.addEventListener('dragend', e => { const c = e.target.closest && e.target.closest('[data-task]'); if (c) c.classList.remove('dragging'); $$('.bcol.over').forEach(x => x.classList.remove('over')); });
 document.addEventListener('dragover', e => { const col = e.target.closest && e.target.closest('[data-drop]'); if (!col) return; e.preventDefault(); $$('.bcol.over').forEach(x => x !== col && x.classList.remove('over')); col.classList.add('over'); });

@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.11.3';
+const APP_VERSION = '1.11.4';
 const CHANGELOG = [
+  {v: '1.11.4', d: '2026-12-20', items: ['صفحة الجمعية: كل تسليم يُفتح بالضغط عليه ويعرض الملفات المسلّمة برابط «فتح الملف» وتاريخ التسليم والمراجعة وملاحظات الجمعية والمراجع، حتى بعد القبول']},
   {v: '1.11.3', d: '2026-12-20', items: ['مدير مكتب المشاريع يظهر ضمن خيارات «الفريق والجمعيات المشاركة» ليُضاف لفريق المشروع وتُسند إليه المهام']},
   {v: '1.11.2', d: '2026-12-20', items: ['استيراد Excel: عمود «تاريخ الاكتمال» للمهام المكتملة، والبريد غير المسجل في المنصة يظهر نصاً بدل أن تبقى المهمة بلا مسؤول']},
   {v: '1.11.1', d: '2026-12-19', items: ['طلب تسليم من الجمعيات: خيار «كل الجمعيات في المشروع» لإرسال تسليم عام لجميع الجمعيات دفعة واحدة، مع تأكيد قبل الإرسال']},
@@ -2913,6 +2914,11 @@ async function bulkRequest(pid) {
   if (list.length > 1 && !await confirmBox(`سيُرسل الطلب «${v.title}» إلى ${list.length} جمعية، ويظهر في بوابة كل منها. متابعة؟`)) return;
   await run(async () => { for (const o of list) await B().add('requests', {org: o.name.trim(), due: v.due, title: v.title, details: v.details, status: 'open', projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id}); }, `أُرسل الطلب إلى ${list.length} جمعية`);
 }
+function dlItem(title, due, st, ss, details) {
+  const files = ss.map(x => `<li class="dl-sub"><a class="btn sm" href="${esc(x.link)}" target="_blank" rel="noopener">${icon('link', 'sm')}فتح الملف</a><div><span class="dl-t"><b>${esc(x.title || title)}</b>${subTag(x.status)}</span><small class="muted">سُلِّم ${fmtD(localDate(x.submittedAt))}${x.submittedByName ? ' · ' + esc(x.submittedByName) : ''}${x.reviewedAt ? ' · رُوجع ' + fmtD(localDate(x.reviewedAt)) : ''}</small>${x.note ? `<small>ملاحظة الجمعية: ${esc(x.note)}</small>` : ''}${x.reviewNote ? `<small class="c-red">ملاحظة المراجعة: ${esc(x.reviewNote)}</small>` : ''}</div></li>`).join('');
+  return `<details class="dl-item"${ss.length ? '' : ''}><summary><div><b>${esc(title)}</b>${due ? `<small class="muted">موعد التسليم ${fmtD(due)}</small>` : ''}</div><span class="dl-meta">${ss.length ? `<small class="muted">${ss.length === 1 ? 'ملف واحد' : ss.length === 2 ? 'ملفان' : ss.length + ' ملفات'}</small>` : ''}${subTag(st)}<i class="dl-chev" aria-hidden="true">‹</i></span></summary>
+  ${details ? `<p class="dl-det">${esc(details)}</p>` : ''}${ss.length ? `<ul class="dl-subs">${files}</ul>` : '<p class="muted dl-det">لم تسلّم الجمعية ملفاً بعد</p>'}</details>`;
+}
 function orgDeliveries(o, p) {
   const name = o.name.trim(), reqs = S.data.requests.filter(q => q.projectId === p.id && q.org === name).sort((a, b) => String(a.due).localeCompare(String(b.due)));
   const subs = S.data.submissions.filter(x => x.projectId === p.id && x.org === name).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
@@ -2920,7 +2926,8 @@ function orgDeliveries(o, p) {
   const can = canManage(p);
   return `<section class="panel"><h2>التسليمات</h2>
   ${subs.filter(x => x.status === 'submitted').map(x => `<div class="pendrow"><div><a href="${esc(x.link)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><small class="muted"> · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</div>`).join('')}
-  ${reqs.length ? `<ul class="list" style="margin-top:8px">${reqs.map(q => `<li><div style="flex:1"><b>${esc(q.title)}</b><small>${fmtD(q.due)}</small></div>${subTag(reqSt(q))}</li>`).join('')}</ul>` : ''}</section>`;
+  ${reqs.length ? `<div class="dl-list">${reqs.map(q => { const ss = subs.filter(x => x.targetCol === 'requests' && x.targetId === q.id); return dlItem(q.title, q.due, reqSt(q), ss, q.details); }).join('')}</div>` : ''}
+  ${(() => { const other = subs.filter(x => !(x.targetCol === 'requests' && reqs.some(q => q.id === x.targetId))); return other.length ? `<h3 class="dl-h">تسليمات أخرى</h3><div class="dl-list">${other.map(x => dlItem(x.title, '', x.status, [x])).join('')}</div>` : ''; })()}</section>`;
 }
 async function review(id, ok) {
   const x = findIn('submissions', id); if (!x) return;

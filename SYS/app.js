@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.11.1';
+const APP_VERSION = '1.11.2';
 const CHANGELOG = [
+  {v: '1.11.2', d: '2026-12-20', items: ['استيراد Excel: عمود «تاريخ الاكتمال» للمهام المكتملة، والبريد غير المسجل في المنصة يظهر نصاً بدل أن تبقى المهمة بلا مسؤول']},
   {v: '1.11.1', d: '2026-12-19', items: ['طلب تسليم من الجمعيات: خيار «كل الجمعيات في المشروع» لإرسال تسليم عام لجميع الجمعيات دفعة واحدة، مع تأكيد قبل الإرسال']},
   {v: '1.11.0', d: '2026-12-19', items: ['ثيم المشروع (لمدير مكتب المشاريع): زر «ثيم المشروع» داخل كل مشروع يطبّق ثيماً على المشروع كاملاً، فيظهر تلقائياً على رابط التسجيل وللجمعيات المسجلة ولمدير المشروع والمديرين المشاركين', 'تعديل الثيم يُحدِّث كل المشاريع التي تستخدمه، وصفحة الثيمات تعرض المشاريع المرتبطة بكل ثيم']},
   {v: '1.10.1', d: '2026-12-19', items: ['نموذج تسجيل الجمعيات يحفظ ما كُتب تلقائياً على الجهاز، ويستعيده عند العودة للصفحة، ويُمسح بعد الإرسال']},
@@ -1949,7 +1950,7 @@ function drillDash(k) {
 const IMPH = {
   p: {name: ['اسم المشروع', 'المشروع', 'الاسم', 'name'], code: ['رمز المشروع', 'الرمز', 'code'], manager: ['مدير المشروع', 'المدير', 'manager'], sponsor: ['الجهة الراعية', 'الجهة الممولة', 'الجهة الراعية / الممولة', 'sponsor'], startDate: ['تاريخ البداية', 'البداية', 'start'], endDate: ['تاريخ النهاية', 'النهاية', 'end'], budget: ['الميزانية', 'budget'], spent: ['المصروف', 'spent'], status: ['الحالة', 'status'], priority: ['الأولوية', 'priority'], description: ['الوصف', 'الوصف والأهداف', 'description'], link: ['رابط المستندات', 'رابط مجلد المستندات', 'الرابط', 'link'], tools: ['الأدوات المفعلة', 'أدوات المشروع', 'التبويبات', 'tools']},
   ph: {project: ['رمز المشروع', 'المشروع', 'اسم المشروع'], name: ['اسم المرحلة', 'المرحلة', 'phase'], start: ['تاريخ البداية', 'البداية', 'start'], end: ['تاريخ النهاية', 'النهاية', 'end']},
-  t: {project: ['رمز المشروع', 'المشروع', 'اسم المشروع'], phase: ['المرحلة', 'اسم المرحلة', 'phase'], title: ['المهمة', 'اسم المهمة', 'العنوان', 'task'], assignee: ['المسؤول', 'المسؤول (البريد أو الاسم)', 'assignee'], startDate: ['تاريخ البداية', 'البداية', 'start'], dueDate: ['تاريخ الاستحقاق', 'الاستحقاق', 'تاريخ النهاية', 'النهاية', 'due'], status: ['الحالة', 'status'], progress: ['نسبة الإنجاز', 'الإنجاز', 'progress'], weight: ['الوزن', 'weight'], milestone: ['معلم', 'معلم؟', 'milestone'], note: ['ملاحظات', 'ملاحظة', 'note'], org: ['الجهة الشريكة', 'الجهة المنفذة', 'org'], links: ['روابط الملفات', 'الروابط', 'links']}
+  t: {project: ['رمز المشروع', 'المشروع', 'اسم المشروع'], phase: ['المرحلة', 'اسم المرحلة', 'phase'], title: ['المهمة', 'اسم المهمة', 'العنوان', 'task'], assignee: ['المسؤول', 'المسؤول (البريد أو الاسم)', 'assignee'], startDate: ['تاريخ البداية', 'البداية', 'start'], dueDate: ['تاريخ الاستحقاق', 'الاستحقاق', 'تاريخ النهاية', 'النهاية', 'due'], status: ['الحالة', 'status'], progress: ['نسبة الإنجاز', 'الإنجاز', 'progress'], weight: ['الوزن', 'weight'], milestone: ['معلم', 'معلم؟', 'milestone'], note: ['ملاحظات', 'ملاحظة', 'note'], org: ['الجهة الشريكة', 'الجهة المنفذة', 'org'], links: ['روابط الملفات', 'الروابط', 'links'], completedAt: ['تاريخ الاكتمال', 'اكتملت في', 'completed']}
 };
 const IMP_TPL = {
   'المشاريع': [['اسم المشروع', 'رمز المشروع', 'مدير المشروع', 'الجهة الراعية', 'تاريخ البداية', 'تاريخ النهاية', 'الميزانية', 'المصروف', 'الحالة', 'الأولوية', 'الوصف', 'رابط المستندات', 'الأدوات المفعلة'], ['مسرعة جمعيات منطقة جازان', 'ACC-JZN-01', 'name@example.com', 'صندوق دعم الجمعيات', '2027-01-03', '2027-06-30', 250000, 0, 'نشط', 'عالية', 'وصف مختصر للمشروع وأهدافه', '', '']],
@@ -1986,7 +1987,7 @@ const impMap = (map, v, def) => { const s = impNorm(v); if (!s) return def; cons
 function impPerson(v) {
   const s = String(v ?? '').trim(); if (!s) return {id: ''};
   const u = S.data.users.find(x => impNorm(x.email) === impNorm(s) || impNorm(x.name) === impNorm(s));
-  return u ? {id: u.id, real: true} : {id: s.includes('@') ? '' : 'n:' + s, miss: s};
+  return u ? {id: u.id, real: true} : {id: 'n:' + s, miss: s};
 }
 function impSheet(X, wb, names, fields) {
   const n = wb.SheetNames.find(x => names.some(y => impNorm(x).includes(impNorm(y))));
@@ -2039,7 +2040,7 @@ function impParse(X, wb) {
     if (as.miss) warn('المهام', r._row, `المهمة «${title}»: «${as.miss}» ليس مستخدماً في النظام، ${as.id ? 'فسيظهر اسمه نصاً' : 'فستبقى بلا مسؤول'}`);
     if (as.real && as.id !== p.managerId && !p.memberIds.includes(as.id)) p.memberIds.push(as.id);
     const st = impMap(TST, r.status, 'todo'), pg = st === 'done' ? 100 : clamp(impNum(r.progress) <= 1 && String(r.progress).includes('.') ? impNum(r.progress) * 100 : impNum(r.progress), 0, 100);
-    p.tasks.push({title, phaseId: phx ? phx.id : '', org: String(r.org ?? '').trim(), links: parseLinks(String(r.links ?? '').replace(/[،;]\s*/g, '\n')), assigneeId: as.id, startDate: s || '', dueDate: d || s || '', status: st, progress: pg, weight: impNum(r.weight) || 1, milestone: /^(نعم|y|yes|1|true|✓|x)$/i.test(String(r.milestone ?? '').trim()), note: String(r.note ?? '').trim(), completedAt: st === 'done' ? (d || todayStr()) : null});
+    p.tasks.push({title, phaseId: phx ? phx.id : '', org: String(r.org ?? '').trim(), links: parseLinks(String(r.links ?? '').replace(/[،;]\s*/g, '\n')), assigneeId: as.id, startDate: s || '', dueDate: d || s || '', status: st, progress: pg, weight: impNum(r.weight) || 1, milestone: /^(نعم|y|yes|1|true|✓|x)$/i.test(String(r.milestone ?? '').trim()), note: String(r.note ?? '').trim(), completedAt: st === 'done' ? (impDate(r.completedAt) || d || todayStr()) : null});
   });
   /* بقية عناصر المشروع: كل ورقة تُربط بمشروعها برمز المشروع */
   const person = (v, sheet, row, what) => { const x = impPerson(v); if (x.miss && x.id) warn(sheet, row, `${what}: «${x.miss}» ليس مستخدماً في النظام، فسيظهر اسمه نصاً`); return x.id; };

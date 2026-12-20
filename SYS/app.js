@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.11.2';
+const APP_VERSION = '1.11.3';
 const CHANGELOG = [
+  {v: '1.11.3', d: '2026-12-20', items: ['مدير مكتب المشاريع يظهر ضمن خيارات «الفريق والجمعيات المشاركة» ليُضاف لفريق المشروع وتُسند إليه المهام']},
   {v: '1.11.2', d: '2026-12-20', items: ['استيراد Excel: عمود «تاريخ الاكتمال» للمهام المكتملة، والبريد غير المسجل في المنصة يظهر نصاً بدل أن تبقى المهمة بلا مسؤول']},
   {v: '1.11.1', d: '2026-12-19', items: ['طلب تسليم من الجمعيات: خيار «كل الجمعيات في المشروع» لإرسال تسليم عام لجميع الجمعيات دفعة واحدة، مع تأكيد قبل الإرسال']},
   {v: '1.11.0', d: '2026-12-19', items: ['ثيم المشروع (لمدير مكتب المشاريع): زر «ثيم المشروع» داخل كل مشروع يطبّق ثيماً على المشروع كاملاً، فيظهر تلقائياً على رابط التسجيل وللجمعيات المسجلة ولمدير المشروع والمديرين المشاركين', 'تعديل الثيم يُحدِّث كل المشاريع التي تستخدمه، وصفحة الثيمات تعرض المشاريع المرتبطة بكل ثيم']},
@@ -3033,7 +3034,7 @@ function projectFields(p) {
     {k: 'progress', label: 'نسبة الإنجاز اليدوية', type: 'range', hint: 'تُستخدم فقط إن لم تكن للمشروع مهام؛ وإلا تُحسب من المهام'},
     {k: 'link', label: 'رابط مجلد المستندات (Google Drive أو SharePoint)', type: 'url', wide: true},
     {k: 'regOpen', label: 'نموذج التسجيل العام للجمعيات مفتوح', type: 'check', wide: true},
-    {k: 'memberIds', label: 'الفريق والجمعيات المشاركة', type: 'multi', wide: true, options: userOpts(['member', 'partner', 'pm'])}
+    {k: 'memberIds', label: 'الفريق والجمعيات المشاركة', type: 'multi', wide: true, options: userOpts(['pmo', 'pm', 'member', 'partner'])}
   ];
   if (isPMO()) f.splice(3, 0, {k: 'managerId', label: 'مدير المشروع', type: 'select', req: true, empty: 'اختر', options: userOpts(['pm', 'pmo'])});
   if (isPMO() || (p && role() === 'pm' && p.managerId === S.me.id)) f.splice(isPMO() ? 4 : 3, 0, {k: 'coManagerIds', label: 'مديرون مشاركون (بصلاحيات مدير المشروع كاملة)', type: 'multi', wide: true, options: userOpts(['pm', 'member']), hint: 'اختياري. يستطيعون إدارة المشروع كالمدير، ولا يغيّرون المدير أو المديرين المشاركين'});

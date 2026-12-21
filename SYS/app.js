@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.12.0';
+const APP_VERSION = '1.12.1';
 const CHANGELOG = [
+  {v: '1.12.1', d: '2026-12-21', items: ['البوابة المعرفية: «تحميل» يبدأ تنزيل الملف مباشرة دون فتح نافذة أو تبويب جديد']},
   {v: '1.12.0', d: '2026-12-21', items: ['تبويب «البوابة المعرفية» للجميع: أرشيف 216 مستنداً من مجلد Google Drive بحث فوري، تصنيف حسب التخصص، النوع والحجم، روابط اطلاع وتحميل مباشر، المفضلة، وبطاقة نبذة لكل مستند مع معاينة']},
   {v: '1.11.4', d: '2026-12-20', items: ['صفحة الجمعية: كل تسليم يُفتح بالضغط عليه ويعرض الملفات المسلّمة برابط «فتح الملف» وتاريخ التسليم والمراجعة وملاحظات الجمعية والمراجع، حتى بعد القبول']},
   {v: '1.11.3', d: '2026-12-20', items: ['مدير مكتب المشاريع يظهر ضمن خيارات «الفريق والجمعيات المشاركة» ليُضاف لفريق المشروع وتُسند إليه المهام']},
@@ -2740,8 +2741,16 @@ function kbResults() {
   <td data-l="النوع"><span class="kb-type t-${tc}">${esc(tl)}</span></td>
   <td data-l="الحجم" class="n">${kbSize(x.s)}</td>
   <td class="kb-ac"><a class="btn sm kb-ico" href="${kbView1(x.id)}" target="_blank" rel="noopener" title="اطلاع" aria-label="اطلاع على ${esc(x.t)}">${icon('eye', 'sm')}<span>اطلاع</span></a></td>
-  <td class="kb-ac"><a class="btn sm kb-ico" href="${kbDl(x.id)}" target="_blank" rel="noopener" title="تحميل مباشر" aria-label="تحميل ${esc(x.t)}">${icon('download', 'sm')}<span>تحميل</span></a></td></tr>`; }).join('')}
+  <td class="kb-ac"><a class="btn sm kb-ico" href="${kbDl(x.id)}" data-kbdl="${esc(x.id)}" title="تحميل مباشر" aria-label="تحميل ${esc(x.t)}">${icon('download', 'sm')}<span>تحميل</span></a></td></tr>`; }).join('')}
   </tbody></table></div>`;
+}
+/* تحميل في الخلفية عبر إطار مخفي: لا يفتح نافذة ولا يغادر المنصة */
+function kbDownload(id) {
+  const x = KB.find(k => k.id === id);
+  let f = $('#kb-dlf'); if (f) f.remove();
+  f = document.createElement('iframe'); f.id = 'kb-dlf'; f.hidden = true; f.setAttribute('aria-hidden', 'true'); f.src = kbDl(id);
+  document.body.appendChild(f);
+  toast('بدأ تحميل «' + (x ? x.t : 'الملف') + '»' + (x && x.s > 15728640 ? '، قد يستغرق لحظات' : ''));
 }
 function kbRefresh() { const el = $('#kb-res'); if (el) el.innerHTML = kbResults(); const n = $('#kb-favn'); if (n) n.textContent = kbFavs().size; }
 function kbCard(id) {
@@ -2751,7 +2760,7 @@ function kbCard(id) {
   <p class="kb-desc">${esc(x.d)}</p>
   <dl class="info kb-info"><div><dt>اسم الملف</dt><dd>${esc(x.f)}</dd></div><div><dt>النوع</dt><dd>${esc(tl)} (.${esc(x.x)})</dd></div><div><dt>الحجم</dt><dd>${kbSize(x.s)}</dd></div>${x.m ? `<div><dt>آخر تحديث</dt><dd>${fmtD(x.m)}</dd></div>` : ''}</dl>
   <div id="kb-prev"></div>
-  <div class="mact kb-act"><a class="btn pri" href="${kbView1(x.id)}" target="_blank" rel="noopener">${icon('eye', 'sm')}اطلاع</a><a class="btn" href="${kbDl(x.id)}" target="_blank" rel="noopener">${icon('download', 'sm')}تحميل مباشر</a>${canPrev ? `<button class="btn" id="kb-pv">معاينة هنا</button>` : ''}<button class="btn kb-favbtn${f ? ' on' : ''}" id="kb-cfav" aria-pressed="${f}">${icon('star', 'sm')}${f ? 'في المفضلة' : 'أضف للمفضلة'}</button><button class="btn" id="kb-copy">نسخ الرابط</button><button class="btn" data-close>إغلاق</button></div></div>`, null, true);
+  <div class="mact kb-act"><a class="btn pri" href="${kbView1(x.id)}" target="_blank" rel="noopener">${icon('eye', 'sm')}اطلاع</a><a class="btn" href="${kbDl(x.id)}" data-kbdl="${esc(x.id)}">${icon('download', 'sm')}تحميل مباشر</a>${canPrev ? `<button class="btn" id="kb-pv">معاينة هنا</button>` : ''}<button class="btn kb-favbtn${f ? ' on' : ''}" id="kb-cfav" aria-pressed="${f}">${icon('star', 'sm')}${f ? 'في المفضلة' : 'أضف للمفضلة'}</button><button class="btn" id="kb-copy">نسخ الرابط</button><button class="btn" data-close>إغلاق</button></div></div>`, null, true);
   $('#kb-cfav').onclick = () => { const on = kbToggleFav(id); $('#kb-cfav').classList.toggle('on', on); $('#kb-cfav').setAttribute('aria-pressed', on); $('#kb-cfav').innerHTML = icon('star', 'sm') + (on ? 'في المفضلة' : 'أضف للمفضلة'); kbRefresh(); toast(on ? 'أُضيف إلى المفضلة' : 'أُزيل من المفضلة'); };
   $('#kb-copy').onclick = () => { navigator.clipboard?.writeText(kbView1(id)).then(() => toast('نُسخ رابط المستند'), () => toast('تعذّر النسخ', 'err')); };
   const pv = $('#kb-pv'); if (pv) pv.onclick = () => { $('#kb-prev').innerHTML = `<iframe class="kb-frame" src="https://drive.google.com/file/d/${encodeURIComponent(id)}/preview" title="معاينة ${esc(x.t)}" loading="lazy" allow="autoplay"></iframe>`; pv.remove(); };
@@ -2759,6 +2768,7 @@ function kbCard(id) {
 document.addEventListener('input', e => { if (e.target.id === 'kb-q' && S.ui.kb) { S.ui.kb.q = e.target.value; kbRefresh(); } });
 document.addEventListener('change', e => { if (!S.ui.kb) return; if (e.target.id === 'kb-t') { S.ui.kb.t = e.target.value; kbRefresh(); } if (e.target.id === 'kb-sort') { S.ui.kb.sort = e.target.value; kbRefresh(); } });
 document.addEventListener('click', e => {
+  const dl = e.target.closest('[data-kbdl]'); if (dl && window.KB) { e.preventDefault(); return kbDownload(dl.dataset.kbdl); }
   const t = e.target.closest('[data-kbopen],[data-kbfav],[data-kbc],#kb-fav'); if (!t || !window.KB) return;
   if (t.dataset.kbopen) return kbCard(t.dataset.kbopen);
   if (t.dataset.kbfav) { const on = kbToggleFav(t.dataset.kbfav); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on); const n = $('#kb-favn'); if (n) n.textContent = kbFavs().size; if (S.ui.kb.fav && !on) kbRefresh(); return; }

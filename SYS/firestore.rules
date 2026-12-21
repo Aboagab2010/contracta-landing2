@@ -166,6 +166,31 @@ service cloud.firestore {
       allow read: if isStaff();
     }
 
+    // إعلانات مدير البرنامج للجمعيات: يكتبها مدير المشروع، ويقرؤها فريقه والجمعيات المسجلة في المشروع
+    match /announcements/{id} {
+      allow read: if canRead() || (role() == 'assoc' && profile().projectId == resource.data.projectId);
+      allow create: if canManage(request.resource.data.projectId);
+      allow update: if canManage(resource.data.projectId) && sameProject();
+      allow delete: if canManage(resource.data.projectId);
+    }
+
+    // تقييم الجمعيات للورش: تكتبه الجمعية مرة واحدة لكل فعالية، ويقرؤه فريق المشروع
+    match /feedback/{id} {
+      allow read: if canRead() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if role() == 'assoc' && request.resource.data.uid == request.auth.uid
+        && profile().projectId == request.resource.data.projectId
+        && id == request.auth.uid + '_' + request.resource.data.eventId
+        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5;
+      allow update: if canManage(resource.data.projectId) && sameProject() && changedOnly(['access']);
+      allow delete: if canManage(resource.data.projectId);
+    }
+
+    // تقدم الجمعية في مكتبة التعلّم والشارات التي شاهدتها: تكتبه الجمعية لنفسها، ويقرؤه فريق المشروع
+    match /assocprog/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || canRead();
+      allow create, update: if signedIn() && request.auth.uid == uid && role() == 'assoc';
+    }
+
     // الجمعية المستفيدة تقرأ سجل جمعيتها فقط
     match /orgs/{oid} {
       allow read: if role() == 'assoc' && profile().orgRef == oid;

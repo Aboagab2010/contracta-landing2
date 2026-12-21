@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.11.4';
+const APP_VERSION = '1.12.0';
 const CHANGELOG = [
+  {v: '1.12.0', d: '2026-12-21', items: ['تبويب «البوابة المعرفية» للجميع: أرشيف 216 مستنداً من مجلد Google Drive بحث فوري، تصنيف حسب التخصص، النوع والحجم، روابط اطلاع وتحميل مباشر، المفضلة، وبطاقة نبذة لكل مستند مع معاينة']},
   {v: '1.11.4', d: '2026-12-20', items: ['صفحة الجمعية: كل تسليم يُفتح بالضغط عليه ويعرض الملفات المسلّمة برابط «فتح الملف» وتاريخ التسليم والمراجعة وملاحظات الجمعية والمراجع، حتى بعد القبول']},
   {v: '1.11.3', d: '2026-12-20', items: ['مدير مكتب المشاريع يظهر ضمن خيارات «الفريق والجمعيات المشاركة» ليُضاف لفريق المشروع وتُسند إليه المهام']},
   {v: '1.11.2', d: '2026-12-20', items: ['استيراد Excel: عمود «تاريخ الاكتمال» للمهام المكتملة، والبريد غير المسجل في المنصة يظهر نصاً بدل أن تبقى المهمة بلا مسؤول']},
@@ -685,6 +686,8 @@ const IC = {
   box: '<path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z"/><path d="M3.3 7 12 12l8.7-5M12 22V12M7.5 4.3l9 5.2"/>',
   tree: '<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  book: '<path d="M2 5a2 2 0 0 1 2-2h5a3 3 0 0 1 3 3v15a2.5 2.5 0 0 0-2.5-2.5H2z"/><path d="M22 5a2 2 0 0 0-2-2h-5a3 3 0 0 0-3 3v15a2.5 2.5 0 0 1 2.5-2.5H22z"/>',
+  star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   palette: '<circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 2a10 10 0 0 0 0 20 2 2 0 0 0 2-2c0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3a2 2 0 0 1 2-2h2.4A5.6 5.6 0 0 0 22 10c0-4.4-4.5-8-10-8z"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>'
@@ -746,10 +749,10 @@ function heatMap(risks) {
 /* ---------- التوجيه والإطار ---------- */
 const NAV = [
   ['dashboard', 'لوحة المؤشرات'], ['executive', 'الملخص التنفيذي'], ['calendar', 'التقويم'], ['projects', 'المشاريع'], ['tasks', 'المهام والمعالم'],
-  ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['alerts', 'التنبيهات'], ['reports', 'تقارير الحالة'], ['users', 'المستخدمون', () => isPMO()], ['themes', 'الثيمات', () => isPMO()], ['trash', 'سلة المحذوفات', () => isPMO()]
+  ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['alerts', 'التنبيهات'], ['reports', 'تقارير الحالة'], ['kb', 'البوابة المعرفية'], ['users', 'المستخدمون', () => isPMO()], ['themes', 'الثيمات', () => isPMO()], ['trash', 'سلة المحذوفات', () => isPMO()]
 ];
-const PNAV = [['portal', 'بوابتي'], ['ptasks', 'المهام المطلوبة'], ['deliveries', 'التسليمات'], ['calendar', 'التقويم']];
-Object.assign(NAVI, {portal: 'grid', ptasks: 'tasks', deliveries: 'upload'});
+const PNAV = [['portal', 'بوابتي'], ['ptasks', 'المهام المطلوبة'], ['deliveries', 'التسليمات'], ['calendar', 'التقويم'], ['kb', 'البوابة المعرفية']];
+Object.assign(NAVI, {portal: 'grid', ptasks: 'tasks', deliveries: 'upload', kb: 'book'});
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || (isPartner() ? 'portal' : 'dashboard');
   if (isPartner()) return {v: PNAV.some(n => n[0] === h) ? h : 'portal'};
@@ -788,7 +791,7 @@ function render() {
   if (!S.me) { app.innerHTML = loginView(); return; }
   if (role() === 'disabled') { app.innerHTML = disabledView(); return; }
   if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(role())) { app.innerHTML = pendingView(); return; }
-  const V = isPartner() ? {portal: portalView, ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView} : {dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView(), themes: () => isPMO() ? themesView() : dashboardView()};
+  const V = isPartner() ? {portal: portalView, ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView, kb: kbView} : {kb: kbView, dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView(), themes: () => isPMO() ? themesView() : dashboardView()};
   const key = r.v + (r.id || '') + (r.v === 'project' ? S.ui.ptab : '');
   S.ui.anim = key !== S.ui.lastKey; S.ui.lastKey = key;
   app.innerHTML = shell(r, (V[r.v] || (isPartner() ? portalView : dashboardView))());
@@ -2666,6 +2669,103 @@ function maybeWelcome() {
     const b = $('#modal-root [data-act="wl-close"]'); if (b) b.focus();
   })();
 }
+
+/* ---------- البوابة المعرفية: أرشيف ملفات Google Drive قابل للبحث ---------- */
+const KB_FOLDER = 'https://drive.google.com/drive/folders/1xRnAKXa7TLX12knqsTLew-KbUP3GBAlu';
+let kbP = null;
+function loadKb() {
+  if (window.KB) return Promise.resolve();
+  if (!kbP) kbP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'kb.js?v=' + APP_VERSION; sc.onload = res; sc.onerror = () => { kbP = null; rej(new Error('kb')); }; document.head.appendChild(sc); });
+  return kbP;
+}
+const KBT = {pdf: ['PDF', 'pdf'], doc: ['Word', 'doc'], docx: ['Word', 'doc'], xls: ['Excel', 'xls'], xlsx: ['Excel', 'xls'], xlsm: ['Excel', 'xls'], xltx: ['Excel', 'xls'], csv: ['Excel', 'xls'], ppt: ['PowerPoint', 'ppt'], pptx: ['PowerPoint', 'ppt'], jpg: ['صورة', 'img'], jpeg: ['صورة', 'img'], png: ['صورة', 'img']};
+const kbType = x => (KBT[x.x] || [String(x.x || '').toUpperCase() || 'ملف', 'oth']);
+const kbView1 = id => 'https://drive.google.com/file/d/' + id + '/view';
+const kbDl = id => 'https://drive.google.com/uc?export=download&id=' + id;
+const kbSize = b => !b ? '—' : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' ك.ب' : (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' م.ب';
+const kbNorm = v => String(v || '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/[_\-–—.()،,]/g, ' ').replace(/\s+/g, ' ').trim();
+const kbFavKey = () => 'pmo-kbfav-' + (S.me ? S.me.id : '');
+function kbFavs() {
+  let l = []; try { l = JSON.parse(localStorage.getItem(kbFavKey()) || '[]'); } catch (e) {}
+  return new Set([...(Array.isArray(S.me && S.me.kbFav) ? S.me.kbFav : []), ...l]);
+}
+function kbToggleFav(id) {
+  const f = kbFavs(); f.has(id) ? f.delete(id) : f.add(id); const arr = [...f];
+  try { localStorage.setItem(kbFavKey(), JSON.stringify(arr)); } catch (e) {}
+  if (S.me) { S.me.kbFav = arr; B().update('users', S.me.id, {kbFav: arr}).catch(() => {}); }
+  return f.has(id);
+}
+function kbView() {
+  if (!window.KB) {
+    loadKb().then(() => { if (route().v === 'kb') render(); }).catch(() => { const el = $('#kb-res'); if (el) el.innerHTML = empty('تعذّر تحميل البوابة المعرفية. تحقق من الاتصال وحدّث الصفحة.'); });
+    return `<div class="head"><div><h1>البوابة المعرفية</h1><p>جارٍ تحميل الأرشيف…</p></div></div><section class="panel" id="kb-res"><p class="muted">جارٍ تحميل فهرس المستندات…</p></section>`;
+  }
+  const u = S.ui.kb = S.ui.kb || {q: '', c: '', t: '', sort: 'name', fav: false};
+  const favs = kbFavs(), types = [...new Set(KB.map(x => kbType(x)[0]))];
+  const cnt = KB_CATS.map((c, i) => KB.filter(x => x.c === i).length);
+  return `<div class="head"><div><h1>${icon('book')} البوابة المعرفية</h1><p>أرشيف معرفي يضم ${KB.length} مستنداً في إدارة المشاريع ومكاتبها والتخطيط والتقييم والإسناد الحكومي. ابحث، اطّلع، أو نزّل مباشرة.</p></div>
+  <div class="tools"><a class="btn" href="${KB_FOLDER}" target="_blank" rel="noopener">${icon('link', 'sm')}المجلد في Google Drive</a></div></div>
+  <section class="panel kb-bar">
+    <label class="kb-search">${icon('search')}<input id="kb-q" type="search" placeholder="ابحث باسم المستند أو موضوعه… (مثال: مخاطر، جانت، PMO، العرض الفني)" value="${esc(u.q)}" autocomplete="off" aria-label="بحث في البوابة المعرفية"><kbd>/</kbd></label>
+    <div class="kb-filters">
+      <select id="kb-t" aria-label="النوع"><option value="">كل الأنواع</option>${types.map(t => `<option${u.t === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
+      <select id="kb-sort" aria-label="الترتيب"><option value="name"${u.sort === 'name' ? ' selected' : ''}>ترتيب: الاسم</option><option value="new"${u.sort === 'new' ? ' selected' : ''}>الأحدث</option><option value="big"${u.sort === 'big' ? ' selected' : ''}>الأكبر حجماً</option><option value="small"${u.sort === 'small' ? ' selected' : ''}>الأصغر حجماً</option></select>
+      <button class="btn kb-favbtn${u.fav ? ' on' : ''}" id="kb-fav" aria-pressed="${u.fav}">${icon('star', 'sm')}المفضلة <b id="kb-favn">${favs.size}</b></button>
+    </div>
+    <div class="kb-cats" role="group" aria-label="التخصص"><button class="${u.c === '' ? 'on' : ''}" data-kbc="">الكل <small>${KB.length}</small></button>${KB_CATS.map((c, i) => `<button class="${u.c === String(i) ? 'on' : ''}" data-kbc="${i}"><i class="kbc kbc-${i}"></i>${esc(c)} <small>${cnt[i]}</small></button>`).join('')}</div>
+  </section>
+  <section class="panel kb-panel"><div id="kb-res" aria-live="polite">${kbResults()}</div></section>`;
+}
+function kbFilter() {
+  const u = S.ui.kb, favs = kbFavs(), q = kbNorm(u.q), words = q ? q.split(' ') : [];
+  let l = KB.filter(x => (u.c === '' || String(x.c) === u.c) && (!u.t || kbType(x)[0] === u.t) && (!u.fav || favs.has(x.id)));
+  if (words.length) l = l.map(x => { const t = kbNorm(x.t), d = kbNorm(x.d + ' ' + KB_CATS[x.c] + ' ' + x.f); let sc = 0; for (const w of words) { if (t.includes(w)) sc += 3; else if (d.includes(w)) sc += 1; else return null; } return [x, sc]; }).filter(Boolean).sort((a, b) => b[1] - a[1]).map(a => a[0]);
+  else l = l.slice().sort(u.sort === 'new' ? (a, b) => String(b.m).localeCompare(String(a.m)) : u.sort === 'big' ? (a, b) => b.s - a.s : u.sort === 'small' ? (a, b) => a.s - b.s : (a, b) => a.t.localeCompare(b.t, 'ar'));
+  return l;
+}
+function kbMark(t) {
+  const q = (S.ui.kb.q || '').trim(); if (!q) return esc(t);
+  const ws = q.split(/\s+/).filter(w => w.length > 1).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return ws.length ? esc(t).replace(new RegExp('(' + ws.join('|') + ')', 'gi'), '<mark>$1</mark>') : esc(t);
+}
+function kbResults() {
+  const l = kbFilter(), favs = kbFavs(), u = S.ui.kb;
+  if (!l.length) return empty(u.fav && !favs.size ? 'لم تضف مستندات إلى المفضلة بعد. اضغط ☆ بجانب أي مستند لإضافته.' : 'لا توجد مستندات مطابقة. جرّب كلمة أخرى أو تخصصاً آخر.');
+  return `<p class="muted kb-count">عرض ${l.length} من ${KB.length} مستنداً</p>
+  <div class="scroll"><table class="stack kb-tbl"><thead><tr><th class="kb-fc"><span class="sr">المفضلة</span></th><th>اسم المستند</th><th>التخصص</th><th>النوع</th><th>الحجم</th><th class="kb-ac">اطلاع</th><th class="kb-ac">تحميل</th></tr></thead><tbody>
+  ${l.map(x => { const [tl, tc] = kbType(x), f = favs.has(x.id); return `<tr>
+  <td class="kb-fc"><button class="kb-star${f ? ' on' : ''}" data-kbfav="${esc(x.id)}" aria-pressed="${f}" aria-label="${f ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}" title="${f ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}">${icon('star', 'sm')}</button></td>
+  <td data-l="المستند"><button class="kb-name" data-kbopen="${esc(x.id)}">${kbMark(x.t)}</button></td>
+  <td data-l="التخصص"><span class="kb-cat"><i class="kbc kbc-${x.c}"></i>${esc(KB_CATS[x.c])}</span></td>
+  <td data-l="النوع"><span class="kb-type t-${tc}">${esc(tl)}</span></td>
+  <td data-l="الحجم" class="n">${kbSize(x.s)}</td>
+  <td class="kb-ac"><a class="btn sm kb-ico" href="${kbView1(x.id)}" target="_blank" rel="noopener" title="اطلاع" aria-label="اطلاع على ${esc(x.t)}">${icon('eye', 'sm')}<span>اطلاع</span></a></td>
+  <td class="kb-ac"><a class="btn sm kb-ico" href="${kbDl(x.id)}" target="_blank" rel="noopener" title="تحميل مباشر" aria-label="تحميل ${esc(x.t)}">${icon('download', 'sm')}<span>تحميل</span></a></td></tr>`; }).join('')}
+  </tbody></table></div>`;
+}
+function kbRefresh() { const el = $('#kb-res'); if (el) el.innerHTML = kbResults(); const n = $('#kb-favn'); if (n) n.textContent = kbFavs().size; }
+function kbCard(id) {
+  const x = KB.find(k => k.id === id); if (!x) return;
+  const [tl, tc] = kbType(x), f = kbFavs().has(id), canPrev = true;
+  openModal(`<div class="kb-card"><div class="kb-chead"><span class="kb-type big t-${tc}">${esc(tl)}</span><div><h3>${esc(x.t)}</h3><span class="kb-cat"><i class="kbc kbc-${x.c}"></i>${esc(KB_CATS[x.c])}</span></div></div>
+  <p class="kb-desc">${esc(x.d)}</p>
+  <dl class="info kb-info"><div><dt>اسم الملف</dt><dd>${esc(x.f)}</dd></div><div><dt>النوع</dt><dd>${esc(tl)} (.${esc(x.x)})</dd></div><div><dt>الحجم</dt><dd>${kbSize(x.s)}</dd></div>${x.m ? `<div><dt>آخر تحديث</dt><dd>${fmtD(x.m)}</dd></div>` : ''}</dl>
+  <div id="kb-prev"></div>
+  <div class="mact kb-act"><a class="btn pri" href="${kbView1(x.id)}" target="_blank" rel="noopener">${icon('eye', 'sm')}اطلاع</a><a class="btn" href="${kbDl(x.id)}" target="_blank" rel="noopener">${icon('download', 'sm')}تحميل مباشر</a>${canPrev ? `<button class="btn" id="kb-pv">معاينة هنا</button>` : ''}<button class="btn kb-favbtn${f ? ' on' : ''}" id="kb-cfav" aria-pressed="${f}">${icon('star', 'sm')}${f ? 'في المفضلة' : 'أضف للمفضلة'}</button><button class="btn" id="kb-copy">نسخ الرابط</button><button class="btn" data-close>إغلاق</button></div></div>`, null, true);
+  $('#kb-cfav').onclick = () => { const on = kbToggleFav(id); $('#kb-cfav').classList.toggle('on', on); $('#kb-cfav').setAttribute('aria-pressed', on); $('#kb-cfav').innerHTML = icon('star', 'sm') + (on ? 'في المفضلة' : 'أضف للمفضلة'); kbRefresh(); toast(on ? 'أُضيف إلى المفضلة' : 'أُزيل من المفضلة'); };
+  $('#kb-copy').onclick = () => { navigator.clipboard?.writeText(kbView1(id)).then(() => toast('نُسخ رابط المستند'), () => toast('تعذّر النسخ', 'err')); };
+  const pv = $('#kb-pv'); if (pv) pv.onclick = () => { $('#kb-prev').innerHTML = `<iframe class="kb-frame" src="https://drive.google.com/file/d/${encodeURIComponent(id)}/preview" title="معاينة ${esc(x.t)}" loading="lazy" allow="autoplay"></iframe>`; pv.remove(); };
+}
+document.addEventListener('input', e => { if (e.target.id === 'kb-q' && S.ui.kb) { S.ui.kb.q = e.target.value; kbRefresh(); } });
+document.addEventListener('change', e => { if (!S.ui.kb) return; if (e.target.id === 'kb-t') { S.ui.kb.t = e.target.value; kbRefresh(); } if (e.target.id === 'kb-sort') { S.ui.kb.sort = e.target.value; kbRefresh(); } });
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-kbopen],[data-kbfav],[data-kbc],#kb-fav'); if (!t || !window.KB) return;
+  if (t.dataset.kbopen) return kbCard(t.dataset.kbopen);
+  if (t.dataset.kbfav) { const on = kbToggleFav(t.dataset.kbfav); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on); const n = $('#kb-favn'); if (n) n.textContent = kbFavs().size; if (S.ui.kb.fav && !on) kbRefresh(); return; }
+  if (t.id === 'kb-fav') { S.ui.kb.fav = !S.ui.kb.fav; t.classList.toggle('on', S.ui.kb.fav); t.setAttribute('aria-pressed', S.ui.kb.fav); return kbRefresh(); }
+  if ('kbc' in t.dataset) { S.ui.kb.c = t.dataset.kbc; $$('.kb-cats button').forEach(b => b.classList.toggle('on', b === t)); kbRefresh(); }
+});
+document.addEventListener('keydown', e => { if (e.key === '/' && route().v === 'kb' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#kb-q')?.focus(); } });
 /* ---------- بطاقة المهمة: التفاصيل وأدوات التحكم ---------- */
 function taskCard(id) {
   const t = findIn('tasks', id); if (!t) return toast('المهمة غير موجودة أو حُذفت', 'err');

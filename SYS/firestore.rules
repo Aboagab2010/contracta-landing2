@@ -50,7 +50,7 @@ service cloud.firestore {
       allow read: if (isActive() && role() != 'assoc') || (signedIn() && request.auth.uid == uid) || managesMyProject(uid);
       allow create: if signedIn() && request.auth.uid == uid
         && (request.resource.data.role == 'pending' || (request.resource.data.role == 'pmo' && isAdminEmail()) || inviteMatches(request.resource.data));
-      allow update: if isPMO() || (signedIn() && request.auth.uid == uid && changedOnly(['name', 'phone', 'updatedAt']))
+      allow update: if isPMO() || (signedIn() && request.auth.uid == uid && changedOnly(['name', 'phone', 'kbFav', 'updatedAt']))
         || (signedIn() && request.auth.uid == uid && resource.data.role == 'pending' && inviteMatches(request.resource.data)
             && changedOnly(['role', 'org', 'orgRef', 'projectId', 'updatedAt']));
       allow delete: if isPMO();

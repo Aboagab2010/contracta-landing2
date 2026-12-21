@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.13.0';
+const APP_VERSION = '1.14.0';
 const CHANGELOG = [
+  {v: '1.14.0', d: '2026-12-22', items: ['رفع التسليمات مباشرة إلى Google Drive: تختار الجهة الملف من جهازها فيُحفظ في مجلد المشروع ثم مجلد الجهة، مع جدول «سجل التسليمات» لكل مشروع (يعمل بعد ربط سكربت drive-upload.gs)']},
   {v: '1.13.0', d: '2026-12-21', items: ['بوابة الجمعيات الجديدة: صفحة دخول خاصة بثيم المشروع وحركات هادئة، ولوحة تقدم في البرنامج، ولوحة مؤشرات، و«خطوتكم التالية»', 'مكتبة تعلّم لكل مرحلة مع علامة القراءة، و12 شارة إنجاز باحتفال عند الحصول عليها، وشهادة إتمام PDF عند التخرج', 'الفعاليات: الوقت والمكان ورابط الحضور، مع عدّ تنازلي وإضافة لتقويم الجوال، واستبيان رضا بعد كل ورشة يظهر متوسطه لمدير المشروع', 'إعلانات مدير البرنامج للجمعيات (للجميع أو لمرحلة محددة)، ورابط دخول الجمعيات من تبويب الجمعيات المستفيدة']},
   {v: '1.12.1', d: '2026-12-21', items: ['البوابة المعرفية: «تحميل» يبدأ تنزيل الملف مباشرة دون فتح نافذة أو تبويب جديد']},
   {v: '1.12.0', d: '2026-12-21', items: ['تبويب «البوابة المعرفية» للجميع: أرشيف 216 مستنداً من مجلد Google Drive بحث فوري، تصنيف حسب التخصص، النوع والحجم، روابط اطلاع وتحميل مباشر، المفضلة، وبطاقة نبذة لكل مستند مع معاينة']},
@@ -3261,9 +3262,70 @@ function deliveriesView() {
   ${subs.map(x => `<tr><td><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a>${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ''}</td><td>${esc(target(x))}</td><td class="n">${fmtD(localDate(x.submittedAt))}<br><small class="muted">${esc(x.submittedByName || '')}</small></td><td>${subTag(x.status)}</td><td>${esc(x.reviewNote || '—')}</td></tr>`).join('')}
   </tbody></table></div>` : empty('لم ترفعوا أي تسليم بعد')}</section>`;
 }
+/* رفع التسليم مباشرة إلى Google Drive عبر سكربت Apps Script (CFG.driveHook) */
+const DRIVE_MAX_MB = 25;
+function driveUpload(opts, cur, curT) {
+  let file = null, mode = 'file';
+  openModal(`<div class="du"><h3>${icon('upload', 'sm')} رفع تسليم</h3>
+  <label class="muted">مرتبط بـ<select id="du-t">${opts.map(([k, l]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+  <label class="muted">عنوان التسليم<input id="du-title" value="${esc(curT)}" required></label>
+  <div id="du-filebox"><label class="du-drop" id="du-drop" tabindex="0"><input type="file" id="du-file" hidden><span class="du-ic">${icon('upload')}</span><b>اسحب الملف هنا أو اضغط للاختيار</b><small>PDF أو Word أو Excel أو صور · حتى ${DRIVE_MAX_MB} م.ب · يُحفظ مباشرة في Google Drive</small></label>
+  <div class="du-file" id="du-sel" hidden></div></div>
+  <div id="du-linkbox" hidden><label class="muted">رابط الملف<input id="du-link" type="url" dir="ltr" placeholder="https://"></label><small class="muted">للملفات الأكبر من ${DRIVE_MAX_MB} م.ب: ارفعها على Drive أو OneDrive بمشاركة «لأي شخص لديه الرابط» والصق الرابط.</small></div>
+  <button type="button" class="linkbtn" id="du-mode">ملفي كبير: أرسل رابطاً بدلاً من ذلك</button>
+  <label class="muted">ملاحظات للمراجع<textarea id="du-note" rows="3"></textarea></label>
+  <div class="du-prog" id="du-prog" hidden><span class="ap-bar gold"><i></i></span><small id="du-st">جارٍ الرفع إلى Google Drive…</small></div>
+  <p class="err" id="du-err"></p>
+  <div class="mact"><button class="btn pri" id="du-go">إرسال للمراجعة</button><button class="btn" data-close>إلغاء</button></div></div>`);
+  const $m = q => $('#modal-root ' + q), err = t => { $m('#du-err').textContent = t || ''; };
+  const pick = f => {
+    err(''); if (!f) return;
+    if (f.size > DRIVE_MAX_MB * 1048576) { err(`حجم الملف ${(f.size / 1048576).toFixed(1)} م.ب، والحد ${DRIVE_MAX_MB} م.ب. أرسل رابطاً بدلاً من ذلك.`); return; }
+    file = f; const sel = $m('#du-sel'); sel.hidden = false; $m('#du-drop').hidden = true;
+    sel.innerHTML = `<span class="kb-type t-${(kbType({x: (f.name.split('.').pop() || '').toLowerCase()}) || [])[1] || 'oth'}">${esc((f.name.split('.').pop() || '').toUpperCase())}</span><div><b>${esc(f.name)}</b><small>${kbSize(f.size)}</small></div><button type="button" class="btn sm" id="du-x">تغيير</button>`;
+    $m('#du-x').onclick = () => { file = null; sel.hidden = true; $m('#du-drop').hidden = false; $m('#du-file').value = ''; };
+  };
+  $m('#du-file').onchange = e => pick(e.target.files[0]);
+  const drop = $m('#du-drop');
+  drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $m('#du-file').click(); } };
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => pick(e.dataTransfer.files[0]));
+  $m('#du-t').onchange = e => { const o = opts.find(x => x[0] === e.target.value); if (o) $m('#du-title').value = o[1].replace(/^[^:]+:\s*/, ''); };
+  $m('#du-mode').onclick = () => { mode = mode === 'file' ? 'link' : 'file'; $m('#du-filebox').hidden = mode !== 'file'; $m('#du-linkbox').hidden = mode !== 'link'; $m('#du-mode').textContent = mode === 'file' ? 'ملفي كبير: أرسل رابطاً بدلاً من ذلك' : 'رفع ملف من جهازي بدلاً من ذلك'; err(''); };
+  $m('#du-go').onclick = async () => {
+    const title = $m('#du-title').value.trim(), note = $m('#du-note').value.trim(), target = $m('#du-t').value;
+    if (!title) return err('اكتب عنوان التسليم');
+    const [tc, tid] = target.split(':');
+    const tgt = tc === 'general' ? {projectId: (visibleProjects()[0] || {}).id || S.me.projectId, org: myOrg()} : findIn(tc, tid);
+    if (!tgt || !tgt.projectId) return err('تعذّر تحديد المشروع، تواصلوا مع مدير المشروع');
+    let link = '', extra = {};
+    const go = $m('#du-go'); go.disabled = true;
+    try {
+      if (mode === 'link') { link = $m('#du-link').value.trim(); if (!/^https?:\/\//i.test(link)) { go.disabled = false; return err('الرابط يجب أن يبدأ بـ https://'); } }
+      else {
+        if (!file) { go.disabled = false; return err('اختر الملف أولاً'); }
+        $m('#du-prog').hidden = false; $m('#du-st').textContent = 'جارٍ تجهيز الملف…';
+        const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('تعذّرت قراءة الملف')); r.readAsDataURL(file); });
+        $m('#du-st').textContent = 'جارٍ الرفع إلى Google Drive… لا تغلق النافذة';
+        const idToken = await B().idToken();
+        const resp = await fetch(CFG.driveHook, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({idToken, projectId: tgt.projectId, org: tgt.org || myOrg(), title, note, fileName: file.name, mimeType: file.type || 'application/octet-stream', data})});
+        const j = await resp.json().catch(() => ({ok: false, error: 'استجابة غير متوقعة من خادم الرفع'}));
+        if (!j.ok) throw new Error(j.error || 'تعذّر الرفع');
+        link = j.url; extra = {driveId: j.id, fileName: file.name, fileSize: file.size};
+        $m('#du-st').textContent = 'رُفع الملف، جارٍ تسجيل التسليم…';
+      }
+      const p = proj(tgt.projectId);
+      await B().add('submissions', {projectId: tgt.projectId, org: tgt.org || myOrg(), targetCol: tc, targetId: tid, title, link, note, status: 'submitted', submittedBy: S.me.id, submittedByName: S.me.name, submittedAt: nowISO(), access: p ? projAccess(p) : [], ...extra});
+      if (tc === 'requests') await B().update('requests', tid, {status: 'submitted', updatedAt: nowISO(), updatedBy: S.me.id});
+      closeModal(); toast(mode === 'file' ? 'رُفع الملف إلى Google Drive وأُرسل التسليم للمراجعة' : 'أُرسل التسليم للمراجعة');
+    } catch (e) { console.error(e); go.disabled = false; $m('#du-prog').hidden = true; err(errMsg(e) || String(e.message || e)); }
+  };
+}
 async function submitDelivery(col, id) {
   const opts = [...vis('requests').filter(q => reqSt(q) !== 'accepted').map(q => ['requests:' + q.id, 'تسليم مطلوب: ' + q.title]), ...vis('tasks').filter(t => t.status !== 'done').map(t => ['tasks:' + t.id, 'مهمة: ' + t.title]), ...vis('actions').filter(a => a.status !== 'done').map(a => ['actions:' + a.id, 'إجراء: ' + a.title]), ['general:', 'تسليم عام (غير مرتبط بطلب)']];
   const cur = col && id ? col + ':' + id : opts[0][0], curT = (opts.find(o => o[0] === cur) || opts[0])[1].replace(/^[^:]+:\s*/, '');
+  if (CFG.driveHook && S.mode === 'firebase') return driveUpload(opts, cur, curT);
   const v = await formModal({title: 'رفع تسليم', submit: 'إرسال للمراجعة', values: {target: cur, title: curT}, fields: [
     {k: 'target', label: 'مرتبط بـ', type: 'select', req: true, options: opts, wide: true},
     {k: 'title', label: 'عنوان التسليم', req: true, wide: true},

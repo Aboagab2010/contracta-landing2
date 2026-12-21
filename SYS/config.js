@@ -16,6 +16,8 @@ window.PMO_CONFIG = {
   mailVia: '',
   // بديل بلا Blaze: رابط Google Apps Script (يُستخدم فقط إذا كانت mailVia فارغة)
   mailHook: '',
+  // رفع التسليمات مباشرة إلى Google Drive: رابط Web app لسكربت drive-upload.gs (اتركه فارغاً لإرسال الروابط فقط)
+  driveHook: '',
 
   firebase: {
     apiKey: "AIzaSyDt3pXYUJWMcG9pxHZJ7xPOGM2nWGCgRXg",

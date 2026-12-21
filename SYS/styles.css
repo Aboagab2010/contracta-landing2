@@ -1087,3 +1087,19 @@ tr.tk-row:hover td{background:light-dark(#f7f9fc,#152238)}
 .al-bg .b1{background:color-mix(in srgb,var(--side2,#2a5a9a) 60%,#ffffff);opacity:.18;filter:blur(100px)}
 .al-bg .b3{background:var(--gold);opacity:.16;top:18%;inset-inline-end:auto;inset-inline-start:58%;width:260px;height:260px}
 .al-logo{width:150px;height:150px}.al-logo img{max-width:112px;max-height:112px}
+
+/* رفع التسليم إلى Drive */
+.du{display:flex;flex-direction:column;gap:12px}
+.du h3{display:flex;align-items:center;gap:8px;margin:0}
+.du-drop{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:26px 16px;border:2px dashed var(--line);border-radius:14px;cursor:pointer;background:var(--soft,#f6f8fb);transition:border-color var(--d-2) var(--ease),background-color var(--d-2) var(--ease)}
+.du-drop:hover,.du-drop:focus-visible,.du-drop.over{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 8%,var(--panel));outline:none}
+.du-drop small{color:var(--muted);font-size:12.5px}
+.du-ic{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--panel);color:var(--side);box-shadow:0 4px 12px rgba(23,52,94,.1)}
+.du-file{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;animation:pop-in var(--d-2) var(--ease)}
+.du-file>div{flex:1;display:flex;flex-direction:column;min-width:0}.du-file b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.du-file small{color:var(--muted)}
+.du .linkbtn{align-self:flex-start;font-size:13px}
+.du-prog{display:flex;flex-direction:column;gap:6px}
+.du-prog .ap-bar i{width:40%;transform:none;animation:du-ind 1.4s var(--ease-io) infinite}
+@keyframes du-ind{0%{transform:translateX(160%)}100%{transform:translateX(-260%)}}
+.du-prog small{color:var(--muted)}
+.du [hidden]{display:none!important}

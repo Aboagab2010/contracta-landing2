@@ -1253,3 +1253,21 @@ tr.dg-row:hover .dg-more{opacity:1}
 .cert-pv-in{width:1123px;height:793px;transform-origin:top right;position:absolute;top:0;right:0}
 .cert{position:relative}
 .cert-wm{position:absolute;inset:0;display:grid;place-items:center;font-size:150px;font-weight:800;color:rgba(23,52,94,.06);transform:rotate(-18deg);pointer-events:none;z-index:2}
+
+/* الثيم: شعاران للخلفية الفاتحة والغامقة */
+.th-slots{display:flex;flex-direction:column;gap:12px}
+.th-slot-h{display:flex;flex-direction:column;gap:1px;margin-bottom:6px}
+.th-slot-h b{font-size:14px}.th-slot-h small{font-size:12px}
+.th-slot .th-drop{min-height:118px}
+.th-slot.lt .th-drop{background:#fff}
+.th-slot.dk .th-drop{background:var(--dk,#17345e);border-color:rgba(255,255,255,.28);color:#fff}
+.th-slot.dk .th-drop .muted{color:rgba(255,255,255,.7)}
+.th-slot.dk .th-drop:hover,.th-slot.dk .th-drop.over{border-color:var(--gold);background:var(--dk,#17345e)}
+.th-drop img{max-height:84px}
+.th-x{position:absolute;top:8px;inset-inline-start:8px;z-index:2;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:#fff;color:#c0392b;display:grid;place-items:center;cursor:pointer;transition:transform var(--d-1) var(--ease)}
+.th-x:active{transform:scale(.94)}
+.th-chg{font-size:11px;opacity:0;transition:opacity var(--d-2) var(--ease)}
+.th-slot.dk .th-chg{color:rgba(255,255,255,.75)}
+@media(hover:hover){.th-drop:hover .th-chg{opacity:.8}}
+#th-card-l.off{opacity:.5}
+.th-main .th-mlogo{max-height:26px;max-width:46%;object-fit:contain}

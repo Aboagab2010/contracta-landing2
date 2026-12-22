@@ -191,6 +191,16 @@ service cloud.firestore {
       allow create, update: if signedIn() && request.auth.uid == uid && role() == 'assoc';
     }
 
+    // شهادات الإتمام: تطلبها الجمعية، ويعتمدها مدير المشروع
+    match /certs/{id} {
+      allow read: if canRead() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if role() == 'assoc' && request.resource.data.uid == request.auth.uid
+        && profile().projectId == request.resource.data.projectId
+        && request.resource.data.status == 'pending' && !('number' in request.resource.data);
+      allow update: if canManage(resource.data.projectId) && sameProject();
+      allow delete: if canManage(resource.data.projectId);
+    }
+
     // الجمعية المستفيدة تقرأ سجل جمعيتها فقط
     match /orgs/{oid} {
       allow read: if role() == 'assoc' && profile().orgRef == oid;

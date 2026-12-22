@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.15.1';
+const APP_VERSION = '1.16.0';
 const CHANGELOG = [
+  {v: '1.16.0', d: '2026-12-22', items: ['شهادة الإتمام: تطلبها الجمعية من بوابتها ويعتمدها مدير المشروع فيصدر لها رقم فريد، وتظهر في الشهادة شعار الجهة حسب الثيم واسم المعتمِد', 'تبويب الجمعيات المستفيدة: قسم «شهادات الإتمام» لاعتماد الطلبات والتحقق من صحة أي شهادة برقمها', 'التقويم: الضغط على بند تسليم ينقلك إلى تبويب الجمعيات المستفيدة (أو الجهات الشريكة) ويفتح تفاصيل التسليم مباشرة']},
   {v: '1.15.1', d: '2026-12-22', items: ['تسليمات الجمعيات: الضغط على أي تسليم مطلوب يفتح نافذة بتفاصيله: الوصف، والموعد، وإحصاءات الحالة، وحالة كل جمعية مع معاينة ملفها وملاحظاتها، والقبول أو الإعادة مباشرة، ونسخ تذكير للمتأخرين']},
   {v: '1.15.0', d: '2026-12-22', items: ['بوابة الجمعية: شريط متحرك في الأعلى يعرض المرحلة التي وصلت لها الجمعية وأهم أخبارها، مع خط تقدم في المراحل', 'حركة وحياة أكثر: خلفية متحركة وجزيئات طافية في بطاقة الترحيب، ووميض للخطوة التالية، ونبض للمرحلة الحالية، وظهور الأقسام عند التمرير، وتأثيرات تفاعلية للمؤشرات والشارات']},
   {v: '1.14.2', d: '2026-12-22', items: ['معاينة الملفات المسلّمة في نافذة منبثقة داخل المنصة (ملفات Drive وDocs والمجلدات وPDF والصور)، مع فتحها في تبويب جديد أو تحميلها عند الحاجة']},
@@ -101,7 +102,7 @@ const CHILD = ['meetings', 'tasks', 'risks', 'actions', 'reports', 'wps', 'indic
 const PARTNER_COLS = ['tasks', 'actions', 'requests', 'submissions'];
 const REQST = {open: 'مطلوب', submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
 const SUBST = {submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
-const AP_COLS = ['announcements', 'feedback', 'assocprog'];
+const AP_COLS = ['announcements', 'feedback', 'assocprog', 'certs'];
 const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations', 'trash', 'activity', 'themes', 'mail', ...AP_COLS];
 const MTYPE = {team:'اجتماع الفريق', steering:'لجنة التوجيه', partner:'مع الجهة الشريكة', other:'أخرى'};
 const COLL = {themes:'ثيم', requests:'تسليم مطلوب', submissions:'تسليم', projects:'مشروع', tasks:'مهمة', risks:'خطر / قضية', actions:'إجراء', reports:'تقرير حالة', wps:'حزمة عمل', indicators:'مؤشر', events:'فعالية', orgs:'جمعية', deliverables:'تقرير مجدول', logframe:'الإطار المنطقي', meetings:'اجتماع', users:'مستخدم'};
@@ -412,6 +413,7 @@ const FB = {
       if (S.me.projectId) listen('announcements', F.query(F.collection(db, 'announcements'), F.where('projectId', '==', S.me.projectId))); else S.loaded.add('announcements');
       listen('feedback', F.query(F.collection(db, 'feedback'), F.where('uid', '==', me)));
       one('assocprog', me);
+      listen('certs', F.query(F.collection(db, 'certs'), F.where('uid', '==', me)));
       CHILD.filter(c => !PARTNER_COLS.includes(c) && c !== 'orgs').forEach(c => S.loaded.add(c));
       if (myOrg()) PARTNER_COLS.forEach(c => listen(c, F.query(F.collection(db, c), F.where('org', '==', myOrg()))));
       return;
@@ -819,6 +821,7 @@ function render() {
   if (!fitBrand.f && document.fonts) { fitBrand.f = 1; document.fonts.ready.then(() => fitBrand(document)); }
   if (S.ui.hl) { const h = S.ui.hl; S.ui.hl = ''; setTimeout(() => flashTarget(h), 90); }
   if (S.ui.openTask) { const t = S.ui.openTask; S.ui.openTask = ''; setTimeout(() => taskCard(t), 380); }
+  if (S.ui.openDg) { const g = S.ui.openDg; S.ui.openDg = null; setTimeout(() => delGroup(g.pid, g.key), 380); }
   bindWhatIf(app);
   const gt = $('.g-today');
   if (gt && S.ui.gScroll !== key + (S.ui.gz || '')) { S.ui.gScroll = key + (S.ui.gz || ''); const w = gt.closest('.g-wrap'); w.scrollLeft = 0; const off = gt.getBoundingClientRect().left - w.getBoundingClientRect().left - w.clientWidth / 2; w.scrollLeft += off; }
@@ -1422,6 +1425,7 @@ const LVL = {high: 'عاجل', medium: 'مهم', low: 'للمتابعة'};
 function decisionItems(ps) {
   const ids = new Set(ps.map(p => p.id)), t0 = todayStr(), out = [];
   const b = (a, id, l, cls = '', extra = '') => `<button class="btn sm ${cls}" data-act="${a}" data-id="${esc(id)}"${extra}>${l}</button>`;
+  (S.data.certs || []).filter(c => ids.has(c.projectId) && c.status === 'pending').forEach(c => out.push({lv: 'high', ic: 'inbox', kind: 'طلب شهادة إتمام', t: `${c.orgName} تطلب شهادة إتمام البرنامج`, sub: '', pid: c.projectId, d: localDate(c.requestedAt) || t0, btn: b('cert-ok', c.id, 'اعتماد', 'pri') + b('cert-no', c.id, 'رفض')}));
   S.data.submissions.filter(x => ids.has(x.projectId) && x.status === 'submitted').forEach(x => out.push({lv: 'high', ic: 'inbox', kind: 'تسليم ينتظر مراجعتك', t: `«${x.title}» من ${x.org}`, sub: x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}">فتح الملف</a>` : '', pid: x.projectId, d: localDate(x.createdAt) || t0, btn: b('rev-ok', x.id, 'قبول', 'pri') + b('rev-back', x.id, 'إعادة')}));
   S.data.tasks.filter(t => ids.has(t.projectId) && t.status !== 'done').forEach(t => {
     const late = t.dueDate && t.dueDate < t0 ? diffDays(t0, t.dueDate) : 0;
@@ -1729,6 +1733,7 @@ function projOrgs(p, m, can) {
   ${scoresPanel(p.id)}</div>
   ${regPanel(p)}
   ${annPanel(p)}
+  ${certPanel(p)}
   ${assocDeliveriesPanel(p, can)}
   <section class="panel" style="margin-top:16px"><h2>سجل الجمعيات (${all.length}) <span class="tools">${work ? `<button class="btn sm pri" data-act="add-org" data-id="${esc(p.id)}">جمعية جديدة</button><button class="btn sm" data-act="import-orgs" data-id="${esc(p.id)}">استيراد من جدول</button><button class="btn sm" data-act="scores" data-id="${esc(p.id)}">إدخال درجات القياس</button><button class="btn sm" data-act="promote" data-id="${esc(p.id)}">اعتماد الانتقال</button>` : ''}${can ? `<button class="btn sm" data-act="bulk-req" data-id="${esc(p.id)}">طلب تسليم من الجمعيات</button>` : ''}<button class="btn sm" data-act="export" data-k="orgs" data-id="${esc(p.id)}">تصدير Excel</button></span></h2>
   <div class="tools" style="margin-bottom:12px"><input id="flt-oq" data-filter="oq" type="search" placeholder="بحث بالاسم أو الممثل أو المحافظة" value="${esc(S.ui.oq || '')}">${sel('ost', OST, 'كل المراحل')}${sel('ofield', FIELDS.map(f => [f, f]), 'كل المجالات')}</div>
@@ -2633,6 +2638,13 @@ function calGo(key, pid) {
   const x = calItems(pid || undefined).find(i => calKey(i) === key); if (!x) return;
   closeModal();
   if (x.task) S.ui.openTask = x.id;
+  const rq = x.k === 'report' && x.id ? findIn('requests', x.id) : null;
+  if (rq && !isPartner()) {
+    const isA = assocNames(rq.projectId).has(rq.org);
+    S.ui.ptab = isA ? 'orgs' : 'partners'; S.ui.hl = '';
+    if (isA) S.ui.openDg = {pid: rq.projectId, key: rq.title + '|' + (rq.due || '')};
+    const h = 'project-' + rq.projectId; if (location.hash === '#' + h) render(); else location.hash = h; return;
+  }
   if (x.href.startsWith('project-')) {
     const same = location.hash === '#' + x.href && pid && S.ui.ptab === 'calendar';
     if (same && x.task) { render(); return; }
@@ -3006,7 +3018,7 @@ function apHome() {
   <section class="panel ap-rise ap-rv"${R()}><h2>${icon('medal', 'sm')}شاراتكم <small class="muted" style="font-weight:400">${got.length} من ${bd.length}</small></h2><div class="ap-badges">${bd.map((b, bi) => `<div class="ap-badge${b.on ? ' on' : ''}" style="--bi:${bi}" title="${esc(b.d)}"><span class="md">${icon(b.ic)}</span><b>${esc(b.t)}</b><small>${esc(b.d)}</small></div>`).join('')}</div></section>
   </div>
 
-  <section class="panel ap-rise ap-rv ap-cert${s.r >= 5 ? ' ready' : ''}"${R()}><div class="ap-cert-art">${icon('medal')}</div><div><h2 style="margin:0">شهادة إتمام البرنامج</h2><p class="muted" style="margin:4px 0 0">${s.r >= 5 ? 'مبارك! أتممتم البرنامج، ويمكنكم تنزيل شهادتكم الآن.' : `تُتاح للتنزيل تلقائياً عند التخرج. بقي لكم ${Math.max(0, 5 - Math.max(0, s.r))} ${5 - Math.max(0, s.r) === 1 ? 'مرحلة' : 'مراحل'}.`}</p></div>${s.r >= 5 ? `<button class="btn pri" data-act="ap-cert">${icon('download', 'sm')}تنزيل الشهادة PDF</button>` : `<span class="ap-lock">${icon('lock', 'sm')}مقفلة</span>`}</section>
+  ${apCertSection(s)}
 
   <div class="grid g2">
   <section class="panel ap-rise ap-rv"${R()}><h2>المطلوب منكم حسب الموعد <a href="#ptasks">الكل</a></h2>${items.filter(x => x.open).length ? `<ul class="list">${items.filter(x => x.open).slice(0, 6).map(x => { const n = x.due ? diffDays(x.due, t0) : 99; return `<li>${lvDot(n < 0 ? 'high' : n <= 3 ? 'medium' : 'low')}<div style="flex:1"><b>${esc(x.title)}</b><small>${esc(x.kind)} · ${x.due ? fmtD(x.due) + (n < 0 ? ` · <span class="c-red">متأخر ${-n} يوم</span>` : n === 0 ? ' · اليوم' : ` · بعد ${n} يوم`) : 'بلا موعد'}</small></div></li>`; }).join('')}</ul>` : empty('لا يوجد مطلوب مفتوح الآن')}</section>
@@ -3069,15 +3081,41 @@ function apSurvey(id) {
   };
 }
 /* ---------- شهادة الإتمام ---------- */
+const myCert = () => (S.data.certs || []).filter(c => c.uid === S.me.id).sort((a, b) => String(b.requestedAt).localeCompare(String(a.requestedAt)))[0] || null;
+function apCertSection(s) {
+  const c = myCert(), ready = s.r >= 5;
+  const st = !ready ? 'locked' : !c ? 'can' : c.status;
+  const msg = {locked: `تُتاح عند التخرج. بقي لكم ${Math.max(0, 5 - Math.max(0, s.r))} ${5 - Math.max(0, s.r) === 1 ? 'مرحلة' : 'مراحل'}.`, can: 'مبارك! أتممتم البرنامج. اطلبوا شهادة الإتمام، وتصدر بعد موافقة مدير المشروع.', pending: `أُرسل طلبكم في ${c ? fmtD(localDate(c.requestedAt)) : ''}، وهو بانتظار موافقة مدير المشروع.`, approved: `اعتمد مدير المشروع شهادتكم${c && c.approvedAt ? ' في ' + fmtD(localDate(c.approvedAt)) : ''}. رقم الشهادة: ${c ? c.number : ''}`, rejected: `لم يُعتمد الطلب${c && c.note ? ': ' + c.note : ''}. يمكنكم التواصل مع مدير البرنامج ثم إعادة الطلب.`}[st];
+  const btn = {locked: `<span class="ap-lock">${icon('lock', 'sm')}مقفلة</span>`, can: `<button class="btn pri" data-act="ap-cert-req">${icon('medal', 'sm')}طلب شهادة إتمام البرنامج</button>`, pending: `<span class="ap-lock wait">${icon('clock', 'sm')}بانتظار الموافقة</span>`, approved: `<button class="btn pri" data-act="ap-cert">${icon('download', 'sm')}تنزيل الشهادة PDF</button>`, rejected: `<button class="btn pri" data-act="ap-cert-req">إعادة طلب الشهادة</button>`}[st];
+  return `<section class="panel ap-rise ap-rv ap-cert${ready ? ' ready' : ''} cs-${st}"><div class="ap-cert-art">${icon('medal')}</div><div><h2 style="margin:0">شهادة إتمام البرنامج</h2><p class="muted" style="margin:4px 0 0">${esc(msg)}</p></div>${btn}</section>`;
+}
+async function apCertReq() {
+  const s = apState(); if (s.r < 5 || !s.o) return;
+  const c = myCert(); if (c && ['pending', 'approved'].includes(c.status)) return;
+  if (!await confirmBox('إرسال طلب شهادة إتمام البرنامج إلى مدير المشروع للموافقة؟')) return;
+  const p = s.p;
+  await run(() => B().add('certs', {uid: S.me.id, projectId: p.id, org: myOrg() || s.o.name, orgId: s.o.id, orgName: s.o.name, projectName: p.name, status: 'pending', requestedAt: nowISO(), requestedByName: S.me.name || '', access: projAccess(p)}), 'أُرسل طلب الشهادة لمدير المشروع');
+}
+/* الشعار للطباعة: يُحوَّل إلى صورة PNG مضمّنة حتى يظهر في PDF مهما كان مصدره */
+async function logoData(src) {
+  if (!src) return '';
+  try {
+    if (!src.startsWith('data:')) { const r = await fetch(src, {mode: 'cors'}); if (!r.ok) throw 0; const b = await r.blob(); src = await new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = rej; f.readAsDataURL(b); }); }
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+    const w = img.naturalWidth || 600, h = img.naturalHeight || 240, k = Math.min(1, 900 / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/png');
+  } catch (e) { console.warn('logo', e); return ''; }
+}
 async function apCert() {
-  const s = apState(); if (s.r < 5) return;
-  const th = activeTheme(), v = th ? themeVars(th) : {'--side': '#17345e', '--gold': '#b19452'}, logo = printLogo();
-  const pm = s.p ? (user(s.p.managerId) || {name: userName(s.p.managerId)}) : {name: ''};
-  const lt = (c, t) => rgb2hex(mix(hex2rgb(c), [255, 255, 255], t));
-  const html = `<div class="cert" style="--cs:${v['--side']};--cg:${v['--gold']};--cs2:${lt(v['--side'], .9)};--cg2:${lt(v['--gold'], .88)}"><div class="cert-in">${logo ? `<img class="cert-logo" src="${esc(logo)}" alt="">` : ''}<small class="cert-k" dir="ltr">CERTIFICATE OF COMPLETION</small><h1>شهادة إتمام البرنامج</h1><p>تشهد إدارة البرنامج بأن</p><h2>${esc(s.o.name)}</h2><p>قد أتمّت بنجاح جميع مراحل</p><h3>${esc((s.p || {}).name || '')}</h3>
-  <div class="cert-st">${ORDER.slice(1).map(st => `<span>${OST[st]}</span>`).join('<i></i>')}</div>
-  <div class="cert-f"><div><b>${fmtD(todayStr())}</b><small>تاريخ الإصدار</small></div><div><b>${esc(pm.name || '')}</b><small>مدير البرنامج</small></div><div><b dir="ltr">${esc((s.o.id || '').slice(0, 8).toUpperCase())}</b><small>رقم الشهادة</small></div></div></div></div>`;
+  const s = apState(), c = myCert(); if (s.r < 5 || !c || c.status !== 'approved') return;
   busy(1);
+  const th = activeTheme(), v = th ? themeVars(th) : {'--side': '#17345e', '--gold': '#b19452'};
+  const logo = await logoData(th && th.logo ? th.logo : CFG.logo), plat = th && th.logo && CFG.logo ? await logoData(CFG.logo) : '';
+  const lt = (x, t) => rgb2hex(mix(hex2rgb(x), [255, 255, 255], t));
+  const html = `<div class="cert" style="--cs:${v['--side']};--cg:${v['--gold']};--cs2:${lt(v['--side'], .9)};--cg2:${lt(v['--gold'], .88)}"><div class="cert-in"><div class="cert-logos">${logo ? `<img class="cert-logo" src="${logo}" alt="">` : ''}${plat ? `<img class="cert-logo sm" src="${plat}" alt="">` : ''}</div><small class="cert-k" dir="ltr">CERTIFICATE OF COMPLETION</small><h1>شهادة إتمام البرنامج</h1><p>تشهد إدارة البرنامج بأن</p><h2>${esc(s.o.name)}</h2><p>قد أتمّت بنجاح جميع مراحل</p><h3>${esc((s.p || {}).name || '')}</h3>
+  <div class="cert-st">${ORDER.slice(1).map(st => `<span>${OST[st]}</span>`).join('<i></i>')}</div>
+  <div class="cert-f"><div><b>${fmtD(localDate(c.approvedAt || nowISO()))}</b><small>تاريخ الإصدار</small></div><div><b>${esc(c.approvedByName || '')}</b><small>مدير البرنامج (معتمِد الشهادة)</small></div><div><b dir="ltr">${esc(c.number)}</b><small>رقم الشهادة</small></div></div>
+  <small class="cert-ver">يمكن التحقق من صحة الشهادة لدى إدارة البرنامج برقمها</small></div></div>`;
   const box = document.createElement('div'); box.className = 'pdf-box cert-box'; box.innerHTML = html; document.body.appendChild(box);
   try {
     const h2p = await loadPdf(); rtlCanvas(true); if (document.fonts && document.fonts.ready) await document.fonts.ready;
@@ -3085,6 +3123,25 @@ async function apCert() {
     toast('نُزّلت شهادة الإتمام');
   } catch (e) { console.error(e); toast(errMsg(e), 'err'); }
   finally { rtlCanvas(false); box.remove(); busy(-1); }
+}
+/* ---------- جهة مدير المشروع: طلبات الشهادات والتحقق منها ---------- */
+const certNo = p => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let r = ''; const b = crypto.getRandomValues(new Uint8Array(5)); b.forEach(x => r += a[x % a.length]); return `${(p.code || 'PMO').replace(/[^A-Za-z0-9-]/g, '').toUpperCase() || 'PMO'}-${new Date().getFullYear()}-${r}`; };
+function certPanel(p) {
+  const can = canManage(p), list = (S.data.certs || []).filter(c => c.projectId === p.id);
+  const pend = list.filter(c => c.status === 'pending'), ok = list.filter(c => c.status === 'approved').sort((a, b) => String(b.approvedAt).localeCompare(String(a.approvedAt)));
+  return `<section class="panel" style="margin-top:16px"><h2>${icon('medal', 'sm')}شهادات الإتمام <small class="muted" style="font-weight:400">${pend.length ? `<span class="c-amber">${pend.length} طلب بانتظار موافقتك</span>` : `${ok.length} شهادة معتمدة`}</small></h2>
+  <form class="cv-form" data-form="cert-verify" data-pid="${esc(p.id)}"><label class="muted">التحقق من صحة شهادة<span class="cv-in">${icon('search', 'sm')}<input id="cv-no" dir="ltr" placeholder="${esc((p.code || 'PMO').toUpperCase())}-2026-XXXXX" autocomplete="off" aria-label="رقم الشهادة"></span></label><button class="btn pri" type="submit">تحقق</button></form>
+  <div id="cv-res" aria-live="polite"></div>
+  ${pend.length ? `<h3 class="ksec">طلبات بانتظار الموافقة</h3><ul class="list">${pend.map(c => { const o = orgsOf(p.id).find(x => x.id === c.orgId || x.name === c.orgName); return `<li><div style="flex:1"><b>${o ? `<a href="#org-${esc(o.id)}">${esc(c.orgName)}</a>` : esc(c.orgName)}</b><small>طلبها ${esc(c.requestedByName || '')} · ${fmtD(localDate(c.requestedAt))} · المرحلة الحالية: ${esc(o ? OST[o.stage] || '' : '—')}</small></div>${can ? `<span class="acts"><button class="btn sm pri" data-act="cert-ok" data-id="${esc(c.id)}">اعتماد وإصدار</button><button class="btn sm" data-act="cert-no" data-id="${esc(c.id)}">رفض</button></span>` : ''}</li>`; }).join('')}</ul>` : ''}
+  ${ok.length ? `<details style="margin-top:10px"${pend.length ? '' : ' open'}><summary class="muted">الشهادات المعتمدة (${ok.length})</summary><div class="scroll"><table class="stack"><thead><tr><th>رقم الشهادة</th><th>الجمعية</th><th>تاريخ الاعتماد</th><th>المعتمِد</th></tr></thead><tbody>${ok.map(c => `<tr><td dir="ltr" class="n"><b>${esc(c.number)}</b></td><td>${esc(c.orgName)}</td><td class="n">${fmtD(localDate(c.approvedAt))}</td><td>${esc(c.approvedByName || '')}</td></tr>`).join('')}</tbody></table></div></details>` : (pend.length ? '' : '<p class="muted" style="font-size:13px;margin:8px 0 0">تطلب الجمعية الشهادة من بوابتها بعد وصولها لمرحلة «متخرجة»، ويصلك الطلب هنا للاعتماد.</p>')}</section>`;
+}
+function certVerify(pid, no) {
+  const n = String(no || '').trim().toUpperCase(), el = $('#cv-res'); if (!el) return;
+  if (!n) { el.innerHTML = ''; return; }
+  const c = (S.data.certs || []).find(x => String(x.number || '').toUpperCase() === n);
+  el.innerHTML = c && c.status === 'approved'
+    ? `<div class="cv-card ok"><span class="cv-ic">${icon('check')}</span><div><b>شهادة صحيحة ومعتمدة</b><small>رقم <bdi dir="ltr">${esc(c.number)}</bdi> · ${esc(c.orgName)} · ${esc(c.projectName || (proj(c.projectId) || {}).name || '')}</small><small>اعتمدها ${esc(c.approvedByName || '')} في ${fmtD(localDate(c.approvedAt))}${c.projectId !== pid ? ' · <b>تنبيه: الشهادة تخص مشروعاً آخر</b>' : ''}</small></div></div>`
+    : `<div class="cv-card no"><span class="cv-ic">${icon('x')}</span><div><b>${c ? 'الرقم موجود لكن الشهادة غير معتمدة' : 'لا توجد شهادة بهذا الرقم'}</b><small>تأكد من كتابة الرقم كما في الشهادة، مثل <bdi dir="ltr">ACC-EST-01-2026-7K3QX</bdi></small></div></div>`;
 }
 
 /* ---------- صفحة دخول الجمعيات ---------- */
@@ -3928,6 +3985,9 @@ const ACT = {
   'ap-read': d => { apMarkRead(d.id, !(apProg().read || []).includes(d.id)); render(); },
   'ap-stage': d => { S.ui.apStage = d.id; render(); },
   'ap-cert': () => apCert(),
+  'ap-cert-req': () => apCertReq(),
+  'cert-ok': async d => { const c = (S.data.certs || []).find(x => x.id === d.id), p = c && proj(c.projectId); if (!c || !p || !canManage(p)) return; if (!await confirmBox(`اعتماد شهادة إتمام «${c.orgName}» وإصدار رقمها؟ تستطيع الجمعية تنزيلها بعد الاعتماد مباشرة.`)) return; const number = certNo(p); run(() => B().update('certs', c.id, {status: 'approved', number, approvedBy: S.me.id, approvedByName: S.me.name || '', approvedAt: nowISO(), access: projAccess(p)}), 'اعتُمدت الشهادة برقم ' + number); },
+  'cert-no': async d => { const c = (S.data.certs || []).find(x => x.id === d.id); if (!c) return; const v = await formModal({title: 'رفض طلب الشهادة', submit: 'رفض', fields: [{k: 'note', label: 'السبب (يظهر للجمعية)', type: 'textarea', req: true, wide: true}]}); if (v) run(() => B().update('certs', c.id, {status: 'rejected', note: v.note, reviewedBy: S.me.id, reviewedAt: nowISO()}), 'رُفض الطلب'); },
   'assoc-link': d => { const url = apLink(d.id); openModal(`<h3>رابط دخول الجمعيات</h3><p class="muted">صفحة دخول خاصة بالجمعيات بثيم المشروع. أرسلوا هذا الرابط لممثلي الجمعيات المقبولة ليدخلوا إلى بوابتهم.</p><input id="rl" value="${esc(url)}" dir="ltr" readonly onclick="this.select()"><div class="mact"><button class="btn pri" data-act="copy-rl">نسخ الرابط</button><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">معاينة</a><button class="btn" data-close>إغلاق</button></div>`); },
   'ann-add': d => { const p = proj(d.id); if (p && canManage(p)) annForm(p); },
   'ann-edit': d => { const a = (S.data.announcements || []).find(x => x.id === d.id), p = a && proj(a.projectId); if (p && canManage(p)) annForm(p, a); },
@@ -4065,6 +4125,7 @@ document.addEventListener('submit', async e => {
   const f = e.target;
   if (!f.dataset.form) return;
   e.preventDefault();
+  if (f.dataset.form === 'cert-verify') { certVerify(f.dataset.pid, ($('#cv-no') || {}).value); return; }
   if (f.dataset.form === 'register') { submitRegistration(f); return; }
   const email = ($('#l-email').value || '').trim(), pw = $('#l-pw').value, err = $('#l-err');
   err.textContent = '';

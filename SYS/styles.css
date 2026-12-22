@@ -1119,3 +1119,83 @@ tr.tk-row:hover td{background:light-dark(#f7f9fc,#152238)}
 .pv-none{display:flex;flex-direction:column;align-items:center;gap:8px;padding:40px 16px;text-align:center;border:1px dashed var(--line);border-radius:12px}
 .pv-note{margin:0;font-size:13px}
 @media(max-width:720px){.pv-frame{height:62vh}}
+
+/* ===== بوابة الجمعية: شريط المرحلة المتحرك ===== */
+.ap-ticker{position:relative;display:flex;align-items:stretch;border-radius:16px;overflow:hidden;background:var(--panel);border:1px solid var(--line);box-shadow:0 6px 20px rgba(23,52,94,.06);min-height:48px}
+.ap-tk-badge{position:relative;z-index:2;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px;background:linear-gradient(135deg,var(--side),var(--side2,#24497e));color:#fff;font-size:13px;white-space:nowrap}
+.ap-tk-badge b{background:var(--gold);color:#fff;padding:4px 10px;border-radius:999px;font-size:13px}
+.ap-tk-badge:after{content:"";position:absolute;inset-inline-end:-14px;top:0;bottom:0;width:28px;background:inherit;transform:skewX(-14deg);z-index:-1}
+.ap-tk-live{width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 0 rgba(74,222,128,.6);animation:tk-live 1.8s ease-out infinite}
+@keyframes tk-live{70%{box-shadow:0 0 0 8px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
+.ap-tk-view{position:relative;flex:1;overflow:hidden;display:flex;align-items:center;mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.ap-tk-track{display:flex;align-items:center;width:max-content;white-space:nowrap;animation:tk-run linear infinite;padding-inline-start:20px}
+.ap-ticker:hover .ap-tk-track{animation-play-state:paused}
+@keyframes tk-run{from{transform:translateX(0)}to{transform:translateX(50%)}}
+.ap-tk-track .tkx{display:inline-flex;align-items:center;gap:7px;font-size:14px;color:var(--ink);padding:0 6px}
+.ap-tk-track .tkx b{color:var(--side)}
+.ap-tk-track .tkx .ic{color:var(--gold)}
+.tk-dot{width:5px;height:5px;border-radius:50%;background:var(--gold);opacity:.6;margin:0 14px;flex:none}
+.ap-tk-prog{position:absolute;inset-inline:0;bottom:0;height:3px;background:var(--soft,#eef1f5)}
+.ap-tk-prog i{position:absolute;inset:0;transform-origin:right;background:linear-gradient(270deg,var(--side),var(--gold));transition:transform 1200ms var(--ease-io);overflow:hidden}
+.ap-tk-prog i:after{content:"";position:absolute;top:0;bottom:0;width:60px;background:linear-gradient(90deg,transparent,#fff9,transparent);animation:shine 2.6s var(--ease-io) infinite}
+@keyframes shine{from{inset-inline-start:-60px}to{inset-inline-start:110%}}
+
+/* ===== حياة أكثر في البطل ===== */
+.ap-hero{background-size:180% 180%;animation:hero-flow 18s ease-in-out infinite alternate}
+@keyframes hero-flow{from{background-position:0% 0%}to{background-position:100% 60%}}
+.ap-orbs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.ap-orbs i{position:absolute;border-radius:50%;background:radial-gradient(circle at 30% 30%,#ffffff55,#ffffff08 70%);animation:orb 14s ease-in-out infinite alternate}
+.ap-orbs i:nth-child(1){width:14px;height:14px;top:20%;inset-inline-start:42%;animation-duration:11s}
+.ap-orbs i:nth-child(2){width:8px;height:8px;top:70%;inset-inline-start:30%;animation-duration:9s;animation-delay:-3s}
+.ap-orbs i:nth-child(3){width:22px;height:22px;top:30%;inset-inline-start:55%;animation-duration:16s;animation-delay:-6s;opacity:.7}
+.ap-orbs i:nth-child(4){width:10px;height:10px;top:60%;inset-inline-start:62%;animation-duration:12s;animation-delay:-2s}
+.ap-orbs i:nth-child(5){width:120px;height:120px;top:-30px;inset-inline-start:48%;background:radial-gradient(circle,color-mix(in srgb,var(--gold) 35%,transparent),transparent 70%);animation-duration:20s}
+@keyframes orb{0%{transform:translate(0,0)}50%{transform:translate(-24px,-14px)}100%{transform:translate(18px,10px)}}
+.ap-ring{animation:ring-glow 3.2s ease-in-out 1.4s infinite}
+@keyframes ring-glow{50%{filter:drop-shadow(0 0 14px color-mix(in srgb,var(--gold) 55%,transparent))}}
+.ap-chip.st{position:relative;overflow:hidden}
+.ap-chip.st:after{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,#ffffff70,transparent);animation:chip-shine 3.6s var(--ease-io) 1s infinite;inset-inline-start:-50%}
+@keyframes chip-shine{0%{inset-inline-start:-50%}45%,100%{inset-inline-start:130%}}
+
+/* الخطوة التالية: وميض وانتباه */
+.ap-next{position:relative;overflow:hidden}
+.ap-sheen{position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--lc) 14%,transparent) 50%,transparent 70%);transform:translateX(100%);animation:sheen 1.4s var(--ease-io) .8s both}
+@keyframes sheen{to{transform:translateX(-100%)}}
+.ap-next-ic{animation:bob 3s ease-in-out infinite}
+.ap-next.lv-red .ap-next-ic,.ap-next.lv-amber .ap-next-ic{animation:bob 3s ease-in-out infinite,attn 2.4s ease-out infinite}
+@keyframes bob{50%{transform:translateY(-3px)}}
+@keyframes attn{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--lc) 40%,transparent)}70%,100%{box-shadow:0 0 0 10px transparent}}
+
+/* المؤشرات */
+.ap-kpis .kpi{transition:transform var(--d-2) var(--ease),box-shadow var(--d-2) var(--ease),border-color var(--d-2) var(--ease)}
+@media (hover:hover){.ap-kpis .kpi:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(23,52,94,.1);border-color:color-mix(in srgb,var(--gold) 40%,var(--line))}.ap-kpis .kpi:hover small .ic{animation:pop-in var(--d-3) var(--ease)}}
+.view.enter .ap-kpis .kpi{animation:rise-in var(--d-3) var(--ease) both}
+.view.enter .ap-kpis .kpi:nth-child(2){animation-delay:60ms}.view.enter .ap-kpis .kpi:nth-child(3){animation-delay:120ms}.view.enter .ap-kpis .kpi:nth-child(4){animation-delay:180ms}.view.enter .ap-kpis .kpi:nth-child(5){animation-delay:240ms}
+
+/* الرحلة: نبض المرحلة الحالية ولمعان الخط */
+.ap-journey .st.cur i{animation:cur-pulse 2.4s ease-out 1.2s infinite}
+@keyframes cur-pulse{0%{box-shadow:0 0 0 6px color-mix(in srgb,var(--gold) 22%,transparent),0 0 0 6px color-mix(in srgb,var(--gold) 30%,transparent)}100%{box-shadow:0 0 0 6px color-mix(in srgb,var(--gold) 22%,transparent),0 0 0 16px transparent}}
+.ap-journey .line i{overflow:hidden}
+.ap-journey .line i:after{content:"";position:absolute;top:0;bottom:0;width:50px;background:linear-gradient(90deg,transparent,#ffffffaa,transparent);animation:shine 3s var(--ease-io) 1.4s infinite}
+@media (hover:hover){.ap-journey .st:hover i{transform:translateY(-2px) scale(1.06)}}
+
+/* الشارات واللوحات */
+.ap-badge.on{position:relative;overflow:hidden}
+.ap-badge.on:after{content:"";position:absolute;top:-20%;bottom:-20%;width:40%;inset-inline-start:-60%;background:linear-gradient(100deg,transparent,#ffffff8a,transparent);transform:skewX(-12deg)}
+@media (hover:hover){.ap-badge.on:hover:after{animation:badge-shine 700ms var(--ease) both}.ap-badge.on:hover .md{animation:md-wiggle 600ms var(--ease)}}
+@keyframes badge-shine{to{inset-inline-start:130%}}
+@keyframes md-wiggle{30%{transform:rotate(-10deg) scale(1.08)}60%{transform:rotate(6deg)}}
+.view.enter .ap-badge{animation:pop-in var(--d-3) var(--ease) both;animation-delay:calc(300ms + var(--bi,0) * 40ms)}
+@media (hover:hover){.ap .panel{transition:box-shadow var(--d-2) var(--ease)}.ap .panel:hover{box-shadow:0 10px 30px rgba(23,52,94,.08)}.ap-docs li:hover{transform:translateX(-3px)}}
+.ap-docs li{transition:transform var(--d-2) var(--ease),background-color var(--d-2) var(--ease),border-color var(--d-2) var(--ease)}
+.ap-cd b{display:inline-block}.ap-cd b.flip{animation:flip 500ms var(--ease)}
+@keyframes flip{from{transform:rotateX(90deg);opacity:.3}}
+.ap-cert.ready .ap-cert-art{animation:ring-glow 3s ease-in-out infinite}
+
+/* ظهور الأقسام عند التمرير (الحالة الأساسية ظاهرة؛ تُخفى فقط بعد تشغيل JS) */
+.ap.rv-ready .ap-rv.rv:not(.in){opacity:.35;transform:translateY(16px)}
+.ap.rv-ready .ap-rv.rv{transition:opacity 520ms var(--ease),transform 520ms var(--ease);transition-delay:calc(var(--ri,0) * 70ms)}
+@media (prefers-reduced-motion:reduce){.ap-tk-track{animation:none;flex-wrap:wrap;white-space:normal}.ap-hero,.ap-orbs i,.ap-ring,.ap-next-ic,.ap-journey .st.cur i{animation:none!important}.ap.rv-ready .ap-rv.rv:not(.in){opacity:1;transform:none}}
+@media print{.ap-ticker{display:none}}
+@media(max-width:720px){.ap-tk-badge{padding:0 10px;font-size:12px}.ap-tk-badge b{display:none}}
+.ap-tk-track{flex:none}.ap-tk-track>*{flex:none}

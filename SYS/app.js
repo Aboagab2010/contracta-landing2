@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.14.2';
+const APP_VERSION = '1.15.0';
 const CHANGELOG = [
+  {v: '1.15.0', d: '2026-12-22', items: ['بوابة الجمعية: شريط متحرك في الأعلى يعرض المرحلة التي وصلت لها الجمعية وأهم أخبارها، مع خط تقدم في المراحل', 'حركة وحياة أكثر: خلفية متحركة وجزيئات طافية في بطاقة الترحيب، ووميض للخطوة التالية، ونبض للمرحلة الحالية، وظهور الأقسام عند التمرير، وتأثيرات تفاعلية للمؤشرات والشارات']},
   {v: '1.14.2', d: '2026-12-22', items: ['معاينة الملفات المسلّمة في نافذة منبثقة داخل المنصة (ملفات Drive وDocs والمجلدات وPDF والصور)، مع فتحها في تبويب جديد أو تحميلها عند الحاجة']},
   {v: '1.14.1', d: '2026-12-22', items: ['تفعيل الرفع المباشر للتسليمات إلى Google Drive']},
   {v: '1.14.0', d: '2026-12-22', items: ['رفع التسليمات مباشرة إلى Google Drive: تختار الجهة الملف من جهازها فيُحفظ في مجلد المشروع ثم مجلد الجهة، مع جدول «سجل التسليمات» لكل مشروع (يعمل بعد ربط سكربت drive-upload.gs)']},
@@ -811,7 +812,7 @@ function render() {
   app.innerHTML = shell(r, (V[r.v] || (isPartner() ? portalView : dashboardView))());
   decorate(app);
   motionFx(app, r.v + (r.id || ''));
-  if (isAssoc() && S.ui.anim) apAnimate(app);
+  if (isAssoc()) { if (S.ui.anim) apAnimate(app); apReveal(app); }
   fitBrand(app);
   tickClock();
   if (!fitBrand.f && document.fonts) { fitBrand.f = 1; document.fonts.ready.then(() => fitBrand(document)); }
@@ -2894,7 +2895,7 @@ const apBar = (v, cls = '') => `<span class="ap-bar ${cls}"><i data-w="${Math.ro
 function apAnimate(root) {
   if (AP_REDUCE()) return;
   $$('.ap-ring .fg', root).forEach(c => { const fin = c.style.strokeDashoffset; c.style.transition = 'none'; c.style.strokeDashoffset = c.dataset.from; c.getBoundingClientRect(); requestAnimationFrame(() => { c.style.transition = ''; c.style.strokeDashoffset = fin; }); });
-  $$('.ap-bar i[data-w], .ap-journey .line i', root).forEach(i => { const fin = i.style.transform; i.style.transition = 'none'; i.style.transform = 'scaleX(0)'; i.getBoundingClientRect(); requestAnimationFrame(() => requestAnimationFrame(() => { i.style.transition = ''; i.style.transform = fin; })); });
+  $$('.ap-bar i[data-w], .ap-journey .line i, .ap-tk-prog i', root).forEach(i => { const fin = i.style.transform; i.style.transition = 'none'; i.style.transform = 'scaleX(0)'; i.getBoundingClientRect(); requestAnimationFrame(() => requestAnimationFrame(() => { i.style.transition = ''; i.style.transform = fin; })); });
   const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { apCount(e.target); io.unobserve(e.target); } }), {threshold: .4}) : null;
   $$('[data-count]', root).forEach(el => io ? io.observe(el) : apCount(el));
 }
@@ -2913,7 +2914,7 @@ function apCdTxt(ms) {
   const u = (n, l) => `<span><b>${n}</b><small>${l}</small></span>`;
   return (d ? u(d, d === 1 ? 'يوم' : d === 2 ? 'يومان' : d <= 10 ? 'أيام' : 'يوماً') : '') + u(h, 'ساعة') + u(m, 'دقيقة');
 }
-setInterval(() => $$('[data-cd]').forEach(el => { el.innerHTML = apCdTxt(+el.dataset.cd); }), 30000);
+setInterval(() => $$('[data-cd]').forEach(el => { const old = [...el.querySelectorAll('b')].map(b => b.textContent); el.innerHTML = apCdTxt(+el.dataset.cd); el.querySelectorAll('b').forEach((b, i) => { if (old[i] !== undefined && old[i] !== b.textContent) b.classList.add('flip'); }); }), 30000);
 function apIcs(id) {
   const s = apState(), e = s.sched.find(x => x.id === id); if (!e) return;
   const pad = n => String(n).padStart(2, '0'), ds = e.date.replace(/-/g, ''), tm = /^\d{1,2}:\d{2}$/.test(e.time || '') ? e.time.padStart(5, '0') : '';
@@ -2927,6 +2928,37 @@ function apIcs(id) {
   toast('نُزّل موعد «' + e.title + '»، افتحه لإضافته لتقويمك');
 }
 
+
+/* شريط المرحلة المتحرك أعلى بوابة الجمعية */
+function apTicker(s, nx, got, total) {
+  const n = ORDER.length, cur = s.excluded ? -1 : Math.max(0, s.r), st = s.excluded ? 'خارج المسار' : OST[ORDER[cur]];
+  const nextSt = !s.excluded && cur < n - 1 ? OST[ORDER[cur + 1]] : '';
+  const ev = s.upcoming[0];
+  const items = [
+    `${icon('flag', 'sm')}وصلتم إلى مرحلة <b>${esc(st)}</b>`,
+    s.excluded ? '' : `المرحلة <b>${cur + 1}</b> من <b>${n}</b>`,
+    nextSt ? `${icon('target', 'sm')}المرحلة القادمة: <b>${esc(nextSt)}</b>` : `${icon('medal', 'sm')}<b>أتممتم البرنامج</b>`,
+    `${icon('star', 'sm')}إنجازكم <b>${s.overall}%</b>`,
+    `${icon('medal', 'sm')}<b>${got}</b> من ${total} شارة`,
+    ev ? `${icon('cal', 'sm')}${esc(ev.title)}: <b>${diffDays(ev.date, s.t0) === 0 ? 'اليوم' : diffDays(ev.date, s.t0) === 1 ? 'غداً' : 'بعد ' + diffDays(ev.date, s.t0) + ' يوم'}</b>` : '',
+    nx && nx.lv !== 'green' ? `${icon('clock', 'sm')}${esc(nx.t)}` : ''
+  ].filter(Boolean);
+  const run = items.map(t => `<span class="tkx">${t}</span><i class="tk-dot" aria-hidden="true"></i>`).join('');
+  const dur = Math.max(26, items.length * 6), delay = -((Date.now() / 1000) % dur).toFixed(2);
+  const frac = s.excluded ? 0 : cur / (n - 1);
+  return `<section class="ap-ticker" aria-label="مرحلة الجمعية: ${esc(st)}"><div class="ap-tk-badge"><span class="ap-tk-live" aria-hidden="true"></span>المرحلة ${s.excluded ? '—' : cur + 1}/${n}<b>${esc(st)}</b></div>
+  <div class="ap-tk-view"><div class="ap-tk-track" style="animation-duration:${dur}s;animation-delay:${delay}s" aria-hidden="true">${run}${run}</div><span class="sr">${items.map(t => t.replace(/<[^>]+>/g, '')).join(' · ')}</span></div>
+  <div class="ap-tk-prog" aria-hidden="true"><i style="transform:scaleX(${frac.toFixed(3)})"></i></div></section>`;
+}
+/* ظهور الأقسام عند التمرير */
+function apReveal(root) {
+  const ap = $('.ap', root); if (!ap || AP_REDUCE() || !('IntersectionObserver' in window)) return;
+  const els = $$('.ap-rv', ap).filter(el => el.getBoundingClientRect().top > innerHeight * .92);
+  if (!els.length) return;
+  ap.classList.add('rv-ready');
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), {rootMargin: '0px 0px -8% 0px'});
+  els.forEach((el, i) => { el.classList.add('rv'); el.style.setProperty('--ri', i % 3); io.observe(el); });
+}
 /* ---------- الصفحة الرئيسية للجمعية ---------- */
 function apHome() {
   if (!window.KB) loadKb().then(() => { if (route().v === 'portal') render(); }).catch(() => {});
@@ -2941,11 +2973,12 @@ function apHome() {
   setTimeout(() => apCelebrate(bd), 900);
   let i = 0; const R = () => ` style="--i:${Math.min(i++, 8)}"`;
   return `<div class="ap">
-  <section class="ap-hero ap-rise"${R()}><div class="ap-hero-t"><small>${hr < 12 ? 'صباح الخير' : 'مساء الخير'}، ${esc(S.me.name || '')}</small><h1>${esc(s.o.name)}</h1>
+  ${apTicker(s, nx, got.length, bd.length)}
+  <section class="ap-hero ap-rise"${R()}><div class="ap-orbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="ap-hero-t"><small>${hr < 12 ? 'صباح الخير' : 'مساء الخير'}، ${esc(S.me.name || '')}</small><h1>${esc(s.o.name)}</h1>
     <p>${esc((s.p || {}).name || '')}</p><div class="ap-chips"><span class="ap-chip st">${esc(OST[cur] || '')}</span>${s.o.city ? `<span class="ap-chip">${esc(s.o.city)}</span>` : ''}${s.o.field ? `<span class="ap-chip">${esc(s.o.field)}</span>` : ''}<span class="ap-chip">${icon('medal', 'sm')}${got.length} شارة</span></div></div>
     <div class="ap-hero-r">${apRing(s.overall)}<span class="ap-ring-l">إنجازكم في البرنامج</span></div></section>
 
-  <section class="ap-next lv-${nx.lv} ap-rise"${R()}><span class="ap-next-ic">${icon(nx.lv === 'red' ? 'info' : nx.lv === 'amber' ? 'clock' : nx.lv === 'blue' ? 'star' : 'check')}</span><div><small>خطوتكم التالية</small><b>${esc(nx.t)}</b><p>${esc(nx.d)}</p></div><div class="ap-next-b">${nx.b}</div></section>
+  <section class="ap-next lv-${nx.lv} ap-rise"${R()}><span class="ap-sheen" aria-hidden="true"></span><span class="ap-next-ic">${icon(nx.lv === 'red' ? 'info' : nx.lv === 'amber' ? 'clock' : nx.lv === 'blue' ? 'star' : 'check')}</span><div><small>خطوتكم التالية</small><b>${esc(nx.t)}</b><p>${esc(nx.d)}</p></div><div class="ap-next-b">${nx.b}</div></section>
 
   <div class="kpis ap-kpis ap-rise"${R()}>
     <div class="kpi"><small>${icon('users', 'sm')}الحضور</small><b>${s.att && s.att.n ? Math.round(s.att.pct) + '%' : '—'}</b><span>${s.att && s.att.n ? `${s.att.a} من ${s.att.n} فعالية · المطلوب ${ATT_MIN()}%` : 'يظهر بعد أول ورشة'}</span></div>
@@ -2956,26 +2989,26 @@ function apHome() {
   </div>
 
   <div class="grid g2">
-  <section class="panel ap-rise"${R()}><h2>${icon('flag', 'sm')}رحلتكم في البرنامج</h2>${apJourney(s)}
+  <section class="panel ap-rise ap-rv"${R()}><h2>${icon('flag', 'sm')}رحلتكم في البرنامج</h2>${apJourney(s)}
     <div class="ap-parts">${s.parts.map(x => `<div class="${x.na ? 'na' : ''}"><span>${x.l}<small>${x.na ? 'لا ينطبق بعد' : Math.round(x.v * 100) + '%'}</small></span>${apBar(x.na ? 0 : x.v)}</div>`).join('')}</div></section>
-  <section class="panel ap-rise"${R()}><h2>${icon('cal', 'sm')}الفعاليات القادمة</h2>${s.upcoming.length ? `<div class="ap-evs">${s.upcoming.slice(0, 4).map((e, k) => `<div class="ap-ev${k === 0 ? ' first' : ''}"><div class="ap-date"><b>${+e.date.slice(8)}</b><small>${MONTHS[+e.date.slice(5, 7) - 1]}</small></div><div class="ap-ev-b"><b>${esc(e.title)}</b><small>${esc(EVT[e.type] || '')}${e.time ? ' · ' + esc(e.time) : ''}${e.location ? ' · ' + esc(e.location) : ''}${e.presenter ? ' · ' + esc(e.presenter) : ''}</small>${k === 0 ? apCountdown(e) : ''}</div><div class="ap-ev-a"><button class="btn sm" data-act="ap-ics" data-id="${esc(e.id)}" title="أضف لتقويمك">${icon('cal', 'sm')}<span>للتقويم</span></button>${e.link ? `<a class="btn sm" href="${esc(e.link)}" target="_blank" rel="noopener">رابط</a>` : ''}</div></div>`).join('')}</div>` : empty('لا توجد فعاليات قادمة لمرحلتكم الآن')}</section>
+  <section class="panel ap-rise ap-rv"${R()}><h2>${icon('cal', 'sm')}الفعاليات القادمة</h2>${s.upcoming.length ? `<div class="ap-evs">${s.upcoming.slice(0, 4).map((e, k) => `<div class="ap-ev${k === 0 ? ' first' : ''}"><div class="ap-date"><b>${+e.date.slice(8)}</b><small>${MONTHS[+e.date.slice(5, 7) - 1]}</small></div><div class="ap-ev-b"><b>${esc(e.title)}</b><small>${esc(EVT[e.type] || '')}${e.time ? ' · ' + esc(e.time) : ''}${e.location ? ' · ' + esc(e.location) : ''}${e.presenter ? ' · ' + esc(e.presenter) : ''}</small>${k === 0 ? apCountdown(e) : ''}</div><div class="ap-ev-a"><button class="btn sm" data-act="ap-ics" data-id="${esc(e.id)}" title="أضف لتقويمك">${icon('cal', 'sm')}<span>للتقويم</span></button>${e.link ? `<a class="btn sm" href="${esc(e.link)}" target="_blank" rel="noopener">رابط</a>` : ''}</div></div>`).join('')}</div>` : empty('لا توجد فعاليات قادمة لمرحلتكم الآن')}</section>
   </div>
 
-  ${s.ann.length ? `<section class="panel ap-rise ap-ann"${R()}><h2>${icon('megaphone', 'sm')}إعلانات البرنامج</h2>${s.ann.slice(0, 4).map(a => `<article class="${a.pinned ? 'pin' : ''}"><div><b>${a.pinned ? '<span class="tag gold">مثبّت</span> ' : ''}${esc(a.title)}</b><small>${fmtD(localDate(a.createdAt))}${a.byName ? ' · ' + esc(a.byName) : ''}</small></div>${a.body ? `<p>${esc(a.body)}</p>` : ''}</article>`).join('')}</section>` : ''}
+  ${s.ann.length ? `<section class="panel ap-rise ap-rv ap-ann"${R()}><h2>${icon('megaphone', 'sm')}إعلانات البرنامج</h2>${s.ann.slice(0, 4).map(a => `<article class="${a.pinned ? 'pin' : ''}"><div><b>${a.pinned ? '<span class="tag gold">مثبّت</span> ' : ''}${esc(a.title)}</b><small>${fmtD(localDate(a.createdAt))}${a.byName ? ' · ' + esc(a.byName) : ''}</small></div>${a.body ? `<p>${esc(a.body)}</p>` : ''}</article>`).join('')}</section>` : ''}
 
-  ${s.surveys.length ? `<section class="panel ap-rise ap-surv"${R()}><h2>${icon('star', 'sm')}قيّموا الورش</h2><p class="muted">رأيكم يساعد فريق البرنامج على تطوير الورش القادمة.</p>${s.surveys.slice(0, 3).map(e => `<div class="ap-sv"><div><b>${esc(e.title)}</b><small>${fmtD(e.date)}${e.presenter ? ' · ' + esc(e.presenter) : ''}</small></div><button class="btn pri sm" data-act="ap-survey" data-id="${esc(e.id)}">قيّم</button></div>`).join('')}</section>` : ''}
+  ${s.surveys.length ? `<section class="panel ap-rise ap-rv ap-surv"${R()}><h2>${icon('star', 'sm')}قيّموا الورش</h2><p class="muted">رأيكم يساعد فريق البرنامج على تطوير الورش القادمة.</p>${s.surveys.slice(0, 3).map(e => `<div class="ap-sv"><div><b>${esc(e.title)}</b><small>${fmtD(e.date)}${e.presenter ? ' · ' + esc(e.presenter) : ''}</small></div><button class="btn pri sm" data-act="ap-survey" data-id="${esc(e.id)}">قيّم</button></div>`).join('')}</section>` : ''}
 
   <div class="grid g2">
-  <section class="panel ap-rise"${R()}><h2>${icon('book', 'sm')}مكتبة مرحلتكم <a href="#learn">المكتبة كاملة</a></h2>
+  <section class="panel ap-rise ap-rv"${R()}><h2>${icon('book', 'sm')}مكتبة مرحلتكم <a href="#learn">المكتبة كاملة</a></h2>
     ${stageDocs.length ? `<div class="ap-lp">${apBar(stageDocs.length ? sdRead / stageDocs.length : 0, 'gold')}<small>${sdRead} من ${stageDocs.length} مواد مقروءة</small></div><ul class="ap-docs">${stageDocs.slice(0, 5).map(d => apDocRow(d, s.read.has(d.id), true)).join('')}</ul>` : `<p class="muted">${window.KB ? 'لا توجد مواد لهذه المرحلة بعد.' : 'جارٍ تحميل المكتبة…'}</p>`}</section>
-  <section class="panel ap-rise"${R()}><h2>${icon('medal', 'sm')}شاراتكم <small class="muted" style="font-weight:400">${got.length} من ${bd.length}</small></h2><div class="ap-badges">${bd.map(b => `<div class="ap-badge${b.on ? ' on' : ''}" title="${esc(b.d)}"><span class="md">${icon(b.ic)}</span><b>${esc(b.t)}</b><small>${esc(b.d)}</small></div>`).join('')}</div></section>
+  <section class="panel ap-rise ap-rv"${R()}><h2>${icon('medal', 'sm')}شاراتكم <small class="muted" style="font-weight:400">${got.length} من ${bd.length}</small></h2><div class="ap-badges">${bd.map((b, bi) => `<div class="ap-badge${b.on ? ' on' : ''}" style="--bi:${bi}" title="${esc(b.d)}"><span class="md">${icon(b.ic)}</span><b>${esc(b.t)}</b><small>${esc(b.d)}</small></div>`).join('')}</div></section>
   </div>
 
-  <section class="panel ap-rise ap-cert${s.r >= 5 ? ' ready' : ''}"${R()}><div class="ap-cert-art">${icon('medal')}</div><div><h2 style="margin:0">شهادة إتمام البرنامج</h2><p class="muted" style="margin:4px 0 0">${s.r >= 5 ? 'مبارك! أتممتم البرنامج، ويمكنكم تنزيل شهادتكم الآن.' : `تُتاح للتنزيل تلقائياً عند التخرج. بقي لكم ${Math.max(0, 5 - Math.max(0, s.r))} ${5 - Math.max(0, s.r) === 1 ? 'مرحلة' : 'مراحل'}.`}</p></div>${s.r >= 5 ? `<button class="btn pri" data-act="ap-cert">${icon('download', 'sm')}تنزيل الشهادة PDF</button>` : `<span class="ap-lock">${icon('lock', 'sm')}مقفلة</span>`}</section>
+  <section class="panel ap-rise ap-rv ap-cert${s.r >= 5 ? ' ready' : ''}"${R()}><div class="ap-cert-art">${icon('medal')}</div><div><h2 style="margin:0">شهادة إتمام البرنامج</h2><p class="muted" style="margin:4px 0 0">${s.r >= 5 ? 'مبارك! أتممتم البرنامج، ويمكنكم تنزيل شهادتكم الآن.' : `تُتاح للتنزيل تلقائياً عند التخرج. بقي لكم ${Math.max(0, 5 - Math.max(0, s.r))} ${5 - Math.max(0, s.r) === 1 ? 'مرحلة' : 'مراحل'}.`}</p></div>${s.r >= 5 ? `<button class="btn pri" data-act="ap-cert">${icon('download', 'sm')}تنزيل الشهادة PDF</button>` : `<span class="ap-lock">${icon('lock', 'sm')}مقفلة</span>`}</section>
 
   <div class="grid g2">
-  <section class="panel ap-rise"${R()}><h2>المطلوب منكم حسب الموعد <a href="#ptasks">الكل</a></h2>${items.filter(x => x.open).length ? `<ul class="list">${items.filter(x => x.open).slice(0, 6).map(x => { const n = x.due ? diffDays(x.due, t0) : 99; return `<li>${lvDot(n < 0 ? 'high' : n <= 3 ? 'medium' : 'low')}<div style="flex:1"><b>${esc(x.title)}</b><small>${esc(x.kind)} · ${x.due ? fmtD(x.due) + (n < 0 ? ` · <span class="c-red">متأخر ${-n} يوم</span>` : n === 0 ? ' · اليوم' : ` · بعد ${n} يوم`) : 'بلا موعد'}</small></div></li>`; }).join('')}</ul>` : empty('لا يوجد مطلوب مفتوح الآن')}</section>
-  <section class="panel ap-rise"${R()}><h2>للتواصل</h2>${pm ? `<dl class="info"><div><dt>مدير البرنامج</dt><dd>${esc(pm.name)}${pm.email ? `<br><small dir="ltr">${esc(pm.email)}</small>` : ''}${pm.phone ? `<br><small dir="ltr">${esc(pm.phone)}</small>` : ''}</dd></div></dl>` : empty('—')}<p class="muted" style="font-size:13px">ارفعوا الملفات على Google Drive أو OneDrive، واجعلوا الرابط متاحاً لمن لديه الرابط، ثم الصقوه في «رفع تسليم».</p><button class="btn pri" data-act="submit">${icon('upload', 'sm')}رفع تسليم</button></section>
+  <section class="panel ap-rise ap-rv"${R()}><h2>المطلوب منكم حسب الموعد <a href="#ptasks">الكل</a></h2>${items.filter(x => x.open).length ? `<ul class="list">${items.filter(x => x.open).slice(0, 6).map(x => { const n = x.due ? diffDays(x.due, t0) : 99; return `<li>${lvDot(n < 0 ? 'high' : n <= 3 ? 'medium' : 'low')}<div style="flex:1"><b>${esc(x.title)}</b><small>${esc(x.kind)} · ${x.due ? fmtD(x.due) + (n < 0 ? ` · <span class="c-red">متأخر ${-n} يوم</span>` : n === 0 ? ' · اليوم' : ` · بعد ${n} يوم`) : 'بلا موعد'}</small></div></li>`; }).join('')}</ul>` : empty('لا يوجد مطلوب مفتوح الآن')}</section>
+  <section class="panel ap-rise ap-rv"${R()}><h2>للتواصل</h2>${pm ? `<dl class="info"><div><dt>مدير البرنامج</dt><dd>${esc(pm.name)}${pm.email ? `<br><small dir="ltr">${esc(pm.email)}</small>` : ''}${pm.phone ? `<br><small dir="ltr">${esc(pm.phone)}</small>` : ''}</dd></div></dl>` : empty('—')}<p class="muted" style="font-size:13px">${CFG.driveHook ? 'اضغطوا «رفع تسليم» واختاروا الملف من جهازكم، فيُحفظ مباشرة لدى فريق البرنامج.' : 'ارفعوا الملفات على Google Drive أو OneDrive، واجعلوا الرابط متاحاً لمن لديه الرابط، ثم الصقوه في «رفع تسليم».'}</p><button class="btn pri" data-act="submit">${icon('upload', 'sm')}رفع تسليم</button></section>
   </div></div>`;
 }
 function apJourney(s) {

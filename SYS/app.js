@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.15.0';
+const APP_VERSION = '1.15.1';
 const CHANGELOG = [
+  {v: '1.15.1', d: '2026-12-22', items: ['تسليمات الجمعيات: الضغط على أي تسليم مطلوب يفتح نافذة بتفاصيله: الوصف، والموعد، وإحصاءات الحالة، وحالة كل جمعية مع معاينة ملفها وملاحظاتها، والقبول أو الإعادة مباشرة، ونسخ تذكير للمتأخرين']},
   {v: '1.15.0', d: '2026-12-22', items: ['بوابة الجمعية: شريط متحرك في الأعلى يعرض المرحلة التي وصلت لها الجمعية وأهم أخبارها، مع خط تقدم في المراحل', 'حركة وحياة أكثر: خلفية متحركة وجزيئات طافية في بطاقة الترحيب، ووميض للخطوة التالية، ونبض للمرحلة الحالية، وظهور الأقسام عند التمرير، وتأثيرات تفاعلية للمؤشرات والشارات']},
   {v: '1.14.2', d: '2026-12-22', items: ['معاينة الملفات المسلّمة في نافذة منبثقة داخل المنصة (ملفات Drive وDocs والمجلدات وPDF والصور)، مع فتحها في تبويب جديد أو تحميلها عند الحاجة']},
   {v: '1.14.1', d: '2026-12-22', items: ['تفعيل الرفع المباشر للتسليمات إلى Google Drive']},
@@ -2792,6 +2793,7 @@ document.addEventListener('click', e => {
   if (t.id === 'kb-fav') { S.ui.kb.fav = !S.ui.kb.fav; t.classList.toggle('on', S.ui.kb.fav); t.setAttribute('aria-pressed', S.ui.kb.fav); return kbRefresh(); }
   if ('kbc' in t.dataset) { S.ui.kb.c = t.dataset.kbc; $$('.kb-cats button').forEach(b => b.classList.toggle('on', b === t)); kbRefresh(); }
 });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr[data-act][tabindex], div[data-act][tabindex]')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('click', e => { const a = e.target.closest('[data-apread]'); if (a && isAssoc() && !(apProg().read || []).includes(a.dataset.apread)) { apMarkRead(a.dataset.apread); setTimeout(render, 300); } });
 document.addEventListener('keydown', e => { if (e.key === '/' && route().v === 'kb' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#kb-q')?.focus(); } });
 
@@ -3182,6 +3184,38 @@ document.addEventListener('click', e => {
   const a = e.target.closest('a[data-pv]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
   e.preventDefault(); filePreview(a.getAttribute('href'), a.dataset.pv);
 });
+
+/* ---------- تفاصيل تسليم مطلوب من الجمعيات (نافذة منبثقة) ---------- */
+function delGroup(pid, key) {
+  const p = proj(pid); if (!p) return;
+  const [title, due] = [key.slice(0, key.lastIndexOf('|')), key.slice(key.lastIndexOf('|') + 1)];
+  const an = assocNames(pid), t0 = todayStr(), can = canManage(p);
+  const list = S.data.requests.filter(q => q.projectId === pid && an.has(q.org) && q.title === title && (q.due || '') === due);
+  if (!list.length) { closeModal(); return; }
+  const q0 = list.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))[0];
+  const subsOf = q => S.data.submissions.filter(x => x.targetCol === 'requests' && x.targetId === q.id).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+  const cnt = k => list.filter(q => reqSt(q) === k).length;
+  const acc = cnt('accepted'), sub = cnt('submitted'), ret = cnt('returned'), open = cnt('open'), N = list.length;
+  const late = due && due < t0, left = due ? diffDays(due, t0) : null;
+  const orgRow = q => {
+    const ss = subsOf(q), last = ss[0], st = reqSt(q), o = orgsOf(pid).find(x => x.name.trim() === q.org);
+    const nm = o ? `<a href="#org-${esc(o.id)}" data-close>${esc(q.org)}</a>` : esc(q.org);
+    const lateOrg = ['open', 'returned'].includes(st) && late;
+    return `<li class="dg-org st-${st}"><div class="dg-o-h"><b>${nm}</b>${subTag(st)}${lateOrg ? `<span class="pill c-red">متأخرة ${diffDays(t0, due)} يوم</span>` : ''}</div>
+    ${last ? `<div class="dg-o-f"><a class="btn sm" href="${esc(last.link)}" target="_blank" rel="noopener" data-pv="${esc(last.title || title)}">${icon('eye', 'sm')}معاينة الملف</a><div><small><bdi>${esc(last.fileName || last.title || '')}</bdi>${last.fileSize ? ' · <bdi>' + kbSize(last.fileSize) + '</bdi>' : ''}</small><small class="muted">سُلِّم ${fmtD(localDate(last.submittedAt))}${last.submittedByName ? ' · ' + esc(last.submittedByName) : ''}${last.reviewedAt ? ' · رُوجع ' + fmtD(localDate(last.reviewedAt)) + (last.reviewedBy ? ' (' + esc(userName(last.reviewedBy)) + ')' : '') : ''}${ss.length > 1 ? ` · ${ss.length} نسخ` : ''}</small>${last.note ? `<small>ملاحظة الجمعية: ${esc(last.note)}</small>` : ''}${last.reviewNote ? `<small class="c-red">ملاحظة المراجعة: ${esc(last.reviewNote)}</small>` : ''}</div>
+      ${can && last.status === 'submitted' ? `<div class="dg-o-a"><button class="btn sm pri" data-act="dg-rev" data-id="${esc(last.id)}" data-ok="1" data-pid="${esc(pid)}" data-key="${esc(key)}">قبول</button><button class="btn sm" data-act="dg-rev" data-id="${esc(last.id)}" data-ok="" data-pid="${esc(pid)}" data-key="${esc(key)}">إعادة مع ملاحظة</button></div>` : ''}</div>` : `<p class="muted dg-none">لم تسلّم بعد</p>`}</li>`;
+  };
+  const order = {submitted: 0, returned: 1, open: 2, accepted: 3};
+  const seg = (n, cls, l) => n ? `<i class="${cls}" style="flex:${n}" title="${l}: ${n}"></i>` : '';
+  openModal(`<div class="dg"><div class="dg-h"><small class="muted">${esc(p.name)}</small><h3>${esc(title)}</h3>
+  <div class="dg-meta"><span class="pill ${late && acc < N ? 'c-red' : left !== null && left <= 2 ? 'c-amber' : 'c-done'}">${due ? `موعد التسليم ${fmtD(due)} · ${left < 0 ? 'مضى ' + -left + ' يوم' : left === 0 ? 'اليوم' : 'بعد ' + left + ' يوم'}` : 'بلا موعد'}</span>${q0.createdAt ? `<span class="muted">طُلب ${fmtD(localDate(q0.createdAt))}${q0.createdBy ? ' · ' + esc(userName(q0.createdBy)) : ''}</span>` : ''}</div></div>
+  ${q0.details ? `<div class="dg-det"><small class="muted">المطلوب بالتفصيل</small><p>${esc(q0.details)}</p></div>` : ''}
+  <div class="dg-stats"><div><b>${N}</b><small>جمعية مطلوب منها</small></div><div class="ok"><b>${acc}</b><small>مقبول</small></div><div class="wait"><b>${sub}</b><small>بانتظار مراجعتك</small></div><div class="ret"><b>${ret}</b><small>معاد للتعديل</small></div><div class="no"><b>${open}</b><small>لم تسلّم</small></div></div>
+  <div class="dg-bar" aria-label="نسبة الإنجاز ${Math.round(acc / N * 100)}%">${seg(acc, 'ok', 'مقبول')}${seg(sub, 'wait', 'بانتظار المراجعة')}${seg(ret, 'ret', 'معاد')}${seg(open, 'no', 'لم تسلّم')}</div>
+  <ul class="dg-orgs">${list.slice().sort((a, b) => order[reqSt(a)] - order[reqSt(b)] || a.org.localeCompare(b.org, 'ar')).map(orgRow).join('')}</ul>
+  <div class="mact">${can && open + ret ? `<button class="btn" data-act="dg-copy" data-pid="${esc(pid)}" data-key="${esc(key)}">${icon('copy', 'sm')}نسخ تذكير للمتأخرين</button>` : ''}<button class="btn" data-close>إغلاق</button></div></div>`, null, true);
+  apAnimate($('#modal-root'));
+}
 /* ---------- بطاقة المهمة: التفاصيل وأدوات التحكم ---------- */
 function taskCard(id) {
   const t = findIn('tasks', id); if (!t) return toast('المهمة غير موجودة أو حُذفت', 'err');
@@ -3439,9 +3473,9 @@ function assocDeliveriesPanel(p, can) {
   const G = Object.values(groups).sort((a, b) => String(a.due).localeCompare(String(b.due)));
   return `<section class="panel" style="margin-top:16px"><h2>تسليمات الجمعيات <small class="muted" style="font-weight:400">${pend.length ? `<span class="c-amber">${pend.length} بانتظار مراجعتك</span>` : 'لا شيء بانتظار المراجعة'}</small></h2>
   ${pend.length ? `<h3 class="ksec">بانتظار المراجعة</h3><ul class="list">${pend.map(x => `<li data-rid="${esc(x.id)}"><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}"><b>${esc(x.title)}</b></a><small>${orgLink(x.org)} · مرتبط بـ: ${esc(target(x))} · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</li>`).join('')}</ul>` : ''}
-  ${G.length ? `<h3 class="ksec">التسليمات المطلوبة</h3><div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الجمعيات</th><th>سلّمت</th><th>مقبول</th><th>لم تسلّم</th></tr></thead><tbody>
+  ${G.length ? `<h3 class="ksec">التسليمات المطلوبة <small class="muted" style="font-weight:400">· اضغط على أي تسليم لعرض تفاصيله</small></h3><div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الجمعيات</th><th>سلّمت</th><th>مقبول</th><th>لم تسلّم</th></tr></thead><tbody>
   ${G.map(g => { const st = k => g.list.filter(q => reqSt(q) === k); const notYet = g.list.filter(q => ['open', 'returned'].includes(reqSt(q))); const late = g.due && g.due < t0;
-    return `<tr><td><b>${esc(g.title)}</b></td><td class="n">${dueTxt(g.due, !notYet.length)}</td><td class="n">${g.list.length}</td><td class="n">${st('submitted').length}</td><td class="n c-green">${st('accepted').length}</td><td>${notYet.length ? `<span class="${late ? 'c-red' : ''}">${notYet.map(q => orgLink(q.org) + (reqSt(q) === 'returned' ? ' <small>(معاد)</small>' : '')).join('، ')}</span>` : '<span class="c-green">✓ الكل</span>'}</td></tr>`; }).join('')}
+    return `<tr class="dg-row" data-act="dg-open" data-pid="${esc(p.id)}" data-key="${esc(g.title + '|' + (g.due || ''))}" tabindex="0" title="اضغط لعرض تفاصيل التسليم"><td><b>${esc(g.title)}</b> <span class="dg-more" aria-hidden="true">${icon('eye', 'sm')}</span></td><td class="n">${dueTxt(g.due, !notYet.length)}</td><td class="n">${g.list.length}</td><td class="n">${st('submitted').length}</td><td class="n c-green">${st('accepted').length}</td><td>${notYet.length ? `<span class="${late ? 'c-red' : ''}">${notYet.map(q => orgLink(q.org) + (reqSt(q) === 'returned' ? ' <small>(معاد)</small>' : '')).join('، ')}</span>` : '<span class="c-green">✓ الكل</span>'}</td></tr>`; }).join('')}
   </tbody></table></div>` : ''}</section>`;
 }
 
@@ -3899,6 +3933,9 @@ const ACT = {
   'ann-edit': d => { const a = (S.data.announcements || []).find(x => x.id === d.id), p = a && proj(a.projectId); if (p && canManage(p)) annForm(p, a); },
   'ann-del': async d => { const a = (S.data.announcements || []).find(x => x.id === d.id); if (a && await confirmBox(`حذف الإعلان «${a.title}»؟`)) run(() => B().remove('announcements', a.id), 'حُذف الإعلان'); },
   'ev-fb': d => evFeedback(d.id),
+  'dg-open': d => delGroup(d.pid, d.key),
+  'dg-rev': async d => { await review(d.id, !!d.ok); setTimeout(() => delGroup(d.pid, d.key), 350); },
+  'dg-copy': d => { const [title, due] = [d.key.slice(0, d.key.lastIndexOf('|')), d.key.slice(d.key.lastIndexOf('|') + 1)]; const an = assocNames(d.pid); const l = S.data.requests.filter(q => q.projectId === d.pid && an.has(q.org) && q.title === title && (q.due || '') === due && ['open', 'returned'].includes(reqSt(q))); const txt = `تذكير: نرجو من الجمعيات التالية رفع «${title}»${due ? ' قبل ' + fmtD(due) : ''} عبر بوابة الجمعيات:\n` + l.map(q => '• ' + q.org + (reqSt(q) === 'returned' ? ' (أُعيد للتعديل)' : '')).join('\n') + `\n\nرابط البوابة: ${apLink(d.pid)}`; navigator.clipboard?.writeText(txt).then(() => toast('نُسخ نص التذكير، الصقه في الواتساب أو البريد'), () => toast('تعذّر النسخ', 'err')); },
   'wl-close': () => wlClose(),
   'wl-task': d => { wlClose(); taskCard(d.id); },
   'wl-go': d => { wlClose(); const v = d.id; if (v === 'tasks:mine') { S.ui.tscope = 'mine'; S.ui.tst = ''; go('tasks'); } else if (v === 'tasks:late') { S.ui.tscope = isStaff() ? 'all' : 'mine'; S.ui.tst = 'late'; S.ui.tview = 'table'; go('tasks'); } else { if (v.startsWith('project-')) S.ui.ptab = 'overview'; go(v); } render(); },

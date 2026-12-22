@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.16.1';
+const APP_VERSION = '1.16.2';
 const CHANGELOG = [
+  {v: '1.16.2', d: '2026-12-22', items: ['شهادات الإتمام: زر «معاينة» يعرض الشهادة كما ستظهر للجمعية قبل اعتمادها، مع أزرار الاعتماد والرفض داخل المعاينة، وزر «عرض» للشهادات المعتمدة']},
   {v: '1.16.1', d: '2026-12-22', items: ['نوافذ التأكيد: زر الموافقة يحمل اسم الإجراء الفعلي (إرسال الطلب، اعتماد وإصدار، إعادة التفعيل…) بدل «حذف»']},
   {v: '1.16.0', d: '2026-12-22', items: ['شهادة الإتمام: تطلبها الجمعية من بوابتها ويعتمدها مدير المشروع فيصدر لها رقم فريد، وتظهر في الشهادة شعار الجهة حسب الثيم واسم المعتمِد', 'تبويب الجمعيات المستفيدة: قسم «شهادات الإتمام» لاعتماد الطلبات والتحقق من صحة أي شهادة برقمها', 'التقويم: الضغط على بند تسليم ينقلك إلى تبويب الجمعيات المستفيدة (أو الجهات الشريكة) ويفتح تفاصيل التسليم مباشرة']},
   {v: '1.15.1', d: '2026-12-22', items: ['تسليمات الجمعيات: الضغط على أي تسليم مطلوب يفتح نافذة بتفاصيله: الوصف، والموعد، وإحصاءات الحالة، وحالة كل جمعية مع معاينة ملفها وملاحظاتها، والقبول أو الإعادة مباشرة، ونسخ تذكير للمتأخرين']},
@@ -3107,16 +3108,29 @@ async function logoData(src) {
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/png');
   } catch (e) { console.warn('logo', e); return ''; }
 }
+const certTheme = c => { const th = S.data.themes || [], p = proj(c.projectId) || {}; return th.find(t => (t.users || []).includes(c.uid)) || th.find(t => (t.orgs || []).includes(c.org || c.orgName)) || p.theme || null; };
+async function certHtml(c, preview) {
+  const th = certTheme(c), p = proj(c.projectId) || {}, v = th ? themeVars(th) : {'--side': '#17345e', '--gold': '#b19452'};
+  const logo = await logoData(th && th.logo ? th.logo : CFG.logo), plat = th && th.logo && CFG.logo ? await logoData(CFG.logo) : '';
+  const lt = (x, t) => rgb2hex(mix(hex2rgb(x), [255, 255, 255], t));
+  const num = preview ? 'يصدر عند الاعتماد' : c.number, who = preview ? (S.me.name || '') : (c.approvedByName || ''), dt = preview ? nowISO() : (c.approvedAt || nowISO());
+  return `<div class="cert" style="--cs:${v['--side']};--cg:${v['--gold']};--cs2:${lt(v['--side'], .9)};--cg2:${lt(v['--gold'], .88)}">${preview ? '<span class="cert-wm">معاينة</span>' : ''}<div class="cert-in"><div class="cert-logos">${logo ? `<img class="cert-logo" src="${logo}" alt="">` : ''}${plat ? `<img class="cert-logo sm" src="${plat}" alt="">` : ''}</div><small class="cert-k" dir="ltr">CERTIFICATE OF COMPLETION</small><h1>شهادة إتمام البرنامج</h1><p>تشهد إدارة البرنامج بأن</p><h2>${esc(c.orgName || c.org)}</h2><p>قد أتمّت بنجاح جميع مراحل</p><h3>${esc(c.projectName || p.name || '')}</h3>
+  <div class="cert-st">${ORDER.slice(1).map(st => `<span>${OST[st]}</span>`).join('<i></i>')}</div>
+  <div class="cert-f"><div><b>${fmtD(localDate(dt))}</b><small>تاريخ الإصدار</small></div><div><b>${esc(who)}</b><small>مدير البرنامج (معتمِد الشهادة)</small></div><div><b ${preview ? '' : 'dir="ltr"'}>${esc(num)}</b><small>رقم الشهادة</small></div></div>
+  <small class="cert-ver">يمكن التحقق من صحة الشهادة لدى إدارة البرنامج برقمها</small></div></div>`;
+}
+async function certPreview(id) {
+  const c = (S.data.certs || []).find(x => x.id === id); if (!c) return;
+  busy(1); let h; try { h = await certHtml(c, c.status !== 'approved'); } finally { busy(-1); }
+  const p = proj(c.projectId), can = p && canManage(p) && c.status === 'pending';
+  openModal(`<h3>${c.status === 'approved' ? 'شهادة الإتمام' : 'معاينة الشهادة قبل الاعتماد'}</h3><p class="muted" style="margin:0 0 10px">${c.status === 'approved' ? `رقم ${esc(c.number)}` : 'هكذا ستظهر الشهادة للجمعية. يُضاف رقمها الفريد عند الاعتماد.'}</p><div class="cert-pv"><div class="cert-pv-in">${h}</div></div>${can ? `<div class="mact"><button class="btn pri" data-act="cert-ok" data-id="${esc(c.id)}">اعتماد وإصدار</button><button class="btn" data-act="cert-no" data-id="${esc(c.id)}">رفض</button><button class="btn" data-close>إغلاق</button></div>` : '<div class="mact"><button class="btn" data-close>إغلاق</button></div>'}`, null, true);
+  const fit = () => { const w = $('.cert-pv'), i = $('.cert-pv-in'); if (!w || !i) return; const k = w.clientWidth / 1123; i.style.transform = `scale(${k})`; w.style.height = Math.ceil(793 * k) + 'px'; };
+  requestAnimationFrame(fit); addEventListener('resize', fit, {once: true});
+}
 async function apCert() {
   const s = apState(), c = myCert(); if (s.r < 5 || !c || c.status !== 'approved') return;
   busy(1);
-  const th = activeTheme(), v = th ? themeVars(th) : {'--side': '#17345e', '--gold': '#b19452'};
-  const logo = await logoData(th && th.logo ? th.logo : CFG.logo), plat = th && th.logo && CFG.logo ? await logoData(CFG.logo) : '';
-  const lt = (x, t) => rgb2hex(mix(hex2rgb(x), [255, 255, 255], t));
-  const html = `<div class="cert" style="--cs:${v['--side']};--cg:${v['--gold']};--cs2:${lt(v['--side'], .9)};--cg2:${lt(v['--gold'], .88)}"><div class="cert-in"><div class="cert-logos">${logo ? `<img class="cert-logo" src="${logo}" alt="">` : ''}${plat ? `<img class="cert-logo sm" src="${plat}" alt="">` : ''}</div><small class="cert-k" dir="ltr">CERTIFICATE OF COMPLETION</small><h1>شهادة إتمام البرنامج</h1><p>تشهد إدارة البرنامج بأن</p><h2>${esc(s.o.name)}</h2><p>قد أتمّت بنجاح جميع مراحل</p><h3>${esc((s.p || {}).name || '')}</h3>
-  <div class="cert-st">${ORDER.slice(1).map(st => `<span>${OST[st]}</span>`).join('<i></i>')}</div>
-  <div class="cert-f"><div><b>${fmtD(localDate(c.approvedAt || nowISO()))}</b><small>تاريخ الإصدار</small></div><div><b>${esc(c.approvedByName || '')}</b><small>مدير البرنامج (معتمِد الشهادة)</small></div><div><b dir="ltr">${esc(c.number)}</b><small>رقم الشهادة</small></div></div>
-  <small class="cert-ver">يمكن التحقق من صحة الشهادة لدى إدارة البرنامج برقمها</small></div></div>`;
+  const html = await certHtml(c, false);
   const box = document.createElement('div'); box.className = 'pdf-box cert-box'; box.innerHTML = html; document.body.appendChild(box);
   try {
     const h2p = await loadPdf(); rtlCanvas(true); if (document.fonts && document.fonts.ready) await document.fonts.ready;
@@ -3133,8 +3147,8 @@ function certPanel(p) {
   return `<section class="panel" style="margin-top:16px"><h2>${icon('medal', 'sm')}شهادات الإتمام <small class="muted" style="font-weight:400">${pend.length ? `<span class="c-amber">${pend.length} طلب بانتظار موافقتك</span>` : `${ok.length} شهادة معتمدة`}</small></h2>
   <form class="cv-form" data-form="cert-verify" data-pid="${esc(p.id)}"><label class="muted">التحقق من صحة شهادة<span class="cv-in">${icon('search', 'sm')}<input id="cv-no" dir="ltr" placeholder="${esc((p.code || 'PMO').toUpperCase())}-2026-XXXXX" autocomplete="off" aria-label="رقم الشهادة"></span></label><button class="btn pri" type="submit">تحقق</button></form>
   <div id="cv-res" aria-live="polite"></div>
-  ${pend.length ? `<h3 class="ksec">طلبات بانتظار الموافقة</h3><ul class="list">${pend.map(c => { const o = orgsOf(p.id).find(x => x.id === c.orgId || x.name === c.orgName); return `<li><div style="flex:1"><b>${o ? `<a href="#org-${esc(o.id)}">${esc(c.orgName)}</a>` : esc(c.orgName)}</b><small>طلبها ${esc(c.requestedByName || '')} · ${fmtD(localDate(c.requestedAt))} · المرحلة الحالية: ${esc(o ? OST[o.stage] || '' : '—')}</small></div>${can ? `<span class="acts"><button class="btn sm pri" data-act="cert-ok" data-id="${esc(c.id)}">اعتماد وإصدار</button><button class="btn sm" data-act="cert-no" data-id="${esc(c.id)}">رفض</button></span>` : ''}</li>`; }).join('')}</ul>` : ''}
-  ${ok.length ? `<details style="margin-top:10px"${pend.length ? '' : ' open'}><summary class="muted">الشهادات المعتمدة (${ok.length})</summary><div class="scroll"><table class="stack"><thead><tr><th>رقم الشهادة</th><th>الجمعية</th><th>تاريخ الاعتماد</th><th>المعتمِد</th></tr></thead><tbody>${ok.map(c => `<tr><td dir="ltr" class="n"><b>${esc(c.number)}</b></td><td>${esc(c.orgName)}</td><td class="n">${fmtD(localDate(c.approvedAt))}</td><td>${esc(c.approvedByName || '')}</td></tr>`).join('')}</tbody></table></div></details>` : (pend.length ? '' : '<p class="muted" style="font-size:13px;margin:8px 0 0">تطلب الجمعية الشهادة من بوابتها بعد وصولها لمرحلة «متخرجة»، ويصلك الطلب هنا للاعتماد.</p>')}</section>`;
+  ${pend.length ? `<h3 class="ksec">طلبات بانتظار الموافقة</h3><ul class="list">${pend.map(c => { const o = orgsOf(p.id).find(x => x.id === c.orgId || x.name === c.orgName); return `<li><div style="flex:1"><b>${o ? `<a href="#org-${esc(o.id)}">${esc(c.orgName)}</a>` : esc(c.orgName)}</b><small>طلبها ${esc(c.requestedByName || '')} · ${fmtD(localDate(c.requestedAt))} · المرحلة الحالية: ${esc(o ? OST[o.stage] || '' : '—')}</small></div>${can ? `<span class="acts"><button class="btn sm" data-act="cert-pv" data-id="${esc(c.id)}">${icon('eye', 'sm')}معاينة</button><button class="btn sm pri" data-act="cert-ok" data-id="${esc(c.id)}">اعتماد وإصدار</button><button class="btn sm" data-act="cert-no" data-id="${esc(c.id)}">رفض</button></span>` : ''}</li>`; }).join('')}</ul>` : ''}
+  ${ok.length ? `<details style="margin-top:10px"${pend.length ? '' : ' open'}><summary class="muted">الشهادات المعتمدة (${ok.length})</summary><div class="scroll"><table class="stack"><thead><tr><th>رقم الشهادة</th><th>الجمعية</th><th>تاريخ الاعتماد</th><th>المعتمِد</th><th></th></tr></thead><tbody>${ok.map(c => `<tr><td dir="ltr" class="n"><b>${esc(c.number)}</b></td><td>${esc(c.orgName)}</td><td class="n">${fmtD(localDate(c.approvedAt))}</td><td>${esc(c.approvedByName || '')}</td><td><button class="btn sm" data-act="cert-pv" data-id="${esc(c.id)}">عرض</button></td></tr>`).join('')}</tbody></table></div></details>` : (pend.length ? '' : '<p class="muted" style="font-size:13px;margin:8px 0 0">تطلب الجمعية الشهادة من بوابتها بعد وصولها لمرحلة «متخرجة»، ويصلك الطلب هنا للاعتماد.</p>')}</section>`;
 }
 function certVerify(pid, no) {
   const n = String(no || '').trim().toUpperCase(), el = $('#cv-res'); if (!el) return;
@@ -3987,8 +4001,9 @@ const ACT = {
   'ap-stage': d => { S.ui.apStage = d.id; render(); },
   'ap-cert': () => apCert(),
   'ap-cert-req': () => apCertReq(),
-  'cert-ok': async d => { const c = (S.data.certs || []).find(x => x.id === d.id), p = c && proj(c.projectId); if (!c || !p || !canManage(p)) return; if (!await confirmBox(`اعتماد شهادة إتمام «${c.orgName}» وإصدار رقمها؟ تستطيع الجمعية تنزيلها بعد الاعتماد مباشرة.`, 'اعتماد وإصدار')) return; const number = certNo(p); run(() => B().update('certs', c.id, {status: 'approved', number, approvedBy: S.me.id, approvedByName: S.me.name || '', approvedAt: nowISO(), access: projAccess(p)}), 'اعتُمدت الشهادة برقم ' + number); },
-  'cert-no': async d => { const c = (S.data.certs || []).find(x => x.id === d.id); if (!c) return; const v = await formModal({title: 'رفض طلب الشهادة', submit: 'رفض', fields: [{k: 'note', label: 'السبب (يظهر للجمعية)', type: 'textarea', req: true, wide: true}]}); if (v) run(() => B().update('certs', c.id, {status: 'rejected', note: v.note, reviewedBy: S.me.id, reviewedAt: nowISO()}), 'رُفض الطلب'); },
+  'cert-pv': d => certPreview(d.id),
+  'cert-ok': async d => { const c = (S.data.certs || []).find(x => x.id === d.id), p = c && proj(c.projectId); if (!c || !p || !canManage(p)) return; closeModal(); if (!await confirmBox(`اعتماد شهادة إتمام «${c.orgName}» وإصدار رقمها؟ تستطيع الجمعية تنزيلها بعد الاعتماد مباشرة.`, 'اعتماد وإصدار')) return; const number = certNo(p); run(() => B().update('certs', c.id, {status: 'approved', number, approvedBy: S.me.id, approvedByName: S.me.name || '', approvedAt: nowISO(), access: projAccess(p)}), 'اعتُمدت الشهادة برقم ' + number); },
+  'cert-no': async d => { const c = (S.data.certs || []).find(x => x.id === d.id); if (!c) return; closeModal(); const v = await formModal({title: 'رفض طلب الشهادة', submit: 'رفض', fields: [{k: 'note', label: 'السبب (يظهر للجمعية)', type: 'textarea', req: true, wide: true}]}); if (v) run(() => B().update('certs', c.id, {status: 'rejected', note: v.note, reviewedBy: S.me.id, reviewedAt: nowISO()}), 'رُفض الطلب'); },
   'assoc-link': d => { const url = apLink(d.id); openModal(`<h3>رابط دخول الجمعيات</h3><p class="muted">صفحة دخول خاصة بالجمعيات بثيم المشروع. أرسلوا هذا الرابط لممثلي الجمعيات المقبولة ليدخلوا إلى بوابتهم.</p><input id="rl" value="${esc(url)}" dir="ltr" readonly onclick="this.select()"><div class="mact"><button class="btn pri" data-act="copy-rl">نسخ الرابط</button><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">معاينة</a><button class="btn" data-close>إغلاق</button></div>`); },
   'ann-add': d => { const p = proj(d.id); if (p && canManage(p)) annForm(p); },
   'ann-edit': d => { const a = (S.data.announcements || []).find(x => x.id === d.id), p = a && proj(a.projectId); if (p && canManage(p)) annForm(p, a); },

@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.16.0';
+const APP_VERSION = '1.16.1';
 const CHANGELOG = [
+  {v: '1.16.1', d: '2026-12-22', items: ['نوافذ التأكيد: زر الموافقة يحمل اسم الإجراء الفعلي (إرسال الطلب، اعتماد وإصدار، إعادة التفعيل…) بدل «حذف»']},
   {v: '1.16.0', d: '2026-12-22', items: ['شهادة الإتمام: تطلبها الجمعية من بوابتها ويعتمدها مدير المشروع فيصدر لها رقم فريد، وتظهر في الشهادة شعار الجهة حسب الثيم واسم المعتمِد', 'تبويب الجمعيات المستفيدة: قسم «شهادات الإتمام» لاعتماد الطلبات والتحقق من صحة أي شهادة برقمها', 'التقويم: الضغط على بند تسليم ينقلك إلى تبويب الجمعيات المستفيدة (أو الجهات الشريكة) ويفتح تفاصيل التسليم مباشرة']},
   {v: '1.15.1', d: '2026-12-22', items: ['تسليمات الجمعيات: الضغط على أي تسليم مطلوب يفتح نافذة بتفاصيله: الوصف، والموعد، وإحصاءات الحالة، وحالة كل جمعية مع معاينة ملفها وملاحظاتها، والقبول أو الإعادة مباشرة، ونسخ تذكير للمتأخرين']},
   {v: '1.15.0', d: '2026-12-22', items: ['بوابة الجمعية: شريط متحرك في الأعلى يعرض المرحلة التي وصلت لها الجمعية وأهم أخبارها، مع خط تقدم في المراحل', 'حركة وحياة أكثر: خلفية متحركة وجزيئات طافية في بطاقة الترحيب، ووميض للخطوة التالية، ونبض للمرحلة الحالية، وظهور الأقسام عند التمرير، وتأثيرات تفاعلية للمؤشرات والشارات']},
@@ -1060,7 +1061,7 @@ async function themeForm(t) {
     const name = $('#th-name').value.trim(); if (!name) { $('#th-name').focus(); toast('اكتب اسم الثيم', 'err'); return; }
     const rec = {name, logo: logo || '', logoMode: $('#th-card').value, logoCard: $('#th-card').value === 'card', side: side.value, accent: acc.value, orgs: $$('[name="th-org"]:checked').map(x => x.value), users: $$('[name="th-user"]:checked').map(x => x.value), updatedAt: nowISO()};
     const taken = S.data.themes.filter(x => !t || x.id !== t.id).flatMap(x => [...(x.users || []).filter(u => rec.users.includes(u)).map(u => userName(u)), ...(x.orgs || []).filter(o => rec.orgs.includes(o))]);
-    if (taken.length && !await confirmBox(`مرتبط بثيم آخر أيضاً: ${[...new Set(taken)].join('، ')}. سيظهر لهم أول ثيم يطابقهم. متابعة؟`)) return;
+    if (taken.length && !await confirmBox(`مرتبط بثيم آخر أيضاً: ${[...new Set(taken)].join('، ')}. سيظهر لهم أول ثيم يطابقهم. متابعة؟`, 'متابعة')) return;
     closeModal();
     await run(async () => { if (t) { await B().update('themes', t.id, rec); await syncProjThemes({...t, ...rec}); } else await B().add('themes', {...rec, createdAt: nowISO(), createdBy: S.me.id}); }, t ? 'حُفظ الثيم' : 'أُنشئ الثيم');
   };
@@ -1881,7 +1882,7 @@ async function saveLf(x, pid) {
 }
 async function importSeed() {
   if (!window.PMO_SEED) return;
-  if (!await confirmBox('تحميل بيانات مسرعة الإسناد الحكومي (المراحل والمهام وحزم العمل والمؤشرات والورش وجدول التقارير والإطار المنطقي والإجراءات والمخاطر) إلى قاعدة البيانات؟ ستكون أنت مدير المشروع مبدئياً، وتظهر أسماء المسؤولين نصاً حتى تربطهم بحساباتهم.', 'تحميل')) return;
+  if (!await confirmBox('تحميل بيانات مسرعة الإسناد الحكومي (المراحل والمهام وحزم العمل والمؤشرات والورش وجدول التقارير والإطار المنطقي والإجراءات والمخاطر) إلى قاعدة البيانات؟ ستكون أنت مدير المشروع مبدئياً، وتظهر أسماء المسؤولين نصاً حتى تربطهم بحساباتهم.', 'تحميل', 'تحميل')) return;
   const d = window.PMO_SEED(), nm = id => { const u = d.users.find(x => x.id === id); return u ? 'n:' + u.name : id; };
   let pid;
   const ok = await run(async () => {
@@ -3092,7 +3093,7 @@ function apCertSection(s) {
 async function apCertReq() {
   const s = apState(); if (s.r < 5 || !s.o) return;
   const c = myCert(); if (c && ['pending', 'approved'].includes(c.status)) return;
-  if (!await confirmBox('إرسال طلب شهادة إتمام البرنامج إلى مدير المشروع للموافقة؟')) return;
+  if (!await confirmBox('إرسال طلب شهادة إتمام البرنامج إلى مدير المشروع للموافقة؟', 'إرسال الطلب')) return;
   const p = s.p;
   await run(() => B().add('certs', {uid: S.me.id, projectId: p.id, org: myOrg() || s.o.name, orgId: s.o.id, orgName: s.o.name, projectName: p.name, status: 'pending', requestedAt: nowISO(), requestedByName: S.me.name || '', access: projAccess(p)}), 'أُرسل طلب الشهادة لمدير المشروع');
 }
@@ -3579,7 +3580,7 @@ async function bulkRequest(pid) {
   if (!v) return;
   const list = v.stage === 'all' ? active : orgsOf(pid).filter(o => o.stage === v.stage);
   if (!list.length) { toast(v.stage === 'all' ? 'لا توجد جمعيات في المشروع بعد' : 'لا توجد جمعيات في هذه المرحلة', 'err'); return; }
-  if (list.length > 1 && !await confirmBox(`سيُرسل الطلب «${v.title}» إلى ${list.length} جمعية، ويظهر في بوابة كل منها. متابعة؟`)) return;
+  if (list.length > 1 && !await confirmBox(`سيُرسل الطلب «${v.title}» إلى ${list.length} جمعية، ويظهر في بوابة كل منها. متابعة؟`, 'إرسال')) return;
   await run(async () => { for (const o of list) await B().add('requests', {org: o.name.trim(), due: v.due, title: v.title, details: v.details, status: 'open', projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id}); }, `أُرسل الطلب إلى ${list.length} جمعية`);
 }
 function dlItem(title, due, st, ss, details) {
@@ -3986,7 +3987,7 @@ const ACT = {
   'ap-stage': d => { S.ui.apStage = d.id; render(); },
   'ap-cert': () => apCert(),
   'ap-cert-req': () => apCertReq(),
-  'cert-ok': async d => { const c = (S.data.certs || []).find(x => x.id === d.id), p = c && proj(c.projectId); if (!c || !p || !canManage(p)) return; if (!await confirmBox(`اعتماد شهادة إتمام «${c.orgName}» وإصدار رقمها؟ تستطيع الجمعية تنزيلها بعد الاعتماد مباشرة.`)) return; const number = certNo(p); run(() => B().update('certs', c.id, {status: 'approved', number, approvedBy: S.me.id, approvedByName: S.me.name || '', approvedAt: nowISO(), access: projAccess(p)}), 'اعتُمدت الشهادة برقم ' + number); },
+  'cert-ok': async d => { const c = (S.data.certs || []).find(x => x.id === d.id), p = c && proj(c.projectId); if (!c || !p || !canManage(p)) return; if (!await confirmBox(`اعتماد شهادة إتمام «${c.orgName}» وإصدار رقمها؟ تستطيع الجمعية تنزيلها بعد الاعتماد مباشرة.`, 'اعتماد وإصدار')) return; const number = certNo(p); run(() => B().update('certs', c.id, {status: 'approved', number, approvedBy: S.me.id, approvedByName: S.me.name || '', approvedAt: nowISO(), access: projAccess(p)}), 'اعتُمدت الشهادة برقم ' + number); },
   'cert-no': async d => { const c = (S.data.certs || []).find(x => x.id === d.id); if (!c) return; const v = await formModal({title: 'رفض طلب الشهادة', submit: 'رفض', fields: [{k: 'note', label: 'السبب (يظهر للجمعية)', type: 'textarea', req: true, wide: true}]}); if (v) run(() => B().update('certs', c.id, {status: 'rejected', note: v.note, reviewedBy: S.me.id, reviewedAt: nowISO()}), 'رُفض الطلب'); },
   'assoc-link': d => { const url = apLink(d.id); openModal(`<h3>رابط دخول الجمعيات</h3><p class="muted">صفحة دخول خاصة بالجمعيات بثيم المشروع. أرسلوا هذا الرابط لممثلي الجمعيات المقبولة ليدخلوا إلى بوابتهم.</p><input id="rl" value="${esc(url)}" dir="ltr" readonly onclick="this.select()"><div class="mact"><button class="btn pri" data-act="copy-rl">نسخ الرابط</button><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">معاينة</a><button class="btn" data-close>إغلاق</button></div>`); },
   'ann-add': d => { const p = proj(d.id); if (p && canManage(p)) annForm(p); },
@@ -4059,7 +4060,7 @@ const ACT = {
   'user-on': async d => {
     const u = user(d.id); if (!u) return;
     const r = u.prevRole && u.prevRole !== 'disabled' && u.prevRole !== 'pending' ? u.prevRole : 'member';
-    if (await confirmBox(`إعادة تفعيل حساب «${u.name}» بدور «${ROLES[r]}»؟ تستطيع تغيير الدور بعدها من القائمة.`)) run(() => B().update('users', u.id, {role: r, disabledAt: null, updatedAt: nowISO()}), `أُعيد تفعيل حساب ${u.name}`);
+    if (await confirmBox(`إعادة تفعيل حساب «${u.name}» بدور «${ROLES[r]}»؟ تستطيع تغيير الدور بعدها من القائمة.`, 'إعادة التفعيل')) run(() => B().update('users', u.id, {role: r, disabledAt: null, updatedAt: nowISO()}), `أُعيد تفعيل حساب ${u.name}`);
   },
   'del-user': async d => {
     const u = user(d.id); if (!u || !await confirmBox(`حذف ملف «${u.name}» نهائياً؟ إن دخل بنفس البريد لاحقاً سيظهر كحساب جديد «بانتظار التفعيل». لمنعه من تسجيل الدخول نهائياً احذف حسابه أيضاً من Firebase ← Authentication.`, 'حذف نهائي')) return;

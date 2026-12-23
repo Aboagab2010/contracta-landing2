@@ -1,0 +1,16 @@
+{
+  "name": "الأسئلة الشائعة - مسرعة الإسناد الحكومي",
+  "short_name": "Q&A أفق",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#0f1230",
+  "theme_color": "#0f1230",
+  "icons": [
+    { "src": "../1/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "../1/favicon.png", "sizes": "64x64", "type": "image/png" }
+  ]
+}

@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.17.0';
+const APP_VERSION = '1.18.0';
 const CHANGELOG = [
+  {v: '1.18.0', d: '2026-12-23', items: ['تبويب المشاريع: بطاقات للمشاريع متجاورة في الأعلى مع حلقة الإنجاز (والمخطط)، وتتوسع البطاقة عند الضغط لتعرض كامل بيانات المشروع واختصارات تبويباته، ثم قائمة القرارات المنتظرة أسفلها', 'زر للتبديل بين عرض البطاقات والجدول']},
   {v: '1.17.0', d: '2026-12-23', items: ['الثيمات: مكانان لرفع الشعار، شعار للخلفية الفاتحة (الشهادات والطباعة) وشعار للخلفية الغامقة (القائمة الجانبية وصفحات الدخول والتسجيل)، مع معاينة لكل منهما']},
   {v: '1.16.2', d: '2026-12-22', items: ['شهادات الإتمام: زر «معاينة» يعرض الشهادة كما ستظهر للجمعية قبل اعتمادها، مع أزرار الاعتماد والرفض داخل المعاينة، وزر «عرض» للشهادات المعتمدة']},
   {v: '1.16.1', d: '2026-12-22', items: ['نوافذ التأكيد: زر الموافقة يحمل اسم الإجراء الفعلي (إرسال الطلب، اعتماد وإصدار، إعادة التفعيل…) بدل «حذف»']},
@@ -712,6 +713,7 @@ const IC = {
   palette: '<circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 2a10 10 0 0 0 0 20 2 2 0 0 0 2-2c0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3a2 2 0 0 1 2-2h2.4A5.6 5.6 0 0 0 22 10c0-4.4-4.5-8-10-8z"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>'
 };
+Object.assign(IC, {list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', chev: '<path d="m15 18-6-6 6-6"/>'});
 const icon = (k, cls = '') => IC[k] ? `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${IC[k]}</svg>` : '';
 const NAVI = {dashboard: 'grid', executive: 'brief', calendar: 'cal', projects: 'folder', tasks: 'tasks', risks: 'risk', actions: 'actions', alerts: 'bell', reports: 'report', users: 'users', trash: 'trash', themes: 'palette'};
 function btnIcon(act) {
@@ -1413,17 +1415,59 @@ function executiveView() {
 }
 
 /* ---------- المشاريع ---------- */
+function pcToggle(id) {
+  const upd = () => { S.ui.pexp = id; render(); if (id) { const el = document.querySelector(`[data-pcard="${CSS.escape(id)}"]`); if (el) { el.focus({preventScroll: true}); const r = el.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight) el.scrollIntoView({block: 'nearest', behavior: AP_REDUCE() ? 'auto' : 'smooth'}); } } };
+  if (document.startViewTransition && !AP_REDUCE()) document.startViewTransition(upd); else upd();
+}
+/* بطاقة المشروع: مختصرة، وتتوسع عند الضغط لعرض كامل بياناته */
+function pcRing(v, plan, size) {
+  const st = size > 100 ? 10 : 8, r = (size - st) / 2, c = 2 * Math.PI * r, off = c * (1 - clamp(v, 0, 100) / 100);
+  const pm = plan != null ? (() => { const a = (clamp(plan, 0, 100) / 100) * 2 * Math.PI - Math.PI / 2, x = size / 2 + r * Math.cos(a), y = size / 2 + r * Math.sin(a); return `<circle class="pl" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${st / 2 + 1.5}"><title>المخطط ${Math.round(plan)}%</title></circle>`; })() : '';
+  return `<div class="pc-ring" style="width:${size}px;height:${size}px" role="img" aria-label="الإنجاز ${Math.round(v)}%${plan != null ? '، المخطط ' + Math.round(plan) + '%' : ''}"><svg viewBox="0 0 ${size} ${size}"><g transform="rotate(-90 ${size / 2} ${size / 2})"><circle class="bg" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${st}"/><circle class="fg" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${st}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></g>${pm}</svg><b>${Math.round(v)}<small>%</small></b></div>`;
+}
+function projCard(p, open) {
+  const m = M(p), act = p.status === 'active', ts = m.tasks, done = ts.filter(t => t.status === 'done').length;
+  const sv = Math.round(m.sv), left = m.daysLeft, svTxt = !act ? '' : sv >= 0 ? `متقدم ${sv} نقطة` : `متأخر ${-sv} نقطة`;
+  const head = `<div class="pc-top"><div class="pc-id"><small class="muted">${esc(p.code || '')}${p.code ? ' · ' : ''}${esc(PST[p.status] || '')}</small>${ragPill(m.rag)}</div>${open ? `<button class="pc-x" data-act="pcard-close" aria-label="تصغير البطاقة" title="تصغير">${icon('x', 'sm')}</button>` : ''}</div>
+  <h3 class="pc-name"><a href="#project-${esc(p.id)}">${esc(p.name)}</a></h3>`;
+  const ring = pcRing(m.actual, act ? m.planned : null, open ? 128 : 84);
+  const facts = `<ul class="pc-facts"><li>${icon('user', 'sm')}<span>${esc(userName(p.managerId))}${coMgr(p).length ? ` <small class="muted">+${coMgr(p).length}</small>` : ''}</span></li><li>${icon('map', 'sm')}<span>${esc(PHASES[p.phase] || '—')}</span></li><li>${icon('cal', 'sm')}<span class="n">${fmtD(p.endDate)}${act && left != null ? ` <small class="${left < 0 ? 'c-red' : 'muted'}">${left < 0 ? `متأخر ${-left} يوم` : `بعد ${left} يوم`}</small>` : ''}</span></li></ul>`;
+  if (!open) return `<article class="panel pc" data-pcard="${esc(p.id)}" tabindex="0" aria-expanded="false" aria-label="${esc(p.name)}: اضغط لعرض كامل البيانات">${head}<div class="pc-mid">${ring}${facts}</div>
+    <div class="pc-foot">${act ? `<span class="${sv >= 0 ? 'c-green' : sv <= TH.svRed ? 'c-red' : 'c-amber'}">${svTxt}</span>` : '<span></span>'}<span class="muted">${done}/${ts.length} مهمة</span><span class="pc-more">التفاصيل ${icon('chev', 'sm')}</span></div></article>`;
+  const team = projAccess(p), orgs = projHas(p, 'orgs') ? orgsOf(p.id).length : 0, bu = m.budget ? m.spent / m.budget : 0;
+  const st = (l, v, sub, cls = '') => `<div class="pc-st${cls ? ' ' + cls : ''}"><small>${l}</small><b>${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
+  const qt = [['overview', 'نظرة عامة'], ['plan', 'الخطة والمهام'], ...(projHas(p, 'orgs') ? [['orgs', 'الجمعيات المستفيدة']] : []), ['kpis', 'المؤشرات'], ['actions', 'الإجراءات']];
+  return `<article class="panel pc open" data-pcard="${esc(p.id)}" aria-expanded="true">${head}
+  ${p.description ? `<p class="pc-desc">${esc(p.description)}</p>` : ''}
+  <div class="pc-body"><div class="pc-side">${ring}<div class="pc-leg">${act ? `<span><i class="a"></i>المنجز <bdi>${Math.round(m.actual)}%</bdi></span><span><i class="p"></i>المخطط <bdi>${Math.round(m.planned)}%</bdi></span>` : ''}</div>${act ? `<b class="${sv >= 0 ? 'c-green' : sv <= TH.svRed ? 'c-red' : 'c-amber'}">${svTxt}</b>` : ''}</div>
+  <div class="pc-stats">
+    ${st('مدير المشروع', esc(userName(p.managerId)), coMgr(p).length ? 'ومعه: ' + coMgr(p).map(u => esc(userName(u))).join('، ') : '')}
+    ${st('المرحلة', esc(PHASES[p.phase] || '—'))}
+    ${st('المدة', `<span class="n">${fmtD(p.startDate)} ← ${fmtD(p.endDate)}</span>`, act && left != null ? (left < 0 ? `<span class="c-red">تجاوز الموعد بـ ${-left} يوم</span>` : `متبقٍ ${left} يوم`) : '')}
+    ${m.forecastEnd ? st('الانتهاء المتوقع', `<span class="n">${fmtD(m.forecastEnd)}</span>`, m.delay > 0 ? `<span class="c-red">تأخير متوقع ${m.delay} يوم</span>` : 'ضمن الموعد') : ''}
+    ${st('المهام', `<span class="n">${done} / ${ts.length}</span>`, `${m.overdue.length ? `<span class="c-red">${m.overdue.length} متأخرة</span>` : 'لا متأخرات'}${m.blocked.length ? ` · <span class="c-red">${m.blocked.length} متعثرة</span>` : ''}`)}
+    ${st('المخاطر المفتوحة', `<span class="n">${m.risks.length}</span>`, m.high.length ? `<span class="c-red">${m.high.length} عالية</span>` : 'لا مخاطر عالية')}
+    ${st('الإجراءات المتأخرة', `<span class="n">${m.actsOverdue.length}</span>`, '', m.actsOverdue.length ? 'warn' : '')}
+    ${orgs ? st('الجمعيات المستفيدة', `<span class="n">${orgs}</span>`) : ''}
+    ${m.budget ? st('الميزانية', `<span class="n">${money(m.spent)}</span>`, `من ${money(m.budget)}${m.cpi ? ` · CPI ${m.cpi.toFixed(2)}` : ''}<span class="pc-bar"><i style="transform:scaleX(${clamp(bu, 0, 1)})"></i></span>`, 'wide2') : ''}
+    ${st('الفريق', `<span class="n">${team.length}</span> عضو`, team.slice(0, 6).map(u => esc(userName(u))).join('، ') + (team.length > 6 ? ` و${team.length - 6} آخرون` : ''), 'wide2')}
+    ${isStaff() ? `<div class="pc-st"><small>الاتجاه (8 أسابيع)</small>${healthCell(p)}</div>` : ''}
+  </div></div>
+  <div class="pc-acts"><a class="btn pri" href="#project-${esc(p.id)}">فتح المشروع ${icon('chev', 'sm')}</a>${qt.map(([k, l]) => `<button class="btn sm" data-act="pcard-tab" data-id="${esc(p.id)}" data-tab="${k}">${l}</button>`).join('')}</div></article>`;
+}
 function projectsView() {
+  if (S.ui.pview == null) { try { S.ui.pview = localStorage.getItem('pmo-pview') || 'cards'; } catch (e) { S.ui.pview = 'cards'; } }
   const q = (S.ui.pq || '').toLowerCase();
   let ps = visibleProjects().filter(p => (!S.ui.pst || p.status === S.ui.pst) && (!S.ui.prag || M(p).rag === S.ui.prag) && (!q || (p.name + ' ' + (p.code || '')).toLowerCase().includes(q)));
   ps = ps.slice().sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || byName(a, b));
   const mine = visibleProjects().filter(p => p.status === 'active' && canManage(p));
   const top = isStaff() && mine.length ? `<div class="dec">${decisionPanel(mine, true, 'dqAll')}</div>` : '';
   return `<div class="head"><div><h1>المشاريع</h1><p>${visibleProjects().length} مشروع</p></div>
-  <div class="tools"><input id="flt-pq" data-filter="pq" type="search" placeholder="بحث بالاسم أو الرمز" value="${esc(S.ui.pq || '')}">${sel('pst', PST, 'كل الحالات')}${sel('prag', RAG, 'كل المؤشرات')}${canCreateProject() ? '<button class="btn" data-act="import-projects">استيراد من Excel</button><button class="btn pri" data-act="add-project">مشروع جديد</button>' : ''}${isPMO() && S.mode === 'firebase' && !S.data.projects.some(p => p.code === 'ACC-ASIR-01') ? '<button class="btn" data-act="import-seed">تحميل بيانات مسرعة الإسناد</button>' : ''}</div></div>
-  ${top}<section class="panel">${ps.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المشروع</th><th>المؤشر</th><th>مدير المشروع</th><th>المرحلة</th><th>الإنجاز</th><th>الانتهاء</th><th>الميزانية</th>${isStaff() ? '<th>الاتجاه (8 أسابيع)</th>' : ''}</tr></thead><tbody>
+  <div class="tools"><span class="seg pv-seg" role="group" aria-label="طريقة العرض"><button class="${S.ui.pview === 'table' ? '' : 'on'}" data-act="pview" data-id="cards" aria-pressed="${S.ui.pview !== 'table'}" title="بطاقات">${icon('layout', 'sm')}بطاقات</button><button class="${S.ui.pview === 'table' ? 'on' : ''}" data-act="pview" data-id="table" aria-pressed="${S.ui.pview === 'table'}" title="جدول">${icon('list', 'sm')}جدول</button></span><input id="flt-pq" data-filter="pq" type="search" placeholder="بحث بالاسم أو الرمز" value="${esc(S.ui.pq || '')}">${sel('pst', PST, 'كل الحالات')}${sel('prag', RAG, 'كل المؤشرات')}${canCreateProject() ? '<button class="btn" data-act="import-projects">استيراد من Excel</button><button class="btn pri" data-act="add-project">مشروع جديد</button>' : ''}${isPMO() && S.mode === 'firebase' && !S.data.projects.some(p => p.code === 'ACC-ASIR-01') ? '<button class="btn" data-act="import-seed">تحميل بيانات مسرعة الإسناد</button>' : ''}</div></div>
+  ${S.ui.pview === 'table' ? `<section class="panel">${ps.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المشروع</th><th>المؤشر</th><th>مدير المشروع</th><th>المرحلة</th><th>الإنجاز</th><th>الانتهاء</th><th>الميزانية</th>${isStaff() ? '<th>الاتجاه (8 أسابيع)</th>' : ''}</tr></thead><tbody>
   ${ps.map(p => { const m = M(p); return `<tr class="click" data-href="project-${esc(p.id)}"><td><a href="#project-${esc(p.id)}"><b>${esc(p.name)}</b></a><br><small class="muted">${esc(p.code || '')} · ${esc(PST[p.status] || '')}</small></td><td>${ragPill(m.rag)}</td><td>${esc(userName(p.managerId))}</td><td>${esc(PHASES[p.phase] || '—')}</td><td style="min-width:150px">${progBar(m.actual, p.status === 'active' ? m.planned : null)}</td><td class="n">${fmtD(p.endDate)}</td><td class="n">${money(m.spent)}<br><small class="muted">من ${money(m.budget)}</small></td>${isStaff() ? `<td>${healthCell(p)}</td>` : ''}</tr>`; }).join('')}
-  </tbody></table></div>` : empty('لا توجد مشاريع مطابقة')}</section>
+  </tbody></table></div>` : empty('لا توجد مشاريع مطابقة')}</section>` : ps.length ? `<div class="pc-grid">${ps.map(p => projCard(p, S.ui.pexp === p.id)).join('')}</div>` : `<section class="panel">${empty('لا توجد مشاريع مطابقة')}</section>`}
+  ${top}
   ${isStaff() ? `<div class="grid g2 dec" style="margin-top:16px">
   <section class="panel" style="grid-column:1/-1"><h2>${icon('target', 'sm')}مصفوفة المحفظة</h2>${portfolioMatrix(visibleProjects())}</section>
   <section class="panel" style="grid-column:1/-1"><h2>${icon('cal', 'sm')}الـ14 يوماً القادمة</h2>${upStrip(upcoming(null, 14), true)}</section>
@@ -2816,7 +2860,7 @@ document.addEventListener('click', e => {
   if (t.id === 'kb-fav') { S.ui.kb.fav = !S.ui.kb.fav; t.classList.toggle('on', S.ui.kb.fav); t.setAttribute('aria-pressed', S.ui.kb.fav); return kbRefresh(); }
   if ('kbc' in t.dataset) { S.ui.kb.c = t.dataset.kbc; $$('.kb-cats button').forEach(b => b.classList.toggle('on', b === t)); kbRefresh(); }
 });
-document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr[data-act][tabindex], div[data-act][tabindex]')) { e.preventDefault(); e.target.click(); } });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr[data-act][tabindex], div[data-act][tabindex], article[data-pcard]:not(.open)')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('click', e => { const a = e.target.closest('[data-apread]'); if (a && isAssoc() && !(apProg().read || []).includes(a.dataset.apread)) { apMarkRead(a.dataset.apread); setTimeout(render, 300); } });
 document.addEventListener('keydown', e => { if (e.key === '/' && route().v === 'kb' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#kb-q')?.focus(); } });
 
@@ -4010,6 +4054,9 @@ const ACT = {
   'ap-stage': d => { S.ui.apStage = d.id; render(); },
   'ap-cert': () => apCert(),
   'ap-cert-req': () => apCertReq(),
+  pview: d => { S.ui.pview = d.id; try { localStorage.setItem('pmo-pview', d.id); } catch (e) {} render(); },
+  'pcard-close': () => pcToggle(null),
+  'pcard-tab': d => { S.ui.ptab = d.tab; S.ui.pexp = null; go('project-' + d.id); },
   'cert-pv': d => certPreview(d.id),
   'cert-ok': async d => { const c = (S.data.certs || []).find(x => x.id === d.id), p = c && proj(c.projectId); if (!c || !p || !canManage(p)) return; closeModal(); if (!await confirmBox(`اعتماد شهادة إتمام «${c.orgName}» وإصدار رقمها؟ تستطيع الجمعية تنزيلها بعد الاعتماد مباشرة.`, 'اعتماد وإصدار')) return; const number = certNo(p); run(() => B().update('certs', c.id, {status: 'approved', number, approvedBy: S.me.id, approvedByName: S.me.name || '', approvedAt: nowISO(), access: projAccess(p)}), 'اعتُمدت الشهادة برقم ' + number); },
   'cert-no': async d => { const c = (S.data.certs || []).find(x => x.id === d.id); if (!c) return; closeModal(); const v = await formModal({title: 'رفض طلب الشهادة', submit: 'رفض', fields: [{k: 'note', label: 'السبب (يظهر للجمعية)', type: 'textarea', req: true, wide: true}]}); if (v) run(() => B().update('certs', c.id, {status: 'rejected', note: v.note, reviewedBy: S.me.id, reviewedAt: nowISO()}), 'رُفض الطلب'); },
@@ -4100,6 +4147,8 @@ document.addEventListener('click', e => {
   if (a && a.tagName !== 'SELECT') { e.preventDefault(); const f = ACT[a.dataset.act]; if (f) f(a.dataset); return; }
   const tk = e.target.closest('[data-tid],article.tcard[data-task]');
   if (tk && !e.target.closest('a,button,select,input,label,textarea')) { taskCard(tk.dataset.tid || tk.dataset.task); return; }
+  const pc = e.target.closest('[data-pcard]');
+  if (pc && !pc.classList.contains('open') && !e.target.closest('a,button,select,input')) { pcToggle(pc.dataset.pcard); return; }
   const row = e.target.closest('tr[data-href]');
   if (row && !e.target.closest('a,button,select,input')) go(row.dataset.href);
 });

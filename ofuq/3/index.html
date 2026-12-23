@@ -67,6 +67,8 @@ header,main,#cats{position:relative;z-index:1}#cats{position:sticky;z-index:10}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.fc:hover,.fc:active{transform:none}}
 @media print{*{animation:none!important}}
 [hidden]{display:none!important}
+html{-webkit-tap-highlight-color:transparent}button,a,input,label{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.ring:focus:not(:focus-visible),.fc-face:focus:not(:focus-visible),button:focus:not(:focus-visible){outline:none}
 </style>
 </head>
 <body>

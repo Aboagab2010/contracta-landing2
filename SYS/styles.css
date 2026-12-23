@@ -1348,3 +1348,4 @@ tr.dg-row:hover .dg-more{opacity:1}
 .th-card{min-width:0;overflow:hidden}
 .th-who .tag{white-space:normal;max-width:100%;min-width:0;line-height:1.6;overflow-wrap:anywhere;align-items:flex-start}
 .th-who .tag .ic{flex:none;margin-top:4px}
+.ro-val{display:flex;align-items:center;min-height:42px;padding:8px 12px;border:1px dashed var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font-size:15px;overflow-wrap:anywhere;margin-top:4px}

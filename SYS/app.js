@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.18.2';
+const APP_VERSION = '1.18.3';
 const CHANGELOG = [
+  {v: '1.18.3', d: '2026-12-23', items: ['ملفي: يعرض البريد الإلكتروني والصلاحية، وحقل جديد «المنصب الحالي» يظهر تحت اسمك في القائمة الجانبية']},
   {v: '1.18.2', d: '2026-12-23', items: ['الثيمات: كتابة رمز اللون (Hex) مباشرة بجانب منتقي الألوان، وإصلاح خروج أسماء المشاريع الطويلة من بطاقة الثيم']},
   {v: '1.18.1', d: '2026-12-23', items: ['بطاقات المشاريع تتمدد لتملأ العرض: بطاقة واحدة تأخذ العرض كاملاً وتعرض معلومات إضافية، ويتقاسم العرض كلما زاد عدد المشاريع']},
   {v: '1.18.0', d: '2026-12-23', items: ['تبويب المشاريع: بطاقات للمشاريع متجاورة في الأعلى مع حلقة الإنجاز (والمخطط)، وتتوسع البطاقة عند الضغط لتعرض كامل بيانات المشروع واختصارات تبويباته، ثم قائمة القرارات المنتظرة أسفلها', 'زر للتبديل بين عرض البطاقات والجدول']},
@@ -562,6 +563,7 @@ function fieldHtml(f, v) {
   if (f.type === 'textarea') input = `<textarea id="${id}"${req}>${esc(v)}</textarea>`;
   else if (f.type === 'select') input = `<select id="${id}"${req}>${f.empty ? `<option value="">${esc(f.empty)}</option>` : ''}${f.options.map(([k, l]) => `<option value="${esc(k)}"${String(v ?? '') === String(k) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   else if (f.type === 'multi') input = `<div class="checks" id="${id}">${f.options.length ? f.options.map(([k, l]) => `<label><input type="checkbox" value="${esc(k)}"${(v || []).includes(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('') : '<span class="muted">لا توجد خيارات</span>'}</div>`;
+  else if (f.type === 'ro') input = `<span class="ro-val" id="${id}" dir="auto">${esc(v || '—')}</span>`;
   else if (f.type === 'range') input = `<div class="prog"><input type="range" min="0" max="100" step="5" id="${id}" value="${+v || 0}" oninput="this.nextElementSibling.textContent=this.value+'%'"><span>${+v || 0}%</span></div>`;
   else input = `<input type="${f.type || 'text'}" id="${id}" value="${esc(v)}"${req}${f.type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ''}>`;
   return `<label${cls}>${esc(f.label)}${f.req ? ' *' : ''}${input}${hint}</label>`;
@@ -604,6 +606,7 @@ function formModal({title, fields, values = {}, submit = 'حفظ'}) {
       e.preventDefault();
       const out = {};
       for (const f of fields) {
+        if (f.type === 'ro') continue;
         const el = $('#f_' + f.k);
         if (f.type === 'multi') out[f.k] = $$('input:checked', el).map(i => i.value);
         else if (f.type === 'check') out[f.k] = el.checked;
@@ -797,7 +800,7 @@ function shell(r, content) {
   const demo = S.mode === 'demo' ? `<div class="demo noprint"><b>وضع تجريبي</b><span>البيانات نموذجية ومحفوظة في هذا المتصفح فقط. لتشغيله فعلياً أضف إعدادات Firebase في config.js.</span><button class="btn sm" data-act="demo-reset">إعادة البيانات النموذجية</button></div>` : '';
   return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${sideLogo()}<div class="bname"><b>${isAssoc() ? 'بوابة الجمعية' : isPartner() ? 'بوابة الجهات الشريكة' : esc(CFG.appName || 'منصة إدارة المشاريع')}</b><small${isPartner() ? '' : ' class="en" dir="ltr"'}>${esc(isPartner() ? myOrg() : CFG.appNameEn || CFG.orgName || '')}</small></div></div>
   <nav id="sidenav" aria-label="القائمة الرئيسية">${links}</nav>
-  <div class="me"><div><b>${esc(S.me.name)}</b><small>${esc(ROLES[role()] || '')}${S.me.org ? ' · ' + esc(S.me.org) : ''}</small></div><button data-act="my-profile">ملفي</button><button data-act="logout">${S.mode === 'demo' ? 'تبديل المستخدم' : 'تسجيل الخروج'}</button>${isPMO() ? `<button class="ver" data-act="changelog" title="سجل التحديثات">الإصدار <span dir="ltr">v${APP_VERSION}</span></button>` : ''}</div></aside>
+  <div class="me"><div><b>${esc(S.me.name)}</b><small>${esc(S.me.position || ROLES[role()] || '')}${S.me.org ? ' · ' + esc(S.me.org) : ''}</small></div><button data-act="my-profile">ملفي</button><button data-act="logout">${S.mode === 'demo' ? 'تبديل المستخدم' : 'تسجيل الخروج'}</button>${isPMO() ? `<button class="ver" data-act="changelog" title="سجل التحديثات">الإصدار <span dir="ltr">v${APP_VERSION}</span></button>` : ''}</div></aside>
   <main id="main" tabindex="-1"><div class="topbar noprint"><div class="clock" aria-label="التاريخ والوقت"><span class="ck-i">${icon('cal', 'sm')}<b class="ck-day"></b></span><span class="ck-g"></span><span class="ck-h"></span><span class="ck-t">${icon('clock', 'sm')}<span class="ck-hms" dir="ltr"></span><small class="ck-ap"></small></span></div><button class="search" data-act="palette" aria-keyshortcuts="Control+K">${icon('search')}<span>ابحث أو أضف بسرعة…</span><kbd>Ctrl K</kbd></button></div>${demo}<div class="view${S.ui.anim ? ' enter' : ''}">${content}</div></main></div>`;
 }
 
@@ -4030,7 +4033,7 @@ const ACT = {
   navtog: () => { S.ui.navOpen = !S.ui.navOpen; render(); if (S.ui.navOpen) { const a = $('#sidenav a'); if (a) a.focus(); } },
   skip: () => { const m = $('#main'); if (m) m.focus(); },
   'my-profile': async () => {
-    const v = await formModal({title: 'ملفي', values: S.me, fields: [{k: 'name', label: 'الاسم', req: true}, {k: 'phone', label: 'الجوال (يُستخدم في تذكيرات واتساب)', type: 'tel'}]});
+    const v = await formModal({title: 'ملفي', values: {...S.me, roleTxt: ROLES[role()] || ''}, fields: [{k: 'name', label: 'الاسم', req: true}, {k: 'position', label: 'المنصب الحالي', hint: 'مثال: مدير مشروع أول، أخصائي جودة'}, {k: 'email', label: 'البريد الإلكتروني', type: 'ro', hint: 'بريد تسجيل الدخول، ولا يمكن تغييره من هنا'}, {k: 'phone', label: 'الجوال (يُستخدم في تذكيرات واتساب)', type: 'tel'}, {k: 'roleTxt', label: 'الصلاحية في المنصة', type: 'ro'}]});
     if (v) run(() => B().update('users', S.me.id, {...v, updatedAt: nowISO()}), 'حُفظ ملفك');
   },
   drill: d => drillDash(d.k),

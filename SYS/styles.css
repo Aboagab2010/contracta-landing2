@@ -1340,3 +1340,11 @@ tr.dg-row:hover .dg-more{opacity:1}
   .pc-name{font-size:19px}
 }
 @container (min-width:900px){.pc-facts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* الثيم: رمز اللون قابل للكتابة، والوسوم الطويلة تلتف داخل البطاقة */
+.th-hex{width:118px;min-height:38px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;text-transform:lowercase;background:var(--panel);color:var(--ink);transition:border-color var(--d-2) var(--ease),box-shadow var(--d-2) var(--ease)}
+.th-hex:focus{outline:none;border-color:var(--side);box-shadow:0 0 0 3px var(--goldsoft,#f4efe4)}
+.th-hex.bad{border-color:#c0392b;box-shadow:0 0 0 3px #fdecec}
+.th-card{min-width:0;overflow:hidden}
+.th-who .tag{white-space:normal;max-width:100%;min-width:0;line-height:1.6;overflow-wrap:anywhere;align-items:flex-start}
+.th-who .tag .ic{flex:none;margin-top:4px}

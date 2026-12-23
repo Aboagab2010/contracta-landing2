@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.18.1';
+const APP_VERSION = '1.18.2';
 const CHANGELOG = [
+  {v: '1.18.2', d: '2026-12-23', items: ['الثيمات: كتابة رمز اللون (Hex) مباشرة بجانب منتقي الألوان، وإصلاح خروج أسماء المشاريع الطويلة من بطاقة الثيم']},
   {v: '1.18.1', d: '2026-12-23', items: ['بطاقات المشاريع تتمدد لتملأ العرض: بطاقة واحدة تأخذ العرض كاملاً وتعرض معلومات إضافية، ويتقاسم العرض كلما زاد عدد المشاريع']},
   {v: '1.18.0', d: '2026-12-23', items: ['تبويب المشاريع: بطاقات للمشاريع متجاورة في الأعلى مع حلقة الإنجاز (والمخطط)، وتتوسع البطاقة عند الضغط لتعرض كامل بيانات المشروع واختصارات تبويباته، ثم قائمة القرارات المنتظرة أسفلها', 'زر للتبديل بين عرض البطاقات والجدول']},
   {v: '1.17.0', d: '2026-12-23', items: ['الثيمات: مكانان لرفع الشعار، شعار للخلفية الفاتحة (الشهادات والطباعة) وشعار للخلفية الغامقة (القائمة الجانبية وصفحات الدخول والتسجيل)، مع معاينة لكل منهما']},
@@ -1045,8 +1046,8 @@ async function themeForm(t) {
   <form id="thf" class="form" novalidate>
   <label class="wide">اسم الثيم *<input id="th-name" required value="${esc(v.name)}" placeholder="مثال: ثيم جمعية أفق للتطوير"></label>
   <div class="wide th-logo"><div class="th-slots"><div class="th-slot lt"><div class="th-slot-h"><b>شعار للخلفية الفاتحة</b><small class="muted">يظهر في الشهادات والطباعة والمستندات</small></div><div class="th-drop" id="th-drop-lt">${dropIn(v.logo, 'lt')}</div></div><div class="th-slot dk"><div class="th-slot-h"><b>شعار للخلفية الغامقة</b><small class="muted">يظهر في القائمة الجانبية وصفحات الدخول والتسجيل (اختياري)</small></div><div class="th-drop" id="th-drop-dk">${dropIn(v.logoDark, 'dk')}</div></div></div>
-  <div class="th-cols"><label>لون القائمة الجانبية والعناوين<span class="th-ci"><input type="color" id="th-side" value="${esc(v.side)}"><code id="th-side-t" dir="ltr">${esc(v.side)}</code></span></label>
-  <label>لون التمييز (الأزرار والخطوط والأيقونات)<span class="th-ci"><input type="color" id="th-acc" value="${esc(v.accent)}"><code id="th-acc-t" dir="ltr">${esc(v.accent)}</code></span></label>
+  <div class="th-cols"><label>لون القائمة الجانبية والعناوين<span class="th-ci"><input type="color" id="th-side" value="${esc(v.side)}"><input id="th-side-t" class="th-hex" dir="ltr" maxlength="7" spellcheck="false" autocomplete="off" value="${esc(v.side)}" aria-label="رمز لون القائمة (Hex)" placeholder="#17345e"></span></label>
+  <label>لون التمييز (الأزرار والخطوط والأيقونات)<span class="th-ci"><input type="color" id="th-acc" value="${esc(v.accent)}"><input id="th-acc-t" class="th-hex" dir="ltr" maxlength="7" spellcheck="false" autocomplete="off" value="${esc(v.accent)}" aria-label="رمز لون التمييز (Hex)" placeholder="#b19452"></span></label>
   <label id="th-card-l">طريقة عرض الشعار في القائمة <small class="muted">(عند عدم رفع شعار للخلفية الغامقة)</small><select id="th-card"><option value="white"${logoMode(v) === 'white' ? ' selected' : ''}>نسخة بيضاء تلقائية بلا خلفية (مستحسن)</option><option value="plain"${logoMode(v) === 'plain' ? ' selected' : ''}>الشعار كما هو بلا خلفية (للشعارات البيضاء أصلاً)</option><option value="card"${logoMode(v) === 'card' ? ' selected' : ''}>داخل بطاقة بيضاء</option></select></label>
   <button type="button" class="btn sm" id="th-auto"${v.logo || v.logoDark ? '' : ' disabled'}>${icon('palette', 'sm')}إعادة استخراج الألوان من الشعار</button></div></div>
   <div class="wide th-live" id="th-live"></div>
@@ -1057,12 +1058,17 @@ async function themeForm(t) {
   <div class="mact wide"><button class="btn pri" type="submit">حفظ الثيم</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`, null, true);
   let logo = v.logo || '', logoDk = v.logoDark || '', img = logo ? await readImg(logo).catch(() => null) : logoDk ? await readImg(logoDk).catch(() => null) : null;
   const side = $('#th-side'), acc = $('#th-acc');
-  const live = () => { const tv = themeVars({side: side.value, accent: acc.value}); $('#th-side-t').textContent = side.value; $('#th-acc-t').textContent = acc.value;
+  const live = () => { const tv = themeVars({side: side.value, accent: acc.value}); [[side, '#th-side-t'], [acc, '#th-acc-t']].forEach(([c, h]) => { const el = $(h); if (el && document.activeElement !== el) { el.value = c.value; el.classList.remove('bad'); } });
     $('#th-card').disabled = !!logoDk; $('#th-card-l').classList.toggle('off', !!logoDk); $('#th-drop-dk').style.setProperty('--dk', tv['--side']);
     const lm = logoDk ? 'plain' : $('#th-card').value, base = logoDk || logo;
     const lsrc = logoDk ? logoDk : logo && lm === 'white' ? (typeof LIGHT.get(logo) === 'string' ? LIGHT.get(logo) : (lightLogo(logo).then(() => $('#th-live') && live()), logo)) : logo;
     $('#th-live').innerHTML = `<div class="th-prev big" style="--ts:${tv['--side']};--ta:${tv['--gold']}"><div class="th-side">${base ? `<div class="${lm === 'card' ? 'th-lc' : 'th-lp'}"><img src="${esc(lsrc)}" alt=""></div>` : ''}<i></i><i class="on"></i><i></i><i></i></div><div class="th-main">${logo ? `<img class="th-mlogo" src="${esc(logo)}" alt="">` : '<b></b>'}<span></span><span></span><em></em></div></div><small class="muted">معاينة مصغّرة: القائمة الغامقة بشعارها، والمساحة الفاتحة بشعار الخلفية الفاتحة. تباين النص مضبوط تلقائياً.</small>`; };
   [side, acc, $('#th-card')].forEach(el => el.addEventListener('input', live)); live();
+  [[side, '#th-side-t'], [acc, '#th-acc-t']].forEach(([c, h]) => { const el = $(h);
+    const val = () => { let x = el.value.trim().replace(/^#?/, '#').toLowerCase(); if (/^#[0-9a-f]{3}$/.test(x)) x = '#' + x.slice(1).split('').map(d => d + d).join(''); return /^#[0-9a-f]{6}$/.test(x) ? x : null; };
+    el.addEventListener('input', () => { const x = val(); el.classList.toggle('bad', !x && el.value.trim().length >= 4); if (x) { c.value = x; live(); } });
+    el.addEventListener('blur', () => { const x = val(); el.value = x || c.value; el.classList.remove('bad'); });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } }); });
   const bind = k => { const d = $('#th-drop-' + k); d.querySelector('input[type=file]').onchange = e => e.target.files[0] && setLogo(e.target.files[0], k); const x = d.querySelector('.th-x'); if (x) x.onclick = e => { e.preventDefault(); e.stopPropagation(); if (k === 'lt') logo = ''; else logoDk = ''; d.innerHTML = dropIn('', k); bind(k); $('#th-auto').disabled = !(logo || logoDk); live(); }; };
   const setLogo = async (f, k) => { try { const r = await fileToLogo(f); if (k === 'lt') logo = r.url; else logoDk = r.url; const first = !img || k === 'lt'; if (first) img = r.img; $('#th-drop-' + k).innerHTML = dropIn(r.url, k); bind(k); $('#th-auto').disabled = false;
     if (first) { const c = logoColors(r.img); side.value = c.side; acc.value = c.accent; toast('استُخرجت ألوان الهوية من الشعار، ويمكنك تعديلها'); } else toast('رُفع شعار الخلفية الغامقة');

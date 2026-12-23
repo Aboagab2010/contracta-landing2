@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.18.0';
+const APP_VERSION = '1.18.1';
 const CHANGELOG = [
+  {v: '1.18.1', d: '2026-12-23', items: ['بطاقات المشاريع تتمدد لتملأ العرض: بطاقة واحدة تأخذ العرض كاملاً وتعرض معلومات إضافية، ويتقاسم العرض كلما زاد عدد المشاريع']},
   {v: '1.18.0', d: '2026-12-23', items: ['تبويب المشاريع: بطاقات للمشاريع متجاورة في الأعلى مع حلقة الإنجاز (والمخطط)، وتتوسع البطاقة عند الضغط لتعرض كامل بيانات المشروع واختصارات تبويباته، ثم قائمة القرارات المنتظرة أسفلها', 'زر للتبديل بين عرض البطاقات والجدول']},
   {v: '1.17.0', d: '2026-12-23', items: ['الثيمات: مكانان لرفع الشعار، شعار للخلفية الفاتحة (الشهادات والطباعة) وشعار للخلفية الغامقة (القائمة الجانبية وصفحات الدخول والتسجيل)، مع معاينة لكل منهما']},
   {v: '1.16.2', d: '2026-12-22', items: ['شهادات الإتمام: زر «معاينة» يعرض الشهادة كما ستظهر للجمعية قبل اعتمادها، مع أزرار الاعتماد والرفض داخل المعاينة، وزر «عرض» للشهادات المعتمدة']},
@@ -1431,7 +1432,7 @@ function projCard(p, open) {
   const head = `<div class="pc-top"><div class="pc-id"><small class="muted">${esc(p.code || '')}${p.code ? ' · ' : ''}${esc(PST[p.status] || '')}</small>${ragPill(m.rag)}</div>${open ? `<button class="pc-x" data-act="pcard-close" aria-label="تصغير البطاقة" title="تصغير">${icon('x', 'sm')}</button>` : ''}</div>
   <h3 class="pc-name"><a href="#project-${esc(p.id)}">${esc(p.name)}</a></h3>`;
   const ring = pcRing(m.actual, act ? m.planned : null, open ? 128 : 84);
-  const facts = `<ul class="pc-facts"><li>${icon('user', 'sm')}<span>${esc(userName(p.managerId))}${coMgr(p).length ? ` <small class="muted">+${coMgr(p).length}</small>` : ''}</span></li><li>${icon('map', 'sm')}<span>${esc(PHASES[p.phase] || '—')}</span></li><li>${icon('cal', 'sm')}<span class="n">${fmtD(p.endDate)}${act && left != null ? ` <small class="${left < 0 ? 'c-red' : 'muted'}">${left < 0 ? `متأخر ${-left} يوم` : `بعد ${left} يوم`}</small>` : ''}</span></li></ul>`;
+  const facts = `<ul class="pc-facts"><li>${icon('user', 'sm')}<span>${esc(userName(p.managerId))}${coMgr(p).length ? ` <small class="muted">+${coMgr(p).length}</small>` : ''}</span></li><li>${icon('map', 'sm')}<span>${esc(PHASES[p.phase] || '—')}</span></li><li>${icon('cal', 'sm')}<span class="n">${fmtD(p.endDate)}${act && left != null ? ` <small class="${left < 0 ? 'c-red' : 'muted'}">${left < 0 ? `متأخر ${-left} يوم` : `بعد ${left} يوم`}</small>` : ''}</span></li>${open ? '' : `<li class="pc-xtra">${icon('risk', 'sm')}<span>${m.risks.length} مخاطر مفتوحة${m.high.length ? ` <small class="c-red">${m.high.length} عالية</small>` : ''}</span></li><li class="pc-xtra">${icon('actions', 'sm')}<span>${m.actsOverdue.length ? `<span class="c-red">${m.actsOverdue.length} إجراءات متأخرة</span>` : 'لا إجراءات متأخرة'}</span></li><li class="pc-xtra">${icon('team', 'sm')}<span>فريق من ${projAccess(p).length} أعضاء</span></li>`}</ul>`;
   if (!open) return `<article class="panel pc" data-pcard="${esc(p.id)}" tabindex="0" aria-expanded="false" aria-label="${esc(p.name)}: اضغط لعرض كامل البيانات">${head}<div class="pc-mid">${ring}${facts}</div>
     <div class="pc-foot">${act ? `<span class="${sv >= 0 ? 'c-green' : sv <= TH.svRed ? 'c-red' : 'c-amber'}">${svTxt}</span>` : '<span></span>'}<span class="muted">${done}/${ts.length} مهمة</span><span class="pc-more">التفاصيل ${icon('chev', 'sm')}</span></div></article>`;
   const team = projAccess(p), orgs = projHas(p, 'orgs') ? orgsOf(p.id).length : 0, bu = m.budget ? m.spent / m.budget : 0;

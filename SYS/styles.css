@@ -1274,7 +1274,7 @@ tr.dg-row:hover .dg-more{opacity:1}
 
 /* بطاقات المشاريع */
 .pv-seg button{display:inline-flex;align-items:center;gap:6px}
-.pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px;margin-bottom:16px;grid-auto-flow:row dense}
+.pc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px;margin-bottom:16px;grid-auto-flow:row dense}
 .pc{position:relative;display:flex;flex-direction:column;gap:10px;margin:0;cursor:pointer;border-top:3px solid var(--gold);animation:rise-in var(--d-3) var(--ease) both;transition:transform var(--d-1) var(--ease),box-shadow var(--d-2) var(--ease),border-color var(--d-2) var(--ease)}
 .pc:nth-child(2){animation-delay:40ms}.pc:nth-child(3){animation-delay:80ms}.pc:nth-child(4){animation-delay:120ms}.pc:nth-child(n+5){animation-delay:160ms}
 @media(hover:hover){.pc:not(.open):hover{transform:translateY(-2px);box-shadow:0 10px 26px #17345e1f}}
@@ -1328,3 +1328,15 @@ tr.dg-row:hover .dg-more{opacity:1}
 .pc-acts .btn.pri{display:inline-flex;align-items:center;gap:6px}
 ::view-transition-group(*){animation-duration:360ms;animation-timing-function:var(--ease)}
 @media(max-width:760px){.pc-body{grid-template-columns:1fr}.pc-st.wide2{grid-column:auto}}
+
+/* البطاقة تتكيف مع عرضها: كلما اتسعت عرضت معلومات أكثر */
+.pc{container-type:inline-size}
+.pc-xtra{display:none!important}
+@container (min-width:620px){
+  .pc-mid{gap:28px}
+  .pc-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;row-gap:9px;flex:1}
+  .pc-xtra{display:flex!important}
+  .pc:not(.open) .pc-ring{width:104px!important;height:104px!important}
+  .pc-name{font-size:19px}
+}
+@container (min-width:900px){.pc-facts{grid-template-columns:repeat(3,minmax(0,1fr))}}

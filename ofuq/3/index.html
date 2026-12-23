@@ -71,6 +71,10 @@ header,main,#cats{position:relative;z-index:1}#cats{position:sticky;z-index:10}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.fc:hover,.fc:active{transform:none}}
 @media print{*{animation:none!important}}
 [hidden]{display:none!important}
+html,body{overflow-x:clip}
+html{scrollbar-width:thin;scrollbar-color:#2c3163 #0f1230}
+html::-webkit-scrollbar{width:10px}html::-webkit-scrollbar-track{background:#0f1230}html::-webkit-scrollbar-thumb{background:#2c3163;border-radius:10px;border:2px solid #0f1230}
+html.is-fs{scrollbar-width:none}html.is-fs::-webkit-scrollbar{display:none;width:0}
 .fs-btn{position:fixed;bottom:max(20px,env(safe-area-inset-bottom));left:20px;z-index:30;width:52px;height:52px;border-radius:50%;border:1px solid #2c3163;background:rgba(30,35,80,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#ffffff;display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.35);animation:pop-in var(--d-3) var(--ease) 900ms backwards;transition:transform var(--d-1) var(--ease),background-color var(--d-2) var(--ease),border-color var(--d-2) var(--ease)}
 .fs-btn:active{transform:scale(.94)}@media (hover:hover){.fs-btn:hover{border-color:#4dd0c0;background:#0d8379}}
 .fs-btn .ic-min{display:none}.is-fs .fs-btn .ic-max{display:none}.is-fs .fs-btn .ic-min{display:block}

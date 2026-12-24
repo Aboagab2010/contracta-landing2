@@ -16,8 +16,8 @@
 الإعدادات عبر متغيرات البيئة (كلها اختيارية):
   LOOKBACK_DAYS   كم يوماً للخلف نبحث في تاريخ النشر (الافتراضي 120)
   MAX_PAGES       حد أعلى لصفحات القائمة (الافتراضي 1500)
-  MAX_DETAILS     حد أعلى لجلب التفاصيل في التشغيل الواحد (الافتراضي 1200)
-  DELAY           ثوانٍ بين الطلبات (الافتراضي 0.8)
+  MAX_DETAILS     حد أعلى لجلب التفاصيل في التشغيل الواحد (الافتراضي 600)
+  DELAY           ثوانٍ بين الطلبات (الافتراضي 2.5)
   REFRESH_DETAILS_DAYS  إعادة جلب تفاصيل المنافسة بعد هذه المدة (الافتراضي 7)
 """
 from __future__ import annotations
@@ -53,8 +53,8 @@ CSV_PATH = DATA_DIR / "tenders.csv"
 KSA = timezone(timedelta(hours=3))
 LOOKBACK_DAYS = int(os.getenv("LOOKBACK_DAYS", "120"))
 MAX_PAGES = int(os.getenv("MAX_PAGES", "1500"))
-MAX_DETAILS = int(os.getenv("MAX_DETAILS", "1200"))
-DELAY = float(os.getenv("DELAY", "0.8"))
+MAX_DETAILS = int(os.getenv("MAX_DETAILS", "600"))
+DELAY = float(os.getenv("DELAY", "2.5"))
 REFRESH_DETAILS_DAYS = int(os.getenv("REFRESH_DETAILS_DAYS", "7"))
 PAGE_SIZE = 24
 
@@ -92,8 +92,10 @@ def looks_blocked(text: str) -> bool:
 
 def get(url: str, *, want_json: bool = False, params=None):
     last_err = None
-    for attempt in range(4):
-        time.sleep(DELAY if attempt == 0 else DELAY * (2 ** attempt) * 2)
+    wait = DELAY
+    for attempt in range(6):
+        time.sleep(wait)
+        wait = DELAY * (2 ** (attempt + 1))
         try:
             headers = {"X-Requested-With": "XMLHttpRequest"}
             headers["Accept"] = "application/json" if want_json else "text/html,*/*"
@@ -101,7 +103,17 @@ def get(url: str, *, want_json: bool = False, params=None):
         except requests.RequestException as e:
             last_err = e
             continue
-        if r.status_code in (403, 429):
+        if r.status_code == 429:
+            # المنصة تطلب الإبطاء: ننتظر المدة التي تحددها (أو دقيقة فأكثر) ثم نعيد
+            try:
+                retry_after = int(r.headers.get("Retry-After", "0"))
+            except ValueError:
+                retry_after = 0
+            wait = max(retry_after, 60 * (attempt + 1))
+            print(f"المنصة طلبت الإبطاء (429)، انتظار {wait} ثانية", flush=True)
+            last_err = RuntimeError("HTTP 429")
+            continue
+        if r.status_code == 403:
             raise Blocked(f"HTTP {r.status_code} من {url}")
         if r.status_code >= 500:
             last_err = RuntimeError(f"HTTP {r.status_code}")
@@ -121,6 +133,8 @@ def get(url: str, *, want_json: bool = False, params=None):
         if "/Home/Error" in r.url:
             return None
         return r.text
+    if str(last_err) == "HTTP 429":
+        raise Blocked(f"المنصة ما زالت تطلب الإبطاء (429) بعد عدة محاولات: {url}")
     raise RuntimeError(f"فشل الطلب بعد عدة محاولات: {url} ({last_err})")
 
 

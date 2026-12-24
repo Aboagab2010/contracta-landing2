@@ -11,7 +11,7 @@ on:
         default: "120"
       max_details:
         description: "حد جلب التفاصيل في هذا التشغيل"
-        default: "1200"
+        default: "600"
 
 permissions:
   contents: write
@@ -37,8 +37,8 @@ jobs:
       - name: جلب المنافسات
         env:
           LOOKBACK_DAYS: ${{ github.event.inputs.lookback_days || '120' }}
-          MAX_DETAILS: ${{ github.event.inputs.max_details || '1200' }}
-          DELAY: "0.8"
+          MAX_DETAILS: ${{ github.event.inputs.max_details || '600' }}
+          DELAY: "2.5"
         run: python scripts/etimad/fetch_tenders.py
 
       - name: حفظ البيانات في المستودع

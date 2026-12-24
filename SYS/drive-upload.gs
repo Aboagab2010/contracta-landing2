@@ -24,7 +24,7 @@ const PROJECT_ID = 'pmo-db15c';
 const ROOT_NAME = 'تسليمات المنصة';
 const MAX_MB = 25;
 const SHARE_ANYONE_WITH_LINK = true; // ليفتح مدير المشروع الملف من المنصة دون طلب صلاحية
-const ACTIVE = ['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'];
+const ACTIVE = ['pmo', 'pm', 'exec', 'member', 'partner', 'assoc', 'consultant'];
 const FS = 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents/';
 
 function doPost(e) {

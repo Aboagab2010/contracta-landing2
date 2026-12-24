@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.18.4';
+const APP_VERSION = '1.19.0';
 const CHANGELOG = [
+  {v: '1.19.0', d: '2026-12-25', items: ['دور «مستشار»: واجهة خاصة فيها الجمعيات المستفيدة فقط لمشاريعه، يطلب التسليمات ويقبلها أو يعيدها بملاحظات، ويرفع المراجع ويدير القياسات', 'طلبات التسليم: إرفاق مستندات (نماذج وقوالب وأدلة) تصل للجمعيات مع الطلب، من نموذج الطلب أو من نافذة تفاصيل التسليم', 'اختبارات القياس بالدرجات: اختيار من متعدد ومقياس متدرج ونعم/لا وأسئلة نصية، تجيب عنها الجمعية من بوابتها، ويرصد المستشار الدرجات ويعتمدها مدير المشروع، ثم تظهر الدرجة والملاحظات للجمعية', 'المراجع العلمية للمراحل: ملفات وروابط يرفقها مدير المشروع أو المستشار لكل مرحلة، وتظهر للجمعيات في مكتبة التعلّم']},
   {v: '1.18.4', d: '2026-12-23', items: ['بطاقة الترحيب: الجزء العلوي بلون الثيم الأساسي فقط، بلا تدرجات']},
   {v: '1.18.3', d: '2026-12-23', items: ['ملفي: يعرض البريد الإلكتروني والصلاحية، وحقل جديد «المنصب الحالي» يظهر تحت اسمك في القائمة الجانبية']},
   {v: '1.18.2', d: '2026-12-23', items: ['الثيمات: كتابة رمز اللون (Hex) مباشرة بجانب منتقي الألوان، وإصلاح خروج أسماء المشاريع الطويلة من بطاقة الثيم']},
@@ -86,7 +87,7 @@ const nowISO = () => new Date().toISOString();
 const clean = o => JSON.parse(JSON.stringify(o));
 
 /* ---------- التسميات ---------- */
-const ROLES = {pmo:'مدير مكتب المشاريع', pm:'مدير مشروع', member:'عضو فريق', partner:'جهة شريكة', assoc:'جمعية مستفيدة', exec:'الإدارة العليا', pending:'بانتظار التفعيل', disabled:'حساب موقوف'};
+const ROLES = {pmo:'مدير مكتب المشاريع', pm:'مدير مشروع', member:'عضو فريق', partner:'جهة شريكة', assoc:'جمعية مستفيدة', exec:'الإدارة العليا', consultant:'مستشار', pending:'بانتظار التفعيل', disabled:'حساب موقوف'};
 const PHASES = {init:'البدء', plan:'التخطيط', exec:'التنفيذ', close:'الإغلاق'};
 const PST = {active:'نشط', hold:'متوقف', done:'مكتمل', cancelled:'ملغى'};
 const TST = {todo:'لم تبدأ', doing:'قيد التنفيذ', blocked:'متعثرة', done:'مكتملة'};
@@ -110,7 +111,7 @@ const CHILD = ['meetings', 'tasks', 'risks', 'actions', 'reports', 'wps', 'indic
 const PARTNER_COLS = ['tasks', 'actions', 'requests', 'submissions'];
 const REQST = {open: 'مطلوب', submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
 const SUBST = {submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
-const AP_COLS = ['announcements', 'feedback', 'assocprog', 'certs'];
+const AP_COLS = ['announcements', 'feedback', 'assocprog', 'certs', 'assessments', 'assessresp', 'stagerefs'];
 const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations', 'trash', 'activity', 'themes', 'mail', ...AP_COLS];
 const MTYPE = {team:'اجتماع الفريق', steering:'لجنة التوجيه', partner:'مع الجهة الشريكة', other:'أخرى'};
 const COLL = {themes:'ثيم', requests:'تسليم مطلوب', submissions:'تسليم', projects:'مشروع', tasks:'مهمة', risks:'خطر / قضية', actions:'إجراء', reports:'تقرير حالة', wps:'حزمة عمل', indicators:'مؤشر', events:'فعالية', orgs:'جمعية', deliverables:'تقرير مجدول', logframe:'الإطار المنطقي', meetings:'اجتماع', users:'مستخدم'};
@@ -402,7 +403,7 @@ const FB = {
   subscribe() {
     this.stop();
     const F = this.F, db = this.db, r = role(), me = S.me.id;
-    if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(r)) return;
+    if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc', 'consultant'].includes(r)) return;
     const listen = (col, q) => this.unsubs.push(F.onSnapshot(q, snap => {
       S.data[col] = snap.docs.map(d => ({id: d.id, ...d.data()})); S.loaded.add(col); scheduleRender();
     }, e => { if (AP_COLS.includes(col)) { console.warn(col, e); S.loaded.add(col); } else toast(errMsg(e), 'err'); }));
@@ -422,6 +423,8 @@ const FB = {
       listen('feedback', F.query(F.collection(db, 'feedback'), F.where('uid', '==', me)));
       one('assocprog', me);
       listen('certs', F.query(F.collection(db, 'certs'), F.where('uid', '==', me)));
+      listen('assessresp', F.query(F.collection(db, 'assessresp'), F.where('uid', '==', me)));
+      if (S.me.projectId) ['assessments', 'stagerefs'].forEach(c => listen(c, F.query(F.collection(db, c), F.where('projectId', '==', S.me.projectId)))); else ['assessments', 'stagerefs'].forEach(c => S.loaded.add(c));
       CHILD.filter(c => !PARTNER_COLS.includes(c) && c !== 'orgs').forEach(c => S.loaded.add(c));
       if (myOrg()) PARTNER_COLS.forEach(c => listen(c, F.query(F.collection(db, c), F.where('org', '==', myOrg()))));
       return;
@@ -564,9 +567,11 @@ function fieldHtml(f, v) {
   if (f.type === 'textarea') input = `<textarea id="${id}"${req}>${esc(v)}</textarea>`;
   else if (f.type === 'select') input = `<select id="${id}"${req}>${f.empty ? `<option value="">${esc(f.empty)}</option>` : ''}${f.options.map(([k, l]) => `<option value="${esc(k)}"${String(v ?? '') === String(k) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   else if (f.type === 'multi') input = `<div class="checks" id="${id}">${f.options.length ? f.options.map(([k, l]) => `<label><input type="checkbox" value="${esc(k)}"${(v || []).includes(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('') : '<span class="muted">لا توجد خيارات</span>'}</div>`;
+  else if (f.type === 'files') input = filesFieldHtml(id, f);
   else if (f.type === 'ro') input = `<span class="ro-val" id="${id}" dir="auto">${esc(v || '—')}</span>`;
   else if (f.type === 'range') input = `<div class="prog"><input type="range" min="0" max="100" step="5" id="${id}" value="${+v || 0}" oninput="this.nextElementSibling.textContent=this.value+'%'"><span>${+v || 0}%</span></div>`;
   else input = `<input type="${f.type || 'text'}" id="${id}" value="${esc(v)}"${req}${f.type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ''}>`;
+  if (f.type === 'files') return `<div class="ffw${f.wide ? ' wide' : ''}" role="group" aria-label="${esc(f.label)}"><span class="ffw-l">${esc(f.label)}${f.req ? ' *' : ''}</span>${input}${hint}</div>`;
   return `<label${cls}>${esc(f.label)}${f.req ? ' *' : ''}${input}${hint}</label>`;
 }
 /* أرقام لاتينية دائماً: كروم يعرض حقول التاريخ والأرقام بأرقام عربية إذا كانت لغة المتصفح عربية، فنستبدلها بحقول نصية */
@@ -603,11 +608,13 @@ new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) i
 function formModal({title, fields, values = {}, submit = 'حفظ'}) {
   return new Promise(res => {
     openModal(`<form id="mf" novalidate><h3>${esc(title)}</h3><div class="fgrid">${fields.map(f => fieldHtml(f, values[f.k])).join('')}</div><p class="err" id="mf-err"></p><div class="mact"><button class="btn pri" type="submit">${esc(submit)}</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`, () => res(null));
+    fields.filter(f => f.type === 'files').forEach(f => bindFilesField($('#f_' + f.k), f, values[f.k]));
     $('#mf').onsubmit = e => {
       e.preventDefault();
       const out = {};
       for (const f of fields) {
         if (f.type === 'ro') continue;
+        if (f.type === 'files') { const fe = $('#f_' + f.k); if (fe._busy) { $('#mf-err').textContent = 'انتظر حتى يكتمل رفع الملفات'; return; } out[f.k] = fe._files || []; if (f.req && !out[f.k].length) { $('#mf-err').textContent = `«${f.label}»: أضف ملفاً أو رابطاً`; return; } continue; }
         const el = $('#f_' + f.k);
         if (f.type === 'multi') out[f.k] = $$('input:checked', el).map(i => i.value);
         else if (f.type === 'check') out[f.k] = el.checked;
@@ -779,11 +786,13 @@ const NAV = [
   ['dashboard', 'لوحة المؤشرات'], ['executive', 'الملخص التنفيذي'], ['calendar', 'التقويم'], ['projects', 'المشاريع'], ['tasks', 'المهام والمعالم'],
   ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['alerts', 'التنبيهات'], ['reports', 'تقارير الحالة'], ['kb', 'البوابة المعرفية'], ['users', 'المستخدمون', () => isPMO()], ['themes', 'الثيمات', () => isPMO()], ['trash', 'سلة المحذوفات', () => isPMO()]
 ];
+const CNAV = [['cons', 'الجمعيات المستفيدة']];
 const PNAV = [['portal', 'بوابتي'], ['learn', 'مكتبة التعلّم', () => isAssoc()], ['ptasks', 'المهام المطلوبة'], ['deliveries', 'التسليمات'], ['calendar', 'التقويم'], ['kb', 'البوابة المعرفية']];
-Object.assign(NAVI, {portal: 'grid', ptasks: 'tasks', deliveries: 'upload', kb: 'book', learn: 'medal'});
+Object.assign(NAVI, {cons: 'building', portal: 'grid', ptasks: 'tasks', deliveries: 'upload', kb: 'book', learn: 'medal'});
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || (isPartner() ? 'portal' : 'dashboard');
   if (isPartner()) return {v: PNAV.some(n => n[0] === h) ? h : 'portal'};
+  if (isCons()) return h.startsWith('org-') ? {v: 'org', id: h.slice(4)} : {v: 'cons'};
   if (h.startsWith('project-')) return {v: 'project', id: h.slice(8)};
   if (h.startsWith('org-')) return {v: 'org', id: h.slice(4)};
   if (h.startsWith('register-')) return {v: 'register', id: h.slice(9)};
@@ -793,10 +802,10 @@ const assocHash = () => { const h = decodeURIComponent(location.hash.slice(1)); 
 const go = v => { if (location.hash.slice(1) !== v) location.hash = v; };
 
 function shell(r, content) {
-  const nAlerts = isPartner() ? 0 : alerts().filter(a => a.lv === 'high').length;
-  const cur = r.v === 'project' || r.v === 'org' ? 'projects' : r.v;
+  const nAlerts = isPartner() || isCons() ? 0 : alerts().filter(a => a.lv === 'high').length;
+  const cur = isCons() ? 'cons' : r.v === 'project' || r.v === 'org' ? 'projects' : r.v;
   const nRet = isPartner() ? vis('submissions').filter(x => x.status === 'returned').length : 0;
-  const links = (isPartner() ? PNAV : NAV).filter(n => !n[2] || n[2]()).map(([k, l]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(NAVI[k])}<span>${l}</span>${k === 'alerts' && nAlerts ? `<span class="cnt" aria-label="${nAlerts} تنبيهات عالية">${nAlerts}</span>` : ''}${k === 'deliveries' && nRet ? `<span class="cnt" aria-label="${nRet} تسليمات معادة">${nRet}</span>` : ''}</a>`).join('');
+  const links = (isPartner() ? PNAV : isCons() ? CNAV : NAV).filter(n => !n[2] || n[2]()).map(([k, l]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(NAVI[k])}<span>${l}</span>${k === 'alerts' && nAlerts ? `<span class="cnt" aria-label="${nAlerts} تنبيهات عالية">${nAlerts}</span>` : ''}${k === 'deliveries' && nRet ? `<span class="cnt" aria-label="${nRet} تسليمات معادة">${nRet}</span>` : ''}</a>`).join('');
 
   const demo = S.mode === 'demo' ? `<div class="demo noprint"><b>وضع تجريبي</b><span>البيانات نموذجية ومحفوظة في هذا المتصفح فقط. لتشغيله فعلياً أضف إعدادات Firebase في config.js.</span><button class="btn sm" data-act="demo-reset">إعادة البيانات النموذجية</button></div>` : '';
   return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${sideLogo()}<div class="bname"><b>${isAssoc() ? 'بوابة الجمعية' : isPartner() ? 'بوابة الجهات الشريكة' : esc(CFG.appName || 'منصة إدارة المشاريع')}</b><small${isPartner() ? '' : ' class="en" dir="ltr"'}>${esc(isPartner() ? myOrg() : CFG.appNameEn || CFG.orgName || '')}</small></div></div>
@@ -819,8 +828,8 @@ function render() {
   if (r.v === 'register') { app.innerHTML = registerView(r.id); regRestore(r.id); const pt = S.pub[r.id] && S.pub[r.id].theme, k = pt ? 'reg:' + pt.id + (pt.updatedAt || '') : 'reg:'; if (themeKey !== k) { themeKey = k; setVars(pt ? themeVars(pt) : null); } return; }
   if (!S.me) { const ah = assocHash(); if (ah !== null) { app.innerHTML = assocLoginView(ah); alFx(app); return; } app.innerHTML = loginView(); return; }
   if (role() === 'disabled') { app.innerHTML = disabledView(); return; }
-  if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(role())) { app.innerHTML = pendingView(); return; }
-  const V = isPartner() ? {portal: () => isAssoc() ? apHome() : portalView(), learn: () => isAssoc() ? apLearnView() : portalView(), ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView, kb: kbView} : {kb: kbView, dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView(), themes: () => isPMO() ? themesView() : dashboardView()};
+  if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc', 'consultant'].includes(role())) { app.innerHTML = pendingView(); return; }
+  const V = isCons() ? {cons: consView, org: () => orgView(r.id)} : isPartner() ? {portal: () => isAssoc() ? apHome() : portalView(), learn: () => isAssoc() ? apLearnView() : portalView(), ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView, kb: kbView} : {kb: kbView, dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView(), themes: () => isPMO() ? themesView() : dashboardView()};
   const key = r.v + (r.id || '') + (r.v === 'project' ? S.ui.ptab : '');
   S.ui.anim = key !== S.ui.lastKey; S.ui.lastKey = key;
   app.innerHTML = shell(r, (V[r.v] || (isPartner() ? portalView : dashboardView))());
@@ -1491,6 +1500,7 @@ const LVL = {high: 'عاجل', medium: 'مهم', low: 'للمتابعة'};
 function decisionItems(ps) {
   const ids = new Set(ps.map(p => p.id)), t0 = todayStr(), out = [];
   const b = (a, id, l, cls = '', extra = '') => `<button class="btn sm ${cls}" data-act="${a}" data-id="${esc(id)}"${extra}>${l}</button>`;
+  assessQueue(ps).forEach(x => out.push({lv: x.r.status === 'reviewed' ? 'high' : 'medium', ic: 'gauge', kind: x.r.status === 'reviewed' ? 'نتيجة قياس تنتظر اعتمادك' : 'اختبار قياس ينتظر المراجعة', t: `${x.r.org}: «${x.a.title}»`, sub: x.r.status === 'reviewed' && x.r.score != null ? `الدرجة ${x.r.score} من ${x.r.max}` : '', pid: x.p.id, d: localDate(x.r.consAt || x.r.submittedAt) || t0, btn: b('as-rev', x.r.id, x.r.status === 'reviewed' ? 'اعتماد' : 'مراجعة', 'pri')}));
   (S.data.certs || []).filter(c => ids.has(c.projectId) && c.status === 'pending').forEach(c => out.push({lv: 'high', ic: 'inbox', kind: 'طلب شهادة إتمام', t: `${c.orgName} تطلب شهادة إتمام البرنامج`, sub: '', pid: c.projectId, d: localDate(c.requestedAt) || t0, btn: b('cert-ok', c.id, 'اعتماد', 'pri') + b('cert-no', c.id, 'رفض')}));
   S.data.submissions.filter(x => ids.has(x.projectId) && x.status === 'submitted').forEach(x => out.push({lv: 'high', ic: 'inbox', kind: 'تسليم ينتظر مراجعتك', t: `«${x.title}» من ${x.org}`, sub: x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}">فتح الملف</a>` : '', pid: x.projectId, d: localDate(x.createdAt) || t0, btn: b('rev-ok', x.id, 'قبول', 'pri') + b('rev-back', x.id, 'إعادة')}));
   S.data.tasks.filter(t => ids.has(t.projectId) && t.status !== 'done').forEach(t => {
@@ -1781,6 +1791,289 @@ function projWps(p, m, can) {
   </tbody></table></div>` : empty('لا توجد حزم عمل')}</section>`;
 }
 
+/* ==========================================================================
+   المستشار، مرفقات الطلبات، اختبارات القياس، المراجع العلمية للمراحل
+   ========================================================================== */
+const isCons = () => role() === 'consultant';
+const canCons = p => !!p && isCons() && (p.memberIds || []).includes(S.me.id);
+/* من يدير الجمعيات المستفيدة: مدير المشروع أو مستشار المشروع */
+const canOrgs = p => canManage(p) || canCons(p);
+const consOf = p => S.data.users.filter(u => u.role === 'consultant' && (p.memberIds || []).includes(u.id));
+
+/* ---------- الملفات المرفقة: رفع إلى Google Drive أو رابط ---------- */
+const fExt = n => { const m = String(n || '').match(/\.([a-z0-9]{1,5})(?:$|\?)/i); return m ? m[1].toLowerCase() : ''; };
+const fTypeCls = n => (kbType({x: fExt(n)}) || [])[1] || 'oth';
+function fileChips(files, cls = '') {
+  const l = (files || []).filter(f => f && f.url);
+  if (!l.length) return '';
+  return `<ul class="fchips ${cls}">${l.map(f => `<li><a href="${esc(f.url)}" target="_blank" rel="noopener" data-pv="${esc(f.name || 'ملف')}" title="معاينة"><span class="kb-type t-${fTypeCls(f.name || f.url)}">${esc((fExt(f.name) || 'رابط').toUpperCase())}</span><span class="fc-t"><b>${esc(f.name || 'ملف')}</b>${f.size ? `<small>${kbSize(f.size)}</small>` : ''}</span>${icon('eye', 'sm')}</a></li>`).join('')}</ul>`;
+}
+async function driveSend(file, ctx) {
+  if (file.size > DRIVE_MAX_MB * 1048576) throw new Error(`حجم «${file.name}» ${(file.size / 1048576).toFixed(1)} م.ب، والحد ${DRIVE_MAX_MB} م.ب. أضفه رابطاً بدلاً من ذلك.`);
+  if (S.mode !== 'firebase') return {url: URL.createObjectURL(file), name: file.name, size: file.size, demo: true};
+  if (!CFG.driveHook) throw new Error('رفع الملفات غير مفعّل، أضف الملف رابطاً');
+  const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('تعذّرت قراءة الملف')); r.readAsDataURL(file); });
+  const idToken = await B().idToken();
+  const resp = await fetch(CFG.driveHook, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({idToken, projectId: ctx.projectId, org: ctx.org || 'مرفقات', title: ctx.title || '', note: ctx.note || '', fileName: file.name, mimeType: file.type || 'application/octet-stream', data})});
+  const j = await resp.json().catch(() => ({ok: false, error: 'استجابة غير متوقعة من خادم الرفع'}));
+  if (!j.ok) throw new Error(j.error || 'تعذّر الرفع');
+  return {url: j.url, name: file.name, size: file.size, driveId: j.id};
+}
+const filesFieldHtml = (id, f) => `<div class="ff" id="${id}"><ul class="ff-list"></ul>
+  <div class="ff-acts"><label class="btn sm ff-up" tabindex="0">${icon('upload', 'sm')}رفع ملف<input type="file" multiple hidden></label><button type="button" class="btn sm ff-lb">${icon('link', 'sm')}إضافة رابط</button>${f.hint ? '' : `<small class="muted">${S.mode === 'firebase' && CFG.driveHook ? 'تُحفظ الملفات في Google Drive' : S.mode === 'firebase' ? 'أضف المستندات روابطاً' : 'وضع تجريبي: الملف يبقى في هذا المتصفح فقط'}</small>`}</div>
+  <div class="ff-lk" hidden><input class="ff-n" placeholder="اسم المستند"><input class="ff-u" dir="ltr" type="url" placeholder="https://"><button type="button" class="btn sm pri ff-add">إضافة</button></div>
+  <small class="ff-st" aria-live="polite"></small></div>`;
+function bindFilesField(el, f, init) {
+  el._files = (init || []).filter(x => x && x.url).map(x => ({...x})); el._busy = 0;
+  const list = el.querySelector('.ff-list'), st = el.querySelector('.ff-st');
+  const draw = () => { list.innerHTML = el._files.map((x, k) => `<li><span class="kb-type t-${fTypeCls(x.name || x.url)}">${esc((fExt(x.name) || 'رابط').toUpperCase())}</span><span class="fc-t"><b>${esc(x.name)}</b>${x.size ? `<small>${kbSize(x.size)}</small>` : ''}</span><button type="button" class="ff-x" data-k="${k}" aria-label="إزالة ${esc(x.name)}">${icon('x', 'sm')}</button></li>`).join(''); };
+  draw();
+  list.onclick = e => { const b = e.target.closest('.ff-x'); if (b) { el._files.splice(+b.dataset.k, 1); draw(); } };
+  const inp = el.querySelector('input[type=file]'), up = el.querySelector('.ff-up');
+  up.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } };
+  inp.onchange = async () => {
+    const fs = [...inp.files]; inp.value = '';
+    for (const file of fs) {
+      el._busy++; st.className = 'ff-st'; st.textContent = `جارٍ رفع «${file.name}»…`;
+      try { const r = await driveSend(file, typeof f.ctx === 'function' ? f.ctx() : f.ctx || {}); el._files.push(r); draw(); st.textContent = `رُفع «${file.name}»`; }
+      catch (e) { st.className = 'ff-st c-red'; st.textContent = errMsg(e) || String(e.message || e); }
+      finally { el._busy--; }
+    }
+  };
+  const lk = el.querySelector('.ff-lk');
+  el.querySelector('.ff-lb').onclick = () => { lk.hidden = !lk.hidden; if (!lk.hidden) lk.querySelector('.ff-u').focus(); };
+  const add = () => { const u = lk.querySelector('.ff-u').value.trim(), n = lk.querySelector('.ff-n').value.trim(); if (!/^https?:\/\//i.test(u)) { st.className = 'ff-st c-red'; st.textContent = 'الرابط يجب أن يبدأ بـ https://'; return; } el._files.push({url: u, name: n || u.replace(/^https?:\/\//, '').slice(0, 60)}); lk.querySelector('.ff-u').value = ''; lk.querySelector('.ff-n').value = ''; lk.hidden = true; st.textContent = ''; draw(); };
+  lk.querySelector('.ff-add').onclick = add;
+  lk.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+}
+
+/* ---------- واجهة المستشار: الجمعيات المستفيدة فقط ---------- */
+function consView() {
+  const ps = visibleProjects().filter(p => canCons(p));
+  if (!ps.length) return `<div class="head"><div><h1>الجمعيات المستفيدة</h1></div></div><section class="panel">${empty('لم تُضف بعد إلى فريق أي مشروع. اطلب من مدير المشروع إضافتك إلى فريق المشروع.')}</section>`;
+  const p = ps.find(x => x.id === S.ui.cpid) || ps[0];
+  const q = assessQueue([p]);
+  return `<div class="head"><div><h1>${icon('building')} الجمعيات المستفيدة</h1><p>${esc(p.name)}${p.code ? ` · ${esc(p.code)}` : ''} · ${orgsOf(p.id).length} جمعية</p></div>
+  ${ps.length > 1 ? `<div class="tools"><select data-filter="cpid" aria-label="المشروع">${ps.map(x => `<option value="${esc(x.id)}"${x.id === p.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : ''}</div>
+  ${q.length ? `<section class="panel cs-q"><h2>${icon('inbox', 'sm')}بانتظار مراجعتك</h2><ul class="list">${q.map(x => x.html).join('')}</ul></section>` : ''}
+  ${projOrgs(p, M(p), true)}`;
+}
+
+/* ---------- المراجع العلمية لكل مرحلة ---------- */
+const REF_STAGES = ['accepted', 'foundation', 'enablement', 'application', 'graduated'];
+const refsOf = (pid, st) => (S.data.stagerefs || []).filter(r => r.projectId === pid && (!st || r.stage === st)).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+function refsPanel(p) {
+  const can = canOrgs(p), sel = REF_STAGES.includes(S.ui.rst) ? S.ui.rst : REF_STAGES[0], list = refsOf(p.id, sel);
+  return `<section class="panel refs" style="margin-top:16px"><h2>${icon('book', 'sm')}المراجع العلمية للمراحل <small class="muted" style="font-weight:400">${refsOf(p.id).length} مرجع · تظهر للجمعيات في «مكتبة التعلّم» حسب مرحلتها</small>${can ? `<span class="tools"><button class="btn sm pri" data-act="ref-add" data-id="${esc(p.id)}" data-st="${sel}">${icon('plus', 'sm')}مرجع لمرحلة «${esc(OST[sel])}»</button></span>` : ''}</h2>
+  <div class="seg rf-tabs" role="tablist">${REF_STAGES.map(st => `<button role="tab" aria-selected="${st === sel}" class="${st === sel ? 'on' : ''}" data-act="rst" data-id="${st}">${esc(OST[st])} <small>${refsOf(p.id, st).length}</small></button>`).join('')}</div>
+  ${list.length ? `<div class="rf-list">${list.map(r => `<article class="rf-item"><div class="rf-h"><b>${esc(r.title)}</b>${can ? `<span class="acts"><button class="btn sm" data-act="ref-edit" data-id="${esc(r.id)}">تعديل</button><button class="btn sm danger" data-act="ref-del" data-id="${esc(r.id)}">حذف</button></span>` : ''}</div>${r.note ? `<p class="muted">${esc(r.note)}</p>` : ''}${fileChips(r.files)}<small class="muted">أضافه ${esc(r.byName || userName(r.by) || '')} · ${fmtD(localDate(r.createdAt))}</small></article>`).join('')}</div>` : empty(`لا توجد مراجع لمرحلة «${OST[sel]}» بعد${can ? '. أضف ملفات أو روابط تحتاجها الجمعيات في هذه المرحلة.' : ''}`)}</section>`;
+}
+async function refForm(p, r, st) {
+  const v = await formModal({title: r ? 'تعديل المرجع' : 'مرجع علمي جديد', values: r || {stage: st || 'accepted'}, fields: [
+    {k: 'stage', label: 'المرحلة', type: 'select', req: true, options: REF_STAGES.map(s => [s, OST[s]])},
+    {k: 'title', label: 'عنوان المرجع', req: true, wide: true, hint: 'مثال: دليل إعداد السياسات المالية'},
+    {k: 'note', label: 'نبذة أو توجيه للجمعيات', type: 'textarea', wide: true},
+    {k: 'files', label: 'الملفات أو الروابط', type: 'files', wide: true, req: true, ctx: () => ({projectId: p.id, org: 'المراجع العلمية', title: ($('#f_title') || {}).value || ''})}]});
+  if (!v) return;
+  if (!v.files.length) { toast('أضف ملفاً أو رابطاً واحداً على الأقل', 'err'); return refForm(p, {...(r || {}), ...v}, v.stage); }
+  S.ui.rst = v.stage;
+  if (r) run(() => B().update('stagerefs', r.id, {...v, updatedAt: nowISO()}), 'حُفظ المرجع');
+  else run(() => B().add('stagerefs', {...v, projectId: p.id, by: S.me.id, byName: S.me.name || '', createdAt: nowISO(), access: projAccess(p)}), 'أُضيف المرجع وصار متاحاً للجمعيات');
+}
+function apRefsHtml(st) {
+  const s = apState(); if (!s.p) return '';
+  const l = refsOf(s.p.id, st);
+  if (!l.length) return '';
+  return `<section class="panel ap-rise ap-refs"><h2>${icon('book', 'sm')}مراجع مدير البرنامج لهذه المرحلة</h2>${l.map(r => `<article class="rf-item"><b>${esc(r.title)}</b>${r.note ? `<p class="muted">${esc(r.note)}</p>` : ''}${fileChips(r.files)}</article>`).join('')}</section>`;
+}
+
+/* ---------- اختبارات القياس ---------- */
+const QTYPES = {mcq: 'اختيار من متعدد', scale: 'مقياس متدرج', yn: 'نعم / لا', text: 'إجابة نصية'};
+const ASST = {draft: 'مسودة', open: 'منشور', closed: 'مغلق'};
+const ARST = {submitted: 'بانتظار المستشار', reviewed: 'بانتظار الاعتماد', approved: 'معتمد'};
+const qMax = q => q.type === 'mcq' ? Math.max(0, ...(q.opts || []).map(o => +o.s || 0)) : q.type === 'scale' ? (+q.max || 5) : q.type === 'yn' ? Math.max(+q.yes || 0, +q.no || 0) : (+q.max || 0);
+const aMax = a => (a.questions || []).reduce((t, q) => t + qMax(q), 0);
+const qScore = (q, v, manual) => {
+  if (q.type === 'text') return manual != null && manual !== '' ? Math.min(+manual || 0, qMax(q)) : null;
+  if (v == null || v === '') return 0;
+  if (q.type === 'mcq') { const o = (q.opts || [])[+v]; return o ? +o.s || 0 : 0; }
+  if (q.type === 'scale') return +v || 0;
+  if (q.type === 'yn') return v === 'yes' ? +q.yes || 0 : +q.no || 0;
+  return 0;
+};
+const scoreOf = (a, r, manual) => { let t = 0, pend = 0; (a.questions || []).forEach(q => { const s = qScore(q, (r.answers || {})[q.id], (manual || r.manual || {})[q.id]); if (s == null) pend++; else t += s; }); return {t, pend}; };
+const assessOf = pid => (S.data.assessments || []).filter(a => a.projectId === pid).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+const respOf = aid => (S.data.assessresp || []).filter(r => r.assessId === aid);
+const aTargets = a => { const os = orgsOf(a.projectId).filter(o => !['excluded', 'withdrawn'].includes(o.stage)); return a.target && a.target !== 'all' ? os.filter(o => o.stage === a.target) : os; };
+const pctOf = (t, m) => m ? Math.round(t / m * 100) : 0;
+/* ما ينتظرني: المستشار يراجع ما أُرسل، ومدير المشروع يعتمد ما راجعه المستشار (أو ما أُرسل إن لم يكن للمشروع مستشار) */
+function assessQueue(ps) {
+  const out = [];
+  ps.forEach(p => {
+    const hasCons = consOf(p).length > 0, mineC = canCons(p), mineM = canManage(p);
+    (S.data.assessresp || []).filter(r => r.projectId === p.id).forEach(r => {
+      const a = (S.data.assessments || []).find(x => x.id === r.assessId); if (!a) return;
+      const need = (r.status === 'submitted' && (mineC || (mineM && !hasCons))) || (r.status === 'reviewed' && mineM);
+      if (!need) return;
+      out.push({r, a, p, html: `<li>${lvDot(r.status === 'reviewed' ? 'high' : 'medium')}<div style="flex:1"><b>${esc(r.org)}</b> أرسلت «${esc(a.title)}»<small>${r.status === 'reviewed' ? `راجعه ${esc(r.consByName || 'المستشار')} · بانتظار اعتمادك` : 'بانتظار المراجعة ورصد الدرجات'} · ${fmtD(localDate(r.submittedAt))}</small></div><button class="btn sm pri" data-act="as-rev" data-id="${esc(r.id)}">${r.status === 'reviewed' ? 'اعتماد' : 'مراجعة'}</button></li>`});
+    });
+  });
+  return out;
+}
+function assessPanel(p) {
+  const can = canOrgs(p), list = assessOf(p.id), q = assessQueue([p]);
+  return `<section class="panel asm" style="margin-top:16px"><h2>${icon('gauge', 'sm')}اختبارات القياس <small class="muted" style="font-weight:400">${q.length ? `<span class="c-amber">${q.length} بانتظارك</span>` : `${list.length} اختبار`}</small>${can ? `<span class="tools"><button class="btn sm pri" data-act="as-new" data-id="${esc(p.id)}">${icon('plus', 'sm')}اختبار جديد</button></span>` : ''}</h2>
+  ${!isCons() && q.length ? `<ul class="list">${q.map(x => x.html).join('')}</ul>` : ''}
+  ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الاختبار</th><th>الحالة</th><th>موجّه إلى</th><th>الموعد</th><th>الاستجابات</th><th>متوسط المعتمد</th><th></th></tr></thead><tbody>${list.map(a => {
+    const rs = respOf(a.id), ap = rs.filter(r => r.status === 'approved'), tg = aTargets(a), mx = aMax(a);
+    const avg = ap.length ? Math.round(ap.reduce((t, r) => t + pctOf(+r.score || 0, +r.max || mx), 0) / ap.length) : null;
+    return `<tr><td><b>${esc(a.title)}</b><br><small class="muted">${(a.questions || []).length} سؤال · ${mx} درجة</small></td><td>${statusTag(ASST, a.status)}</td><td>${a.target && a.target !== 'all' ? 'مرحلة: ' + esc(OST[a.target]) : 'كل الجمعيات'} <small class="muted">(${tg.length})</small></td><td class="n">${a.due ? fmtD(a.due) : '—'}</td><td class="n">${rs.length} / ${tg.length}${rs.filter(r => r.status !== 'approved').length ? `<br><small class="c-amber">${rs.filter(r => r.status !== 'approved').length} قيد المراجعة</small>` : ''}</td><td class="n">${avg == null ? '—' : avg + '%'}</td>
+    <td class="acts"><button class="btn sm" data-act="as-res" data-id="${esc(a.id)}">النتائج</button>${can ? `${a.status === 'draft' ? `<button class="btn sm pri" data-act="as-pub" data-id="${esc(a.id)}">نشر</button>` : a.status === 'open' ? `<button class="btn sm" data-act="as-close" data-id="${esc(a.id)}">إغلاق</button>` : `<button class="btn sm" data-act="as-pub" data-id="${esc(a.id)}">إعادة فتح</button>`}<button class="btn sm" data-act="as-edit" data-id="${esc(a.id)}">${rs.length ? 'عرض' : 'تعديل'}</button>${!rs.length ? `<button class="btn sm danger" data-act="as-del" data-id="${esc(a.id)}">حذف</button>` : ''}` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : empty(can ? 'لا توجد اختبارات بعد. أنشئ اختبار قياس بأسئلة متنوعة ودرجات، ثم انشره للجمعيات.' : 'لا توجد اختبارات قياس بعد')}</section>`;
+}
+/* منشئ الاختبار */
+function assessBuilder(p, a) {
+  const locked = a && respOf(a.id).length > 0;
+  const st = {title: a ? a.title : '', desc: a ? a.desc || '' : '', target: a ? a.target || 'all' : 'all', due: a ? a.due || '' : addDays(todayStr(), 14), qs: a ? JSON.parse(JSON.stringify(a.questions || [])) : []};
+  const nq = type => ({id: uid().slice(0, 8), type, q: '', ...(type === 'mcq' ? {opts: [{t: '', s: 0}, {t: '', s: 1}]} : type === 'scale' ? {max: 5, lo: 'ضعيف', hi: 'ممتاز'} : type === 'yn' ? {yes: 1, no: 0} : {max: 5})});
+  const qHtml = (q, k) => `<div class="qb" data-k="${k}"><div class="qb-h"><span class="qb-n">${k + 1}</span><span class="tag">${QTYPES[q.type]}</span><small class="muted">حتى ${qMax(q)} درجة</small>${locked ? '' : `<span class="acts"><button type="button" class="btn sm" data-q="up" ${k ? '' : 'disabled'} aria-label="تحريك لأعلى">↑</button><button type="button" class="btn sm" data-q="dn" ${k < st.qs.length - 1 ? '' : 'disabled'} aria-label="تحريك لأسفل">↓</button><button type="button" class="btn sm danger" data-q="rm" aria-label="حذف السؤال">${icon('trash', 'sm')}</button></span>`}</div>
+    <label class="muted">نص السؤال<textarea rows="2" data-f="q" ${locked ? 'disabled' : ''}>${esc(q.q)}</textarea></label>
+    ${q.type === 'mcq' ? `<div class="qb-opts">${(q.opts || []).map((o, j) => `<div class="qb-o"><input data-o="${j}" data-f="t" placeholder="الخيار ${j + 1}" value="${esc(o.t)}" ${locked ? 'disabled' : ''}><label class="qb-s">الدرجة<input data-o="${j}" data-f="s" inputmode="decimal" value="${esc(o.s)}" ${locked ? 'disabled' : ''}></label>${locked || q.opts.length < 3 ? '' : `<button type="button" class="ff-x" data-q="orm" data-o="${j}" aria-label="حذف الخيار">${icon('x', 'sm')}</button>`}</div>`).join('')}${locked ? '' : '<button type="button" class="linkbtn" data-q="oadd">+ خيار آخر</button>'}</div>`
+    : q.type === 'scale' ? `<div class="qb-row"><label class="muted">أعلى درجة<select data-f="max" ${locked ? 'disabled' : ''}>${[3, 4, 5, 7, 10].map(n => `<option${+q.max === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label class="muted">وصف الأدنى<input data-f="lo" value="${esc(q.lo || '')}" ${locked ? 'disabled' : ''}></label><label class="muted">وصف الأعلى<input data-f="hi" value="${esc(q.hi || '')}" ${locked ? 'disabled' : ''}></label></div>`
+    : q.type === 'yn' ? `<div class="qb-row"><label class="muted">درجة «نعم»<input data-f="yes" inputmode="decimal" value="${esc(q.yes)}" ${locked ? 'disabled' : ''}></label><label class="muted">درجة «لا»<input data-f="no" inputmode="decimal" value="${esc(q.no)}" ${locked ? 'disabled' : ''}></label></div>`
+    : `<div class="qb-row"><label class="muted">الدرجة القصوى (يرصدها المستشار)<input data-f="max" inputmode="decimal" value="${esc(q.max)}" ${locked ? 'disabled' : ''}></label></div>`}</div>`;
+  openModal(`<div class="asb"><h3>${a ? (locked ? 'عرض الاختبار' : 'تعديل الاختبار') : 'اختبار قياس جديد'}</h3>${locked ? `<p class="ap-note">${icon('lock', 'sm')}وصلت استجابات على هذا الاختبار، فلا يمكن تعديل أسئلته أو درجاته حتى تبقى النتائج عادلة.</p>` : ''}
+  <div class="fgrid"><label class="wide">عنوان الاختبار *<input id="as-title" value="${esc(st.title)}" ${locked ? 'disabled' : ''}></label>
+  <label class="wide">تعليمات للجمعيات<textarea id="as-desc" rows="2" ${locked ? 'disabled' : ''}>${esc(st.desc)}</textarea></label>
+  <label>موجّه إلى<select id="as-target" ${locked ? 'disabled' : ''}><option value="all">كل الجمعيات في المشروع</option>${ORDER.filter(s => !['excluded', 'withdrawn'].includes(s)).map(s => `<option value="${s}"${st.target === s ? ' selected' : ''}>الجمعيات في مرحلة: ${esc(OST[s])}</option>`).join('')}</select></label>
+  <label>آخر موعد للإجابة<input id="as-due" type="date" value="${esc(st.due)}" ${locked ? 'disabled' : ''}></label></div>
+  <h4 class="asb-h">الأسئلة <small class="muted" id="as-tot"></small></h4><div id="as-qs"></div>
+  ${locked ? '' : `<div class="asb-add"><span class="muted">إضافة سؤال:</span>${Object.entries(QTYPES).map(([k, l]) => `<button type="button" class="btn sm" data-add="${k}">${icon('plus', 'sm')}${l}</button>`).join('')}</div>`}
+  <p class="err" id="as-err"></p>
+  <div class="mact">${locked ? '<button class="btn" data-close>إغلاق</button>' : `<button class="btn pri" id="as-save" data-pub="1">حفظ ونشر للجمعيات</button><button class="btn" id="as-draft">حفظ مسودة</button><button class="btn" data-close>إلغاء</button>`}</div></div>`, null, true);
+  const box = $('#as-qs'), draw = () => { box.innerHTML = st.qs.length ? st.qs.map(qHtml).join('') : `<p class="muted asb-empty">لم تُضف أسئلة بعد. اختر نوع السؤال من الأزرار أدناه.</p>`; $('#as-tot').textContent = st.qs.length ? `· ${st.qs.length} سؤال · المجموع ${st.qs.reduce((t, q) => t + qMax(q), 0)} درجة` : ''; };
+  draw();
+  if (locked) return;
+  box.addEventListener('input', e => { const el = e.target, qb = el.closest('.qb'); if (!qb) return; const q = st.qs[+qb.dataset.k], f = el.dataset.f;
+    if (el.dataset.o != null) q.opts[+el.dataset.o][f] = f === 's' ? latin(el.value).trim() : el.value; else q[f] = ['max', 'yes', 'no'].includes(f) ? latin(el.value).trim() : el.value;
+    if (['s', 'max', 'yes', 'no'].includes(f)) { qb.querySelector('.qb-h small').textContent = `حتى ${qMax(q)} درجة`; $('#as-tot').textContent = `· ${st.qs.length} سؤال · المجموع ${st.qs.reduce((t, x) => t + qMax(x), 0)} درجة`; } });
+  box.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const k = +b.closest('.qb').dataset.k, a2 = b.dataset.q;
+    if (a2 === 'rm') st.qs.splice(k, 1); else if (a2 === 'up' && k) [st.qs[k - 1], st.qs[k]] = [st.qs[k], st.qs[k - 1]]; else if (a2 === 'dn' && k < st.qs.length - 1) [st.qs[k + 1], st.qs[k]] = [st.qs[k], st.qs[k + 1]];
+    else if (a2 === 'oadd') st.qs[k].opts.push({t: '', s: 0}); else if (a2 === 'orm') st.qs[k].opts.splice(+b.dataset.o, 1);
+    draw(); });
+  $$('#modal-root [data-add]').forEach(b => b.onclick = () => { st.qs.push(nq(b.dataset.add)); draw(); const last = box.lastElementChild; if (last) { last.scrollIntoView({block: 'nearest', behavior: 'smooth'}); const t = last.querySelector('textarea'); if (t) t.focus(); } });
+  const save = async pub => {
+    const err = t => { $('#as-err').textContent = t; };
+    const title = $('#as-title').value.trim(); if (!title) return err('اكتب عنوان الاختبار');
+    if (!st.qs.length) return err('أضف سؤالاً واحداً على الأقل');
+    for (const [k, q] of st.qs.entries()) {
+      if (!String(q.q).trim()) return err(`السؤال ${k + 1}: اكتب نص السؤال`);
+      if (q.type === 'mcq') { if (q.opts.some(o => !String(o.t).trim())) return err(`السؤال ${k + 1}: اكتب نص كل الخيارات`); if (q.opts.some(o => isNaN(+o.s))) return err(`السؤال ${k + 1}: درجة كل خيار يجب أن تكون رقماً`); q.opts = q.opts.map(o => ({t: String(o.t).trim(), s: +o.s || 0})); }
+      if (['yes', 'no', 'max'].some(f => q[f] != null && isNaN(+q[f]))) return err(`السؤال ${k + 1}: الدرجات يجب أن تكون أرقاماً`);
+      ['yes', 'no', 'max'].forEach(f => { if (q[f] != null) q[f] = +q[f] || 0; });
+      if (q.type === 'text' && !(q.max > 0)) return err(`السؤال ${k + 1}: حدد الدرجة القصوى`);
+      q.q = String(q.q).trim();
+    }
+    const due = normDate($('#as-due').value); if (due && !okDate(due)) return err('اكتب الموعد بصيغة YYYY-MM-DD');
+    const rec = {title, desc: $('#as-desc').value.trim(), target: $('#as-target').value, due, questions: st.qs, status: pub ? 'open' : (a ? a.status : 'draft'), updatedAt: nowISO()};
+    if (pub && !aTargets({...rec, projectId: p.id}).length && !await confirmBox('لا توجد جمعيات في الفئة المحددة حالياً. سيظهر الاختبار لها عند انضمامها. متابعة النشر؟', 'نشر')) return;
+    closeModal();
+    if (a) run(() => B().update('assessments', a.id, rec), pub ? 'نُشر الاختبار للجمعيات' : 'حُفظ الاختبار');
+    else run(() => B().add('assessments', {...rec, projectId: p.id, createdAt: nowISO(), createdBy: S.me.id, createdByName: S.me.name || '', access: projAccess(p)}), pub ? 'نُشر الاختبار للجمعيات' : 'حُفظت المسودة');
+  };
+  $('#as-save').onclick = () => save(true); $('#as-draft').onclick = () => save(false);
+}
+/* نتائج اختبار: جدول الجمعيات */
+function assessResults(a) {
+  const p = proj(a.projectId), mx = aMax(a), rs = respOf(a.id), tg = aTargets(a);
+  const rows = [...tg.map(o => ({o, r: rs.find(r => r.orgId === o.id || r.org === o.name.trim())})), ...rs.filter(r => !tg.some(o => o.id === r.orgId || o.name.trim() === r.org)).map(r => ({o: {name: r.org}, r}))];
+  rows.sort((x, y) => (y.r ? (y.r.status === 'approved' ? 3 : 2) : 0) - (x.r ? (x.r.status === 'approved' ? 3 : 2) : 0) || (+(y.r || {}).score || 0) - (+(x.r || {}).score || 0));
+  const ap = rs.filter(r => r.status === 'approved'), avg = ap.length ? Math.round(ap.reduce((t, r) => t + pctOf(+r.score, +r.max || mx), 0) / ap.length) : null;
+  openModal(`<h3>نتائج: ${esc(a.title)}</h3><div class="kpis sm"><div class="kpi"><small>أجابت</small><b>${rs.length}</b><span>من ${tg.length} جمعية</span></div><div class="kpi"><small>معتمدة</small><b>${ap.length}</b><span>${rs.length - ap.length} قيد المراجعة</span></div><div class="kpi"><small>متوسط الدرجات المعتمدة</small><b>${avg == null ? '—' : avg + '%'}</b><span>من ${mx} درجة</span></div></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>الجمعية</th><th>الحالة</th><th>الدرجة</th><th>أُرسل</th><th></th></tr></thead><tbody>${rows.map(({o, r}) => `<tr><td><b>${esc(o.name)}</b></td><td>${r ? statusTag(ARST, r.status) : '<span class="tag">لم تُجب</span>'}</td><td class="n">${r ? (r.status === 'submitted' && scoreOf(a, r).pend ? `<span class="muted">${scoreOf(a, r).t} + نصية</span>` : `<b>${+r.score || scoreOf(a, r).t}</b> / ${+r.max || mx} <small class="muted">(${pctOf(+r.score || scoreOf(a, r).t, +r.max || mx)}%)</small>`) : '—'}</td><td class="n">${r ? fmtD(localDate(r.submittedAt)) : '—'}</td><td>${r ? `<button class="btn sm" data-act="as-rev" data-id="${esc(r.id)}">${(r.status === 'submitted' && (canCons(p) || (canManage(p) && !consOf(p).length))) || (r.status === 'reviewed' && canManage(p)) ? 'مراجعة' : 'عرض'}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+  <div class="mact"><button class="btn" data-close>إغلاق</button></div>`, null, true);
+}
+/* مراجعة استجابة: المستشار يرصد درجات الأسئلة النصية ويكتب رأيه، ومدير المشروع يعتمد */
+function assessReview(rid) {
+  const r = (S.data.assessresp || []).find(x => x.id === rid), a = r && (S.data.assessments || []).find(x => x.id === r.assessId), p = a && proj(a.projectId);
+  if (!r || !a || !p) return;
+  const hasCons = consOf(p).length > 0;
+  const stepC = r.status === 'submitted' && (canCons(p) || (canManage(p) && !hasCons));
+  const stepM = (r.status === 'reviewed' || (r.status === 'submitted' && !hasCons)) && canManage(p);
+  const manual = {...(r.manual || {})}, mx = aMax(a);
+  const ans = (q, v) => q.type === 'mcq' ? esc(((q.opts || [])[+v] || {}).t || '—') : q.type === 'yn' ? (v === 'yes' ? 'نعم' : v === 'no' ? 'لا' : '—') : q.type === 'scale' ? `${esc(v)} من ${q.max}` : `<span class="as-txt">${esc(v || '—')}</span>`;
+  openModal(`<div class="asr"><h3>${esc(r.org)} · ${esc(a.title)}</h3><p class="muted" style="margin:0 0 10px">أُرسل ${fmtD(localDate(r.submittedAt))}${r.byName ? ' · ' + esc(r.byName) : ''} · ${statusTag(ARST, r.status)}</p>
+  <div class="asr-score"><b id="asr-t">0</b><span>/ ${mx}</span><small id="asr-p"></small></div>
+  <ol class="asr-qs">${(a.questions || []).map(q => { const v = (r.answers || {})[q.id], s = qScore(q, v, manual[q.id]); return `<li><div class="asr-q"><b>${esc(q.q)}</b><small class="muted">${QTYPES[q.type]} · حتى ${qMax(q)}</small></div><div class="asr-a">${ans(q, v)}</div><div class="asr-s">${q.type === 'text' && stepC ? `<label>الدرجة<input data-mq="${esc(q.id)}" inputmode="decimal" value="${esc(manual[q.id] ?? '')}" placeholder="0–${qMax(q)}" aria-label="درجة السؤال"></label>` : `<span class="tag ${s == null ? '' : s >= qMax(q) ? 'ok' : ''}">${s == null ? 'تحتاج درجة' : s + ' / ' + qMax(q)}</span>`}</div></li>`; }).join('')}</ol>
+  ${r.consNote ? `<div class="asr-note"><small>رأي المستشار${r.consByName ? ' · ' + esc(r.consByName) : ''}</small><p>${esc(r.consNote)}</p></div>` : ''}
+  ${r.pmNote && r.status === 'approved' ? `<div class="asr-note pm"><small>رأي مدير المشروع${r.pmByName ? ' · ' + esc(r.pmByName) : ''}</small><p>${esc(r.pmNote)}</p></div>` : ''}
+  ${r.pmReturn && r.status === 'submitted' ? `<div class="asr-note warn"><small>أعاده مدير المشروع للمراجعة</small><p>${esc(r.pmReturn)}</p></div>` : ''}
+  ${stepC ? `<label class="muted">${hasCons ? 'رأيك وملاحظات التحسين للجمعية' : 'ملاحظات التحسين للجمعية'}<textarea id="asr-cn" rows="3">${esc(r.consNote || '')}</textarea></label>` : ''}
+  ${stepM && !stepC ? `<label class="muted">رأي مدير المشروع (يظهر للجمعية مع الدرجة)<textarea id="asr-pn" rows="3">${esc(r.pmNote || '')}</textarea></label>` : ''}
+  <p class="err" id="asr-err"></p>
+  <div class="mact">${stepC && hasCons ? '<button class="btn pri" id="asr-send">إرسال الدرجات لمدير المشروع</button>' : ''}${stepC && !hasCons && stepM ? '<button class="btn pri" id="asr-ok">رصد الدرجات واعتمادها</button>' : ''}${stepM && !stepC ? '<button class="btn pri" id="asr-ok">اعتماد النتيجة</button><button class="btn" id="asr-back">إعادة للمستشار</button>' : ''}<button class="btn" data-close>${stepC || stepM ? 'إلغاء' : 'إغلاق'}</button></div></div>`, null, true);
+  const upd = () => { const {t, pend} = scoreOf(a, r, manual); $('#asr-t').textContent = t; $('#asr-p').textContent = pend ? `${pend} سؤال نصي بانتظار الدرجة` : `${pctOf(t, mx)}%`; return {t, pend}; };
+  upd();
+  $$('#modal-root [data-mq]').forEach(el => el.oninput = () => { const v = latin(el.value).trim(), q = a.questions.find(x => x.id === el.dataset.mq); el.classList.toggle('bad', v !== '' && (isNaN(+v) || +v < 0 || +v > qMax(q))); manual[el.dataset.mq] = v === '' || isNaN(+v) ? '' : Math.min(Math.max(+v, 0), qMax(q)); upd(); $('#asr-err').textContent = ''; });
+  const err = t => { $('#asr-err').textContent = t; };
+  const grade = () => { const {t, pend} = upd(); if (pend) { err('ارصد درجة كل الأسئلة النصية أولاً'); return null; } return t; };
+  const send = $('#asr-send');
+  if (send) { const cn = $('#asr-cn'); send.onclick = () => { const t = grade(); if (t == null) return; const note = cn.value.trim(); closeModal(); run(() => B().update('assessresp', r.id, {manual, score: t, max: mx, consNote: note, status: 'reviewed', consBy: S.me.id, consByName: S.me.name || '', consAt: nowISO(), pmReturn: ''}), 'أُرسلت الدرجات لمدير المشروع للاعتماد'); }; }
+  const ok = $('#asr-ok'); if (ok) ok.onclick = () => {
+    const t = stepC ? grade() : (+r.score || scoreOf(a, r).t); if (t == null) return;
+    const patch = {status: 'approved', score: t, max: mx, pmBy: S.me.id, pmByName: S.me.name || '', pmAt: nowISO(), pmReturn: ''};
+    if (stepC) Object.assign(patch, {manual, consNote: ($('#asr-cn') || {}).value ? $('#asr-cn').value.trim() : '', consBy: S.me.id, consByName: S.me.name || '', consAt: nowISO()});
+    else patch.pmNote = ($('#asr-pn') || {}).value ? $('#asr-pn').value.trim() : '';
+    closeModal(); run(() => B().update('assessresp', r.id, patch), 'اعتُمدت النتيجة وظهرت للجمعية');
+  };
+  const back = $('#asr-back'); if (back) back.onclick = async () => { closeModal(); const v = await formModal({title: 'إعادة للمستشار', submit: 'إعادة', fields: [{k: 'why', label: 'ما المطلوب مراجعته؟', type: 'textarea', req: true, wide: true}]}); if (v) run(() => B().update('assessresp', r.id, {status: 'submitted', pmReturn: v.why}), 'أُعيدت للمستشار'); };
+}
+/* ---------- اختبارات القياس من جهة الجمعية ---------- */
+function apAssessments(s) {
+  if (!s.o || !s.p) return [];
+  return (S.data.assessments || []).filter(a => a.projectId === s.p.id && a.status !== 'draft' && (!a.target || a.target === 'all' || a.target === s.o.stage || (S.data.assessresp || []).some(r => r.assessId === a.id)))
+    .map(a => ({a, r: (S.data.assessresp || []).find(r => r.assessId === a.id && r.uid === S.me.id)}))
+    .filter(x => x.a.status === 'open' || x.r)
+    .sort((x, y) => (x.r ? 1 : 0) - (y.r ? 1 : 0) || String(x.a.due || '9').localeCompare(String(y.a.due || '9')));
+}
+function apAssessSection(s) {
+  const l = apAssessments(s); if (!l.length) return '';
+  return `<section class="panel ap-rise ap-rv ap-asm"><h2>${icon('gauge', 'sm')}اختبارات القياس</h2><div class="ap-asl">${l.map(({a, r}) => {
+    const mx = +((r || {}).max) || aMax(a), late = !r && a.due && a.due < todayStr();
+    if (r && r.status === 'approved') { const pc = pctOf(+r.score, mx); return `<article class="ap-as done"><div class="ap-as-ring" style="--p:${pc}"><b>${pc}%</b></div><div><b>${esc(a.title)}</b><small>درجتكم ${+r.score} من ${mx} · اعتُمدت ${fmtD(localDate(r.pmAt))}</small>${r.consNote ? `<p><small class="muted">ملاحظات المستشار:</small> ${esc(r.consNote)}</p>` : ''}${r.pmNote ? `<p><small class="muted">رأي مدير البرنامج:</small> ${esc(r.pmNote)}</p>` : ''}</div></article>`; }
+    if (r) return `<article class="ap-as wait"><span class="ap-as-ic">${icon('clock')}</span><div><b>${esc(a.title)}</b><small>أُرسلت إجاباتكم ${fmtD(localDate(r.submittedAt))} · قيد المراجعة ورصد الدرجات</small></div></article>`;
+    return `<article class="ap-as todo${late ? ' late' : ''}"><span class="ap-as-ic">${icon('tasks')}</span><div><b>${esc(a.title)}</b><small>${(a.questions || []).length} سؤال${a.due ? ` · ${late ? '<span class="c-red">انتهى الموعد ' + fmtD(a.due) + '</span>' : 'آخر موعد ' + fmtD(a.due)}` : ''}</small>${a.desc ? `<p class="muted">${esc(a.desc)}</p>` : ''}</div><button class="btn pri" data-act="as-take" data-id="${esc(a.id)}">ابدأ الاختبار</button></article>`;
+  }).join('')}</div></section>`;
+}
+function assessTake(aid) {
+  const s = apState(), a = (S.data.assessments || []).find(x => x.id === aid); if (!a || !s.o) return;
+  if ((S.data.assessresp || []).some(r => r.assessId === a.id && r.uid === S.me.id)) { toast('أرسلتم إجاباتكم على هذا الاختبار من قبل'); return; }
+  const key = 'pmo-as-' + a.id; let ans = {}; try { ans = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+  const qs = a.questions || [];
+  const qIn = (q, k) => { const v = ans[q.id], n = 'q' + k;
+    if (q.type === 'mcq') return `<div class="tk-opts" role="radiogroup">${q.opts.map((o, j) => `<label class="tk-o"><input type="radio" name="${n}" value="${j}"${String(v) === String(j) ? ' checked' : ''}><span>${esc(o.t)}</span></label>`).join('')}</div>`;
+    if (q.type === 'yn') return `<div class="tk-opts row" role="radiogroup"><label class="tk-o"><input type="radio" name="${n}" value="yes"${v === 'yes' ? ' checked' : ''}><span>نعم</span></label><label class="tk-o"><input type="radio" name="${n}" value="no"${v === 'no' ? ' checked' : ''}><span>لا</span></label></div>`;
+    if (q.type === 'scale') return `<div class="tk-scale" role="radiogroup">${q.lo ? `<small>${esc(q.lo)}</small>` : ''}${Array.from({length: +q.max || 5}, (_, i) => i + 1).map(i => `<label><input type="radio" name="${n}" value="${i}"${+v === i ? ' checked' : ''}><span>${i}</span></label>`).join('')}${q.hi ? `<small>${esc(q.hi)}</small>` : ''}</div>`;
+    return `<textarea name="${n}" rows="3" maxlength="3000">${esc(v || '')}</textarea>`; };
+  openModal(`<form class="tk" id="tk-f" novalidate><h3>${esc(a.title)}</h3>${a.desc ? `<p class="muted">${esc(a.desc)}</p>` : ''}<div class="tk-prog"><span class="ap-bar gold"><i id="tk-bar" style="transform:scaleX(0)"></i></span><small id="tk-n"></small></div>
+  <ol class="tk-qs">${qs.map((q, k) => `<li data-k="${k}"><b class="tk-q">${esc(q.q)}</b>${qIn(q, k)}</li>`).join('')}</ol>
+  <p class="muted" style="font-size:13px">تُحفظ إجاباتكم في هذا الجهاز تلقائياً حتى ترسلوها. بعد الإرسال لا يمكن التعديل.</p><p class="err" id="tk-err"></p>
+  <div class="mact"><button class="btn pri" type="submit">إرسال الإجابات</button><button class="btn" type="button" data-close>لاحقاً</button></div></form>`, null, true);
+  const f = $('#tk-f');
+  const read = () => { qs.forEach((q, k) => { const el = f.elements['q' + k]; if (!el) return; const v = q.type === 'text' ? el.value.trim() : (el.value || ''); if (v === '') delete ans[q.id]; else ans[q.id] = v; }); try { localStorage.setItem(key, JSON.stringify(ans)); } catch (e) {} const n = qs.filter(q => ans[q.id] != null && ans[q.id] !== '').length; $('#tk-bar').style.transform = `scaleX(${qs.length ? n / qs.length : 0})`; $('#tk-n').textContent = `${n} من ${qs.length} سؤال`; return n; };
+  const onEdit = e => { const li = e.target.closest('li.miss'); if (li) li.classList.remove('miss'); read(); };
+  f.addEventListener('input', onEdit); f.addEventListener('change', onEdit); read();
+  f.onsubmit = async e => {
+    e.preventDefault(); const n = read();
+    if (n < qs.length) { const miss = qs.findIndex(q => ans[q.id] == null || ans[q.id] === ''); $('#tk-err').textContent = `أجيبوا عن كل الأسئلة (السؤال ${miss + 1} بلا إجابة)`; const li = f.querySelector(`li[data-k="${miss}"]`); if (li) { li.classList.add('miss'); li.scrollIntoView({block: 'center', behavior: 'smooth'}); } return; }
+    if (!await confirmBox('إرسال الإجابات لمدير البرنامج؟ لا يمكن تعديلها بعد الإرسال.', 'إرسال')) return;
+    const {t} = scoreOf(a, {answers: ans}), p = s.p;
+    await run(async () => {
+      await B().put('assessresp', S.me.id + '_' + a.id, {assessId: a.id, projectId: a.projectId, org: myOrg() || s.o.name, orgId: s.o.id, uid: S.me.id, byName: S.me.name || '', answers: ans, auto: t, max: aMax(a), status: 'submitted', submittedAt: nowISO(), access: projAccess(p)});
+      try { localStorage.removeItem(key); } catch (er) {}
+    }, 'أُرسلت إجاباتكم، وستظهر درجتكم بعد اعتمادها');
+  };
+}
+
 function projOrgs(p, m, can) {
   const work = canWork(p);
   let list = orgsOf(p.id);
@@ -1801,6 +2094,8 @@ function projOrgs(p, m, can) {
   ${annPanel(p)}
   ${certPanel(p)}
   ${assocDeliveriesPanel(p, can)}
+  ${assessPanel(p)}
+  ${refsPanel(p)}
   <section class="panel" style="margin-top:16px"><h2>سجل الجمعيات (${all.length}) <span class="tools">${work ? `<button class="btn sm pri" data-act="add-org" data-id="${esc(p.id)}">جمعية جديدة</button><button class="btn sm" data-act="import-orgs" data-id="${esc(p.id)}">استيراد من جدول</button><button class="btn sm" data-act="scores" data-id="${esc(p.id)}">إدخال درجات القياس</button><button class="btn sm" data-act="promote" data-id="${esc(p.id)}">اعتماد الانتقال</button>` : ''}${can ? `<button class="btn sm" data-act="bulk-req" data-id="${esc(p.id)}">طلب تسليم من الجمعيات</button>` : ''}<button class="btn sm" data-act="export" data-k="orgs" data-id="${esc(p.id)}">تصدير Excel</button></span></h2>
   <div class="tools" style="margin-bottom:12px"><input id="flt-oq" data-filter="oq" type="search" placeholder="بحث بالاسم أو الممثل أو المحافظة" value="${esc(S.ui.oq || '')}">${sel('ost', OST, 'كل المراحل')}${sel('ofield', FIELDS.map(f => [f, f]), 'كل المجالات')}</div>
   ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الجمعية</th><th>المجال</th><th>الممثل والتواصل</th><th>المرحلة</th><th>الحضور</th><th>التحسن المعرفي</th><th>تحسن الجاهزية</th><th>الإنجازات</th>${work ? '<th></th>' : ''}</tr></thead><tbody>
@@ -2347,7 +2642,7 @@ function orgView(id) {
   const evs = S.data.events.filter(e => e.projectId === p.id && e.status === 'done' && (e.roster || []).includes(o.id)).sort((x, y) => String(x.date).localeCompare(String(y.date)));
   const pair = (t, pre, post) => { const has = +post > 0 || +pre > 0; const mx = Math.max(100, +pre || 0, +post || 0); return `<div class="pp"><b>${t}</b>${has ? `<div class="pp-row"><span>القبلي</span><div class="bar"><i style="width:${(+pre || 0) / mx * 100}%;background:var(--gray)"></i></div><span>${pre === '' || pre == null ? '—' : num(pre)}</span></div><div class="pp-row"><span>البعدي</span><div class="bar"><i style="width:${(+post || 0) / mx * 100}%"></i></div><span>${+post > 0 ? num(post) : '—'}</span></div>${+post > 0 && pre !== '' && pre != null ? `<small class="muted">التحسن ${signed(+post - +pre)} نقطة</small>` : ''}` : '<small class="muted">لم تُدخل درجات بعد</small>'}</div>`; };
   const flags = [['foundationDone', 'أتمت ورش التأسيس', o.foundationDone || r >= 3], ['sessionDone', 'نُفذت الجلسة الاستشارية'], ['unitDone', 'وحدة الإسناد مستوفية'], ['offerSubmitted', 'قدّمت عرضاً عبر اعتماد'], ['awarded', 'حصلت على ترسية']];
-  return `<div class="head"><div><p><a href="#project-${esc(p.id)}" data-act="ptab-orgs">${esc(p.name)}</a> / الجمعيات المستفيدة</p><h1>${esc(o.name)}</h1><p style="display:flex;gap:8px;flex-wrap:wrap">${statusTag(OST, o.stage)} ${o.field ? `<span class="tag${PRIORITY_FIELDS.includes(o.field) ? ' gold' : ''}">${esc(o.field)}</span>` : ''} ${o.city ? `<span class="tag">${esc(o.city)}</span>` : ''}</p></div>
+  return `<div class="head"><div><p>${isCons() ? `<a href="#cons">الجمعيات المستفيدة</a> · ${esc(p.name)}` : `<a href="#project-${esc(p.id)}" data-act="ptab-orgs">${esc(p.name)}</a> / الجمعيات المستفيدة`}</p><h1>${esc(o.name)}</h1><p style="display:flex;gap:8px;flex-wrap:wrap">${statusTag(OST, o.stage)} ${o.field ? `<span class="tag${PRIORITY_FIELDS.includes(o.field) ? ' gold' : ''}">${esc(o.field)}</span>` : ''} ${o.city ? `<span class="tag">${esc(o.city)}</span>` : ''}</p></div>
   <div class="tools">${o.docsLink ? `<a class="btn" href="${esc(o.docsLink)}" target="_blank" rel="noopener">ملف المستندات</a>` : ''}${canManage(p) ? (orgAccount(o) ? '<span class="tag ok">حساب مفعّل</span>' : `<button class="btn" data-act="invite-org" data-id="${esc(o.id)}">${o.invitedAt ? 'إعادة إرسال الدعوة' : 'إنشاء حساب للجمعية'}</button>`) + `<button class="btn" data-act="add-req" data-id="${esc(p.id)}" data-org="${esc(o.name)}">طلب تسليم</button>` : ''}<button class="btn" data-act="print-org" data-id="${esc(o.id)}">طباعة / PDF</button>${work ? `<button class="btn pri" data-act="edit-org" data-id="${esc(o.id)}">تحديث البيانات</button>` : ''}</div></div>
   <section class="panel"><div class="stepper">${ORDER.map((st, k) => `<div class="${o.stage === 'excluded' ? '' : k < r ? 'done' : k === r ? 'cur' : ''}"><i>${k + 1}</i><span>${OST[st]}</span></div>`).join('')}</div>${o.stage === 'excluded' ? '<p class="c-red" style="margin:10px 0 0">الجمعية مستبعدة أو منسحبة</p>' : ''}</section>
   <div class="grid g2" style="margin-top:16px">
@@ -2754,7 +3049,7 @@ function welcomeHtml() {
 }
 function wlClose() { try { if ($('#wl-skip')?.checked) localStorage.setItem(WL_SKIP, S.me.id + '_' + todayStr()); } catch (e) {} closeModal(); }
 function maybeWelcome() {
-  if (!S.me || !S.ready || !['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(role())) return;
+  if (!S.me || !S.ready || !['pmo', 'pm', 'exec', 'member', 'partner', 'assoc', 'consultant'].includes(role())) return;
   const k = 'pmo-wl-' + S.me.id;
   try { if (sessionStorage.getItem(k) || localStorage.getItem(WL_SKIP) === S.me.id + '_' + todayStr()) return; } catch (e) {}
   const t0 = Date.now();
@@ -3084,6 +3379,7 @@ function apHome() {
   <section class="panel ap-rise ap-rv"${R()}><h2>${icon('medal', 'sm')}شاراتكم <small class="muted" style="font-weight:400">${got.length} من ${bd.length}</small></h2><div class="ap-badges">${bd.map((b, bi) => `<div class="ap-badge${b.on ? ' on' : ''}" style="--bi:${bi}" title="${esc(b.d)}"><span class="md">${icon(b.ic)}</span><b>${esc(b.t)}</b><small>${esc(b.d)}</small></div>`).join('')}</div></section>
   </div>
 
+  ${apAssessSection(s)}
   ${apCertSection(s)}
 
   <div class="grid g2">
@@ -3111,6 +3407,7 @@ function apLearnView() {
   <section class="panel ap-lhead ap-rise"><div class="ap-lp big">${apBar(all.length ? allRead / all.length : 0, 'gold')}<small><b>${allRead}</b> من ${all.length} مادة مقروءة في البرنامج</small></div>
   <div class="seg ap-stages" role="tablist">${AP_STAGES.map(st => { const d = apDocs(st), rd = d.filter(x => s.read.has(x.id)).length, locked = ORDER.indexOf(st) > curI; return `<button role="tab" class="${sel === st ? 'on' : ''}${locked ? ' lk' : ''}" data-act="ap-stage" data-id="${st}" aria-selected="${sel === st}">${locked ? icon('lock', 'sm') : rd === d.length && d.length ? icon('check', 'sm') : ''}${OST[st]} <small>${rd}/${d.length}</small></button>`; }).join('')}</div></section>
   ${(() => { const d = apDocs(sel), locked = ORDER.indexOf(sel) > curI; return `<section class="panel ap-rise">${locked ? `<p class="ap-note">${icon('lock', 'sm')}هذه مواد مرحلة قادمة. يمكنكم الاطلاع عليها مبكراً، وتُحتسب في إنجازكم عند وصولكم إليها.</p>` : ''}${d.length ? `<ul class="ap-docs full">${d.map(x => apDocRow(x, s.read.has(x.id), false)).join('')}</ul>` : empty('لا توجد مواد لهذه المرحلة بعد')}</section>`; })()}
+  ${apRefsHtml(sel)}
   <p class="muted" style="font-size:13px">تجدون مزيداً من المراجع في <a href="#kb">البوابة المعرفية</a>.</p>`;
 }
 /* ---------- الشارات الجديدة: احتفال هادئ مرة واحدة ---------- */
@@ -3325,7 +3622,7 @@ document.addEventListener('click', e => {
 function delGroup(pid, key) {
   const p = proj(pid); if (!p) return;
   const [title, due] = [key.slice(0, key.lastIndexOf('|')), key.slice(key.lastIndexOf('|') + 1)];
-  const an = assocNames(pid), t0 = todayStr(), can = canManage(p);
+  const an = assocNames(pid), t0 = todayStr(), can = canOrgs(p);
   const list = S.data.requests.filter(q => q.projectId === pid && an.has(q.org) && q.title === title && (q.due || '') === due);
   if (!list.length) { closeModal(); return; }
   const q0 = list.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))[0];
@@ -3346,6 +3643,7 @@ function delGroup(pid, key) {
   openModal(`<div class="dg"><div class="dg-h"><small class="muted">${esc(p.name)}</small><h3>${esc(title)}</h3>
   <div class="dg-meta"><span class="pill ${late && acc < N ? 'c-red' : left !== null && left <= 2 ? 'c-amber' : 'c-done'}">${due ? `موعد التسليم ${fmtD(due)} · ${left < 0 ? 'مضى ' + -left + ' يوم' : left === 0 ? 'اليوم' : 'بعد ' + left + ' يوم'}` : 'بلا موعد'}</span>${q0.createdAt ? `<span class="muted">طُلب ${fmtD(localDate(q0.createdAt))}${q0.createdBy ? ' · ' + esc(userName(q0.createdBy)) : ''}</span>` : ''}</div></div>
   ${q0.details ? `<div class="dg-det"><small class="muted">المطلوب بالتفصيل</small><p>${esc(q0.details)}</p></div>` : ''}
+  ${(q0.files || []).length ? `<div class="dg-det"><small class="muted">المستندات المرفقة مع الطلب</small>${fileChips(q0.files, 'sm')}</div>` : ''}${can ? `<div class="dg-det"><button class="btn sm" data-act="dg-files" data-pid="${esc(pid)}" data-key="${esc(key)}">${icon('link', 'sm')}${(q0.files || []).length ? 'تعديل المرفقات' : 'إرفاق مستند للجمعيات'}</button></div>` : ''}
   <div class="dg-stats"><div><b>${N}</b><small>جمعية مطلوب منها</small></div><div class="ok"><b>${acc}</b><small>مقبول</small></div><div class="wait"><b>${sub}</b><small>بانتظار مراجعتك</small></div><div class="ret"><b>${ret}</b><small>معاد للتعديل</small></div><div class="no"><b>${open}</b><small>لم تسلّم</small></div></div>
   <div class="dg-bar" aria-label="نسبة الإنجاز ${Math.round(acc / N * 100)}%">${seg(acc, 'ok', 'مقبول')}${seg(sub, 'wait', 'بانتظار المراجعة')}${seg(ret, 'ret', 'معاد')}${seg(open, 'no', 'لم تسلّم')}</div>
   <ul class="dg-orgs">${list.slice().sort((a, b) => order[reqSt(a)] - order[reqSt(b)] || a.org.localeCompare(b.org, 'ar')).map(orgRow).join('')}</ul>
@@ -3406,7 +3704,7 @@ function paletteItems() {
 }
 const norm = x => String(x || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ًٌٍَُِّْـ]/g, '');
 function openPalette() {
-  if (!S.me || !['pmo', 'pm', 'exec', 'member', 'partner', 'assoc'].includes(role())) return;
+  if (!S.me || !['pmo', 'pm', 'exec', 'member', 'partner', 'assoc', 'consultant'].includes(role())) return;
   const all = paletteItems();
   let sel = 0, res = [];
   openModal(`<div class="pal"><input id="pal-q" placeholder="ابحث عن مهمة أو جمعية أو إجراء أو صفحة، أو اكتب «جديد»…" autocomplete="off" aria-label="بحث"><ul id="pal-r" role="listbox"></ul><p class="muted pal-h">↑↓ للتنقل · Enter للفتح · Esc للإغلاق</p></div>`);
@@ -3489,7 +3787,7 @@ function deliveriesView() {
   const target = x => { if (x.targetCol === 'general') return 'تسليم عام'; const c = {requests: S.data.requests, tasks: S.data.tasks, actions: S.data.actions}[x.targetCol]; const t = c && c.find(y => y.id === x.targetId); return t ? t.title : '—'; };
   return `<div class="head"><div><h1>التسليمات</h1><p>التسليمات المطلوبة من ${esc(myOrg())} وحالة مراجعتها</p></div><div class="tools"><button class="btn pri" data-act="submit">رفع تسليم</button></div></div>
   <section class="panel"><h2>التسليمات المطلوبة</h2>${reqs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الحالة</th><th>آخر ملاحظة</th><th></th></tr></thead><tbody>
-  ${reqs.map(q => { const last = subsOf('requests', q.id)[0]; return `<tr><td><b>${esc(q.title)}</b>${q.details ? `<br><small class="muted">${esc(q.details)}</small>` : ''}</td><td class="n">${dueTxt(q.due, reqSt(q) === 'accepted')}</td><td>${subTag(reqSt(q))}</td><td>${last && last.reviewNote ? esc(last.reviewNote) : '—'}</td><td class="acts">${reqSt(q) !== 'accepted' ? `<button class="btn sm${reqSt(q) === 'submitted' ? '' : ' pri'}" data-act="submit" data-col="requests" data-id="${esc(q.id)}">${reqSt(q) === 'open' ? 'رفع التسليم' : 'رفع نسخة جديدة'}</button>` : ''}</td></tr>`; }).join('')}
+  ${reqs.map(q => { const last = subsOf('requests', q.id)[0]; return `<tr><td><b>${esc(q.title)}</b>${q.details ? `<br><small class="muted">${esc(q.details)}</small>` : ''}${fileChips(q.files, 'sm')}</td><td class="n">${dueTxt(q.due, reqSt(q) === 'accepted')}</td><td>${subTag(reqSt(q))}</td><td>${last && last.reviewNote ? esc(last.reviewNote) : '—'}</td><td class="acts">${reqSt(q) !== 'accepted' ? `<button class="btn sm${reqSt(q) === 'submitted' ? '' : ' pri'}" data-act="submit" data-col="requests" data-id="${esc(q.id)}">${reqSt(q) === 'open' ? 'رفع التسليم' : 'رفع نسخة جديدة'}</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>` : empty('لا توجد تسليمات مطلوبة حالياً')}</section>
   <section class="panel" style="margin-top:16px"><h2>سجل ما رفعتموه (${subs.length})</h2>${subs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>التسليم</th><th>مرتبط بـ</th><th>أُرسل في</th><th>الحالة</th><th>ملاحظة المراجع</th></tr></thead><tbody>
   ${subs.map(x => `<tr><td><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}">${esc(x.title)}</a>${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ''}</td><td>${esc(target(x))}</td><td class="n">${fmtD(localDate(x.submittedAt))}<br><small class="muted">${esc(x.submittedByName || '')}</small></td><td>${subTag(x.status)}</td><td>${esc(x.reviewNote || '—')}</td></tr>`).join('')}
@@ -3643,7 +3941,8 @@ async function saveRequest(q, pid, org) {
     {k: 'org', label: 'الجهة أو الجمعية', type: 'select', req: true, options: [...new Set([...partnerOrgs(), ...assocNames(p.id), ...(org ? [org] : [])])].map(o => [o, (assocNames(p.id).has(o) ? 'جمعية مستفيدة: ' : '') + o])},
     {k: 'due', label: 'موعد التسليم', type: 'date', req: true},
     {k: 'title', label: 'المطلوب', req: true, wide: true},
-    {k: 'details', label: 'التفاصيل والمواصفات', type: 'textarea', wide: true}]});
+    {k: 'details', label: 'التفاصيل والمواصفات', type: 'textarea', wide: true},
+    {k: 'files', label: 'مستندات مرفقة (نماذج أو قوالب أو أدلة)', type: 'files', wide: true, ctx: () => ({projectId: p.id, org: 'مرفقات الطلبات', title: ($('#f_title') || {}).value || ''})}]});
   if (!v) return;
   q ? childUpd('requests', q.id, v, 'حُفظ') : childAdd('requests', p, {...v, status: 'open'}, 'أُرسل الطلب إلى بوابة الجهة');
 }
@@ -3654,26 +3953,27 @@ async function bulkRequest(pid) {
     {k: 'stage', label: 'يُرسل إلى', type: 'select', options: [['all', 'كل الجمعيات في المشروع (' + active.length + ')'], ...ORDER.map(st => [st, 'الجمعيات في مرحلة: ' + OST[st] + ' (' + orgsOf(pid).filter(o => o.stage === st).length + ')'])], hint: 'خيار «كل الجمعيات» يشمل جميع المراحل ما عدا المستبعدة والمنسحبة'},
     {k: 'due', label: 'موعد التسليم', type: 'date', req: true},
     {k: 'title', label: 'المطلوب', req: true, wide: true, hint: 'مثال: نموذج 1 — سجل المنافسات، أو نموذج 2 و3 — حصر الخدمات'},
-    {k: 'details', label: 'التفاصيل والمواصفات', type: 'textarea', wide: true}]});
+    {k: 'details', label: 'التفاصيل والمواصفات', type: 'textarea', wide: true},
+    {k: 'files', label: 'مستندات مرفقة للجمعيات (نماذج أو قوالب أو أدلة)', type: 'files', wide: true, ctx: () => ({projectId: p.id, org: 'مرفقات الطلبات', title: ($('#f_title') || {}).value || ''})}]});
   if (!v) return;
   const list = v.stage === 'all' ? active : orgsOf(pid).filter(o => o.stage === v.stage);
   if (!list.length) { toast(v.stage === 'all' ? 'لا توجد جمعيات في المشروع بعد' : 'لا توجد جمعيات في هذه المرحلة', 'err'); return; }
   if (list.length > 1 && !await confirmBox(`سيُرسل الطلب «${v.title}» إلى ${list.length} جمعية، ويظهر في بوابة كل منها. متابعة؟`, 'إرسال')) return;
-  await run(async () => { for (const o of list) await B().add('requests', {org: o.name.trim(), due: v.due, title: v.title, details: v.details, status: 'open', projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id}); }, `أُرسل الطلب إلى ${list.length} جمعية`);
+  await run(async () => { for (const o of list) await B().add('requests', {org: o.name.trim(), due: v.due, title: v.title, details: v.details, files: v.files || [], status: 'open', projectId: p.id, access: projAccess(p), createdAt: nowISO(), createdBy: S.me.id}); }, `أُرسل الطلب إلى ${list.length} جمعية`);
 }
-function dlItem(title, due, st, ss, details) {
+function dlItem(title, due, st, ss, details, files0) {
   const files = ss.map(x => `<li class="dl-sub"><a class="btn sm" href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}">${icon('eye', 'sm')}معاينة الملف</a><div><span class="dl-t"><b>${esc(x.title || title)}</b>${subTag(x.status)}</span><small class="muted">سُلِّم ${fmtD(localDate(x.submittedAt))}${x.submittedByName ? ' · ' + esc(x.submittedByName) : ''}${x.reviewedAt ? ' · رُوجع ' + fmtD(localDate(x.reviewedAt)) : ''}</small>${x.note ? `<small>ملاحظة الجمعية: ${esc(x.note)}</small>` : ''}${x.reviewNote ? `<small class="c-red">ملاحظة المراجعة: ${esc(x.reviewNote)}</small>` : ''}</div></li>`).join('');
   return `<details class="dl-item"${ss.length ? '' : ''}><summary><div><b>${esc(title)}</b>${due ? `<small class="muted">موعد التسليم ${fmtD(due)}</small>` : ''}</div><span class="dl-meta">${ss.length ? `<small class="muted">${ss.length === 1 ? 'ملف واحد' : ss.length === 2 ? 'ملفان' : ss.length + ' ملفات'}</small>` : ''}${subTag(st)}<i class="dl-chev" aria-hidden="true">‹</i></span></summary>
-  ${details ? `<p class="dl-det">${esc(details)}</p>` : ''}${ss.length ? `<ul class="dl-subs">${files}</ul>` : '<p class="muted dl-det">لم تسلّم الجمعية ملفاً بعد</p>'}</details>`;
+  ${details ? `<p class="dl-det">${esc(details)}</p>` : ''}${(files0 || []).length ? `<div class="dl-det"><small class="muted">المستندات المرفقة مع الطلب</small>${fileChips(files0, 'sm')}</div>` : ''}${ss.length ? `<ul class="dl-subs">${files}</ul>` : '<p class="muted dl-det">لم تسلّم الجمعية ملفاً بعد</p>'}</details>`;
 }
 function orgDeliveries(o, p) {
   const name = o.name.trim(), reqs = S.data.requests.filter(q => q.projectId === p.id && q.org === name).sort((a, b) => String(a.due).localeCompare(String(b.due)));
   const subs = S.data.submissions.filter(x => x.projectId === p.id && x.org === name).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
   if (!reqs.length && !subs.length) return '';
-  const can = canManage(p);
+  const can = canOrgs(p);
   return `<section class="panel"><h2>التسليمات</h2>
   ${subs.filter(x => x.status === 'submitted').map(x => `<div class="pendrow"><div><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}"><b>${esc(x.title)}</b></a><small class="muted"> · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</div>`).join('')}
-  ${reqs.length ? `<div class="dl-list">${reqs.map(q => { const ss = subs.filter(x => x.targetCol === 'requests' && x.targetId === q.id); return dlItem(q.title, q.due, reqSt(q), ss, q.details); }).join('')}</div>` : ''}
+  ${reqs.length ? `<div class="dl-list">${reqs.map(q => { const ss = subs.filter(x => x.targetCol === 'requests' && x.targetId === q.id); return dlItem(q.title, q.due, reqSt(q), ss, q.details, q.files); }).join('')}</div>` : ''}
   ${(() => { const other = subs.filter(x => !(x.targetCol === 'requests' && reqs.some(q => q.id === x.targetId))); return other.length ? `<h3 class="dl-h">تسليمات أخرى</h3><div class="dl-list">${other.map(x => dlItem(x.title, '', x.status, [x])).join('')}</div>` : ''; })()}</section>`;
 }
 async function review(id, ok) {
@@ -3788,7 +4088,7 @@ function projectFields(p) {
     {k: 'progress', label: 'نسبة الإنجاز اليدوية', type: 'range', hint: 'تُستخدم فقط إن لم تكن للمشروع مهام؛ وإلا تُحسب من المهام'},
     {k: 'link', label: 'رابط مجلد المستندات (Google Drive أو SharePoint)', type: 'url', wide: true},
     {k: 'regOpen', label: 'نموذج التسجيل العام للجمعيات مفتوح', type: 'check', wide: true},
-    {k: 'memberIds', label: 'الفريق والجمعيات المشاركة', type: 'multi', wide: true, options: userOpts(['pmo', 'pm', 'member', 'partner'])}
+    {k: 'memberIds', label: 'الفريق والجمعيات المشاركة', type: 'multi', wide: true, options: userOpts(['pmo', 'pm', 'member', 'consultant', 'partner'])}
   ];
   if (isPMO()) f.splice(3, 0, {k: 'managerId', label: 'مدير المشروع', type: 'select', req: true, empty: 'اختر', options: userOpts(['pm', 'pmo'])});
   if (isPMO() || (p && role() === 'pm' && p.managerId === S.me.id)) f.splice(isPMO() ? 4 : 3, 0, {k: 'coManagerIds', label: 'مديرون مشاركون (بصلاحيات مدير المشروع كاملة)', type: 'multi', wide: true, options: userOpts(['pm', 'member']), hint: 'اختياري. يستطيعون إدارة المشروع كالمدير، ولا يغيّرون المدير أو المديرين المشاركين'});
@@ -4069,6 +4369,18 @@ const ACT = {
   'pcard-close': () => pcToggle(null),
   'pcard-tab': d => { S.ui.ptab = d.tab; S.ui.pexp = null; go('project-' + d.id); },
   'cert-pv': d => certPreview(d.id),
+  'as-new': d => { const p = proj(d.id); if (p && canOrgs(p)) assessBuilder(p); },
+  'as-edit': d => { const a = (S.data.assessments || []).find(x => x.id === d.id), p = a && proj(a.projectId); if (p && canOrgs(p)) assessBuilder(p, a); },
+  'as-pub': async d => { const a = (S.data.assessments || []).find(x => x.id === d.id); if (!a) return; if (!(a.questions || []).length) { toast('أضف أسئلة للاختبار أولاً', 'err'); return; } if (await confirmBox(`نشر «${a.title}» للجمعيات (${aTargets(a).length})؟ يظهر في بوابة كل جمعية.`, 'نشر')) run(() => B().update('assessments', a.id, {status: 'open', updatedAt: nowISO()}), 'نُشر الاختبار'); },
+  'as-close': async d => { const a = (S.data.assessments || []).find(x => x.id === d.id); if (a && await confirmBox(`إغلاق «${a.title}»؟ لن تستطيع الجمعيات التي لم تُجب الإجابة عليه.`, 'إغلاق')) run(() => B().update('assessments', a.id, {status: 'closed', updatedAt: nowISO()}), 'أُغلق الاختبار'); },
+  'as-del': async d => { const a = (S.data.assessments || []).find(x => x.id === d.id); if (a && !respOf(a.id).length && await confirmBox(`حذف الاختبار «${a.title}»؟`)) run(() => B().remove('assessments', a.id), 'حُذف الاختبار'); },
+  'as-res': d => { const a = (S.data.assessments || []).find(x => x.id === d.id); if (a) assessResults(a); },
+  'as-rev': d => { closeModal(); setTimeout(() => assessReview(d.id), 30); },
+  'as-take': d => assessTake(d.id),
+  'ref-add': d => { const p = proj(d.id); if (p && canOrgs(p)) refForm(p, null, d.st); },
+  'ref-edit': d => { const r = (S.data.stagerefs || []).find(x => x.id === d.id), p = r && proj(r.projectId); if (p && canOrgs(p)) refForm(p, r); },
+  'ref-del': async d => { const r = (S.data.stagerefs || []).find(x => x.id === d.id); if (r && await confirmBox(`حذف المرجع «${r.title}»؟ يختفي من مكتبة الجمعيات.`)) run(() => B().remove('stagerefs', r.id), 'حُذف المرجع'); },
+  rst: d => { S.ui.rst = d.id; render(); },
   'cert-ok': async d => { const c = (S.data.certs || []).find(x => x.id === d.id), p = c && proj(c.projectId); if (!c || !p || !canManage(p)) return; closeModal(); if (!await confirmBox(`اعتماد شهادة إتمام «${c.orgName}» وإصدار رقمها؟ تستطيع الجمعية تنزيلها بعد الاعتماد مباشرة.`, 'اعتماد وإصدار')) return; const number = certNo(p); run(() => B().update('certs', c.id, {status: 'approved', number, approvedBy: S.me.id, approvedByName: S.me.name || '', approvedAt: nowISO(), access: projAccess(p)}), 'اعتُمدت الشهادة برقم ' + number); },
   'cert-no': async d => { const c = (S.data.certs || []).find(x => x.id === d.id); if (!c) return; closeModal(); const v = await formModal({title: 'رفض طلب الشهادة', submit: 'رفض', fields: [{k: 'note', label: 'السبب (يظهر للجمعية)', type: 'textarea', req: true, wide: true}]}); if (v) run(() => B().update('certs', c.id, {status: 'rejected', note: v.note, reviewedBy: S.me.id, reviewedAt: nowISO()}), 'رُفض الطلب'); },
   'assoc-link': d => { const url = apLink(d.id); openModal(`<h3>رابط دخول الجمعيات</h3><p class="muted">صفحة دخول خاصة بالجمعيات بثيم المشروع. أرسلوا هذا الرابط لممثلي الجمعيات المقبولة ليدخلوا إلى بوابتهم.</p><input id="rl" value="${esc(url)}" dir="ltr" readonly onclick="this.select()"><div class="mact"><button class="btn pri" data-act="copy-rl">نسخ الرابط</button><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">معاينة</a><button class="btn" data-close>إغلاق</button></div>`); },
@@ -4077,6 +4389,10 @@ const ACT = {
   'ann-del': async d => { const a = (S.data.announcements || []).find(x => x.id === d.id); if (a && await confirmBox(`حذف الإعلان «${a.title}»؟`)) run(() => B().remove('announcements', a.id), 'حُذف الإعلان'); },
   'ev-fb': d => evFeedback(d.id),
   'dg-open': d => delGroup(d.pid, d.key),
+  'dg-files': async d => { const p = proj(d.pid); if (!p || !canOrgs(p)) return; const key = d.key, title = key.slice(0, key.lastIndexOf('|')), due = key.slice(key.lastIndexOf('|') + 1), an = assocNames(p.id); const list = S.data.requests.filter(q => q.projectId === p.id && an.has(q.org) && q.title === title && (q.due || '') === due); if (!list.length) return; closeModal();
+    const v = await formModal({title: 'مرفقات الطلب: ' + title, submit: 'حفظ وإرسال للجمعيات', values: {files: list[0].files || []}, fields: [{k: 'files', label: `مستندات تصل إلى ${list.length} جمعية مع هذا الطلب`, type: 'files', wide: true, ctx: () => ({projectId: p.id, org: 'مرفقات الطلبات', title})}]});
+    if (v) await run(async () => { for (const q of list) await B().update('requests', q.id, {files: v.files, updatedAt: nowISO(), updatedBy: S.me.id}); }, 'حُدّثت المرفقات وظهرت للجمعيات');
+    setTimeout(() => delGroup(p.id, key), 350); },
   'dg-rev': async d => { await review(d.id, !!d.ok); setTimeout(() => delGroup(d.pid, d.key), 350); },
   'dg-copy': d => { const [title, due] = [d.key.slice(0, d.key.lastIndexOf('|')), d.key.slice(d.key.lastIndexOf('|') + 1)]; const an = assocNames(d.pid); const l = S.data.requests.filter(q => q.projectId === d.pid && an.has(q.org) && q.title === title && (q.due || '') === due && ['open', 'returned'].includes(reqSt(q))); const txt = `تذكير: نرجو من الجمعيات التالية رفع «${title}»${due ? ' قبل ' + fmtD(due) : ''} عبر بوابة الجمعيات:\n` + l.map(q => '• ' + q.org + (reqSt(q) === 'returned' ? ' (أُعيد للتعديل)' : '')).join('\n') + `\n\nرابط البوابة: ${apLink(d.pid)}`; navigator.clipboard?.writeText(txt).then(() => toast('نُسخ نص التذكير، الصقه في الواتساب أو البريد'), () => toast('تعذّر النسخ', 'err')); },
   'wl-close': () => wlClose(),

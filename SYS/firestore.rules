@@ -15,7 +15,7 @@ service cloud.firestore {
     function isStaff() { return role() in ['pmo', 'pm', 'exec']; }
     // يرى كل المشاريع: مدير المكتب والإدارة العليا فقط
     function seesAll() { return role() in ['pmo', 'exec']; }
-    function isActive() { return role() in ['pmo', 'pm', 'exec', 'member', 'partner', 'assoc']; }
+    function isActive() { return role() in ['pmo', 'pm', 'exec', 'member', 'partner', 'assoc', 'consultant']; }
     function isAdminEmail() {
       return signedIn() && request.auth.token.email != null
         && request.auth.token.email.lower() in ['aboagab2010@gmail.com', 'contractax@gmail.com', 'yosef.182018@gmail.com'];
@@ -28,11 +28,16 @@ service cloud.firestore {
     function isTeam(pid) {
       return role() == 'member' && exists(/databases/$(database)/documents/projects/$(pid)) && request.auth.uid in projectOf(pid).memberIds;
     }
+    // المستشار: يُضاف لفريق المشروع، ويدير الجمعيات المستفيدة فيه (طلبات التسليم ومراجعتها والقياسات والمراجع)
+    function isCons(pid) {
+      return role() == 'consultant' && exists(/databases/$(database)/documents/projects/$(pid)) && request.auth.uid in projectOf(pid).get('memberIds', []);
+    }
+    function canOrgs(pid) { return canManage(pid) || isCons(pid); }
     function changedOnly(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
     function myOrg() { return hasProfile() && profile().org is string ? profile().org.trim() : ''; }
     function isPartnerOf(org) { return role() in ['partner', 'assoc'] && org is string && org != '' && org == myOrg(); }
     // الجهات الشريكة لا تقرأ إلا ما يخص جهتها، ومدير المشروع وأعضاء الفريق يقرؤون مشاريعهم فقط
-    function canRead() { return seesAll() || (role() in ['pm', 'member'] && request.auth.uid in resource.data.access); }
+    function canRead() { return seesAll() || (role() in ['pm', 'member', 'consultant'] && request.auth.uid in resource.data.access); }
     function canReadOrg() { return canRead() || (role() in ['partner', 'assoc'] && resource.data.org == myOrg()); }
     function sameProject() { return request.resource.data.projectId == resource.data.projectId; }
 
@@ -100,9 +105,9 @@ service cloud.firestore {
     // التسليمات المطلوبة من الجهات الشريكة
     match /requests/{id} {
       allow read: if canReadOrg();
-      allow create: if canManage(request.resource.data.projectId);
-      allow delete: if canManage(resource.data.projectId);
-      allow update: if (canManage(resource.data.projectId) && sameProject())
+      allow create: if canOrgs(request.resource.data.projectId);
+      allow delete: if canOrgs(resource.data.projectId);
+      allow update: if (canOrgs(resource.data.projectId) && sameProject())
         || (isPartnerOf(resource.data.get('org', '')) && request.resource.data.status == 'submitted'
             && changedOnly(['status', 'updatedAt', 'updatedBy']));
     }
@@ -113,7 +118,7 @@ service cloud.firestore {
       allow create: if (isPartnerOf(request.resource.data.get('org', '')) || canManage(request.resource.data.projectId))
         && request.resource.data.submittedBy == request.auth.uid && request.resource.data.status == 'submitted'
         && request.resource.data.link is string && request.resource.data.link.matches('https?://.+');
-      allow update: if canManage(resource.data.projectId) && sameProject()
+      allow update: if canOrgs(resource.data.projectId) && sameProject()
         && changedOnly(['status', 'reviewNote', 'reviewedBy', 'reviewedAt', 'access']);
       allow delete: if canManage(resource.data.projectId);
     }
@@ -199,6 +204,39 @@ service cloud.firestore {
         && request.resource.data.status == 'pending' && !('number' in request.resource.data);
       allow update: if canManage(resource.data.projectId) && sameProject();
       allow delete: if canManage(resource.data.projectId);
+    }
+
+    // اختبارات القياس: يصممها مدير المشروع أو المستشار، وتقرؤها جمعيات المشروع
+    match /assessments/{id} {
+      allow read: if canRead() || (role() == 'assoc' && profile().projectId == resource.data.projectId);
+      allow create: if canOrgs(request.resource.data.projectId);
+      allow update: if canOrgs(resource.data.projectId) && sameProject();
+      allow delete: if canOrgs(resource.data.projectId);
+    }
+
+    // إجابات الجمعيات على القياس: ترسلها الجمعية مرة واحدة، ويرصد المستشار الدرجات، ويعتمدها مدير المشروع
+    match /assessresp/{id} {
+      allow read: if canRead() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if role() == 'assoc' && request.resource.data.uid == request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.assessId
+        && profile().projectId == request.resource.data.projectId
+        && request.resource.data.org == myOrg()
+        && request.resource.data.status == 'submitted'
+        && exists(/databases/$(database)/documents/assessments/$(request.resource.data.assessId))
+        && get(/databases/$(database)/documents/assessments/$(request.resource.data.assessId)).data.status == 'open';
+      allow update: if sameProject() && request.resource.data.uid == resource.data.uid && request.resource.data.answers == resource.data.answers && (
+        canManage(resource.data.projectId)
+        || (isCons(resource.data.projectId) && request.resource.data.status in ['submitted', 'reviewed']
+            && changedOnly(['manual', 'score', 'max', 'consNote', 'consBy', 'consByName', 'consAt', 'status', 'pmReturn', 'access'])));
+      allow delete: if canManage(resource.data.projectId);
+    }
+
+    // المراجع العلمية لكل مرحلة: يرفقها مدير المشروع أو المستشار، وتقرؤها جمعيات المشروع
+    match /stagerefs/{id} {
+      allow read: if canRead() || (role() == 'assoc' && profile().projectId == resource.data.projectId);
+      allow create: if canOrgs(request.resource.data.projectId);
+      allow update: if canOrgs(resource.data.projectId) && sameProject();
+      allow delete: if canOrgs(resource.data.projectId);
     }
 
     // الجمعية المستفيدة تقرأ سجل جمعيتها فقط

@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.19.1';
+const APP_VERSION = '1.19.2';
 const CHANGELOG = [
+  {v: '1.19.2', d: '2026-12-25', items: ['تبويب الجمعيات المستفيدة: تصميم جديد لمسار التصفية (أيقونة لكل مرحلة ونسبة الانتقال بينها ونسبة تحقيق المستهدف)، وبطاقات المجالات بأيقوناتها وحصتها، وبطاقات القياس القبلي والبعدي مع مقدار التحسن']},
   {v: '1.19.1', d: '2026-12-25', items: ['واجهة المستشار تظهر بهوية (ثيم) المشروع: الشعار والألوان، وتتغير عند التبديل بين مشاريعه']},
   {v: '1.19.0', d: '2026-12-25', items: ['دور «مستشار»: واجهة خاصة فيها الجمعيات المستفيدة فقط لمشاريعه، يطلب التسليمات ويقبلها أو يعيدها بملاحظات، ويرفع المراجع ويدير القياسات', 'طلبات التسليم: إرفاق مستندات (نماذج وقوالب وأدلة) تصل للجمعيات مع الطلب، من نموذج الطلب أو من نافذة تفاصيل التسليم', 'اختبارات القياس بالدرجات: اختيار من متعدد ومقياس متدرج ونعم/لا وأسئلة نصية، تجيب عنها الجمعية من بوابتها، ويرصد المستشار الدرجات ويعتمدها مدير المشروع، ثم تظهر الدرجة والملاحظات للجمعية', 'المراجع العلمية للمراحل: ملفات وروابط يرفقها مدير المشروع أو المستشار لكل مرحلة، وتظهر للجمعيات في مكتبة التعلّم']},
   {v: '1.18.4', d: '2026-12-23', items: ['بطاقة الترحيب: الجزء العلوي بلون الثيم الأساسي فقط، بلا تدرجات']},
@@ -1382,12 +1383,14 @@ function timeline(p) {
     return `<div class="tl-row"><div class="tl-name"><b>${esc(ph.name)}</b><small>${fmtD(ph.start)} – ${fmtD(ph.end)}</small></div><div class="tl-track"><i class="tl-bar st-${st}" style="inset-inline-start:${l}%;width:${w}%" title="${pct(i.prog)}"><span style="width:${i.prog}%"></span></i>${tp > 0 && tp < 100 ? `<em style="inset-inline-start:${tp}%"></em>` : ''}</div><div class="tl-st"><b>${pct(i.prog)}</b><small class="${i.late ? 'c-red' : ''}">${PHST[i.st]}${i.late ? ' · متأخرة' : ''}</small></div></div>`; }).join('')}
   <div class="legend"><span><span class="dot" style="background:var(--gold)"></span>اليوم</span><span><span class="dot b-done"></span>مكتملة</span><span><span class="dot" style="background:var(--pri)"></span>جارية</span><span><span class="dot b-red"></span>متأخرة</span><span><span class="dot b-hold"></span>لم تبدأ</span></div></div>`;
 }
+const FN_IC = {reg: 'inbox', acc: 'check', enb: 'layers', app: 'target', grad: 'medal'};
 function funnel(pid) {
   const ind = k => indsOf(pid).find(i => i.auto === k);
-  const rows = [['reg', 'سجّلت'], ['acc', 'قُبلت'], ['enb', 'انتقلت للتمكين'], ['app', 'انتقلت للتطبيق'], ['grad', 'تخرّجت']].map(([k, l]) => ({l, v: AUTO[k][1](pid), t: +(ind(k) || {}).target || 0}));
+  const rows = [['reg', 'سجّلت'], ['acc', 'قُبلت'], ['enb', 'انتقلت للتمكين'], ['app', 'انتقلت للتطبيق'], ['grad', 'تخرّجت']].map(([k, l]) => ({k, l, v: AUTO[k][1](pid), t: +(ind(k) || {}).target || 0}));
   const max = Math.max(1, ...rows.map(r => Math.max(r.v, r.t)));
-  return `<div class="funnel">${rows.map(r => `<div class="fn-row"><span>${r.l}</span><div class="fn-bar"><i style="width:${r.t / max * 100}%" class="fn-t"></i><i style="width:${r.v / max * 100}%" class="fn-v"></i></div><b>${r.v}${r.t ? ` <small class="muted">/ ${r.t}</small>` : ''}</b></div>`).join('')}
-  <div class="legend"><span><span class="dot" style="background:var(--pri)"></span>المحقق</span><span><span class="dot" style="background:var(--soft2)"></span>المستهدف</span></div></div>`;
+  return `<div class="fnl">${rows.map((r, n) => { const ach = r.t ? Math.round(r.v / r.t * 100) : null, prev = rows[n - 1], conv = prev && prev.v ? Math.round(r.v / prev.v * 100) : null;
+    return `${n ? `<div class="fnl-conv" aria-hidden="${conv == null}"><i></i><span><small>انتقال</small> <bdi>${conv == null ? '—' : conv + '%'}</bdi></span></div>` : ''}<div class="fnl-row st-${r.k}${r.v ? '' : ' nil'}" style="--i:${n}"><span class="fnl-ic">${icon(FN_IC[r.k])}</span><div class="fnl-b"><div class="fnl-h"><b>${r.l}</b><span class="fnl-n"><b>${r.v}</b>${r.t ? `<small>/ ${r.t}</small>` : ''}</span></div><div class="fnl-bar">${r.t ? `<i class="t" style="transform:scaleX(${(r.t / max).toFixed(3)})"></i>` : ''}<i class="v" style="transform:scaleX(${(r.v / max).toFixed(3)})"></i></div>${ach != null ? `<small class="fnl-p ${ach >= 100 ? 'c-green' : ach >= 50 ? '' : 'muted'}"><bdi>${ach}%</bdi> من المستهدف</small>` : ''}</div></div>`; }).join('')}
+  <div class="legend"><span><span class="dot" style="background:var(--side)"></span>المحقق</span><span><span class="dot" style="background:var(--soft2)"></span>المستهدف</span></div></div>`;
 }
 function dashboardView() {
   const P = portfolio(), al = alerts(), up = upcoming(null, 14);
@@ -2081,6 +2084,7 @@ function assessTake(aid) {
   };
 }
 
+const FIELD_IC = {'الصحة': 'activity', 'التقنية': 'layout', 'الثقافة': 'palette', 'السياحة': 'map', 'البيئة': 'tree', 'الترفيه': 'star', 'الرياضة': 'medal', 'الخدمات الاجتماعية': 'handshake', 'التعليم والتدريب': 'present', 'الأسرة والطفولة': 'users', 'الإسكان والتنمية': 'building', 'الدعوة والإرشاد': 'book', 'أخرى': 'grid'};
 function projOrgs(p, m, can) {
   const work = canWork(p);
   let list = orgsOf(p.id);
@@ -2094,9 +2098,12 @@ function projOrgs(p, m, can) {
   const diff = (a, b) => (+b > 0 && a !== '' && a != null) ? signed(+b - +a) : '—';
   const conv = (a, b) => a ? pct(b / a * 100) : '—';
   const cnt = k => AUTO[k][1](p.id);
-  return `<div class="grid g2"><section class="panel"><h2>مسار التصفية</h2>${funnel(p.id)}<p class="muted" style="font-size:13px;margin-bottom:0">نسب التحويل: القبول ${conv(cnt('reg'), cnt('acc'))} · التمكين ${conv(cnt('acc'), cnt('enb'))} · التطبيق ${conv(cnt('enb'), cnt('app'))} · التخرج ${conv(cnt('app'), cnt('grad'))}</p></section>
-  <section class="panel"><h2>التسجيل حسب المجال <small class="muted" style="font-weight:400">مجالات الأولوية مميزة</small></h2><div class="fields">${byField.map(([f, n]) => `<button class="${PRIORITY_FIELDS.includes(f) ? 'prio' : ''}${n ? '' : ' zero'}${S.ui.ofield === f ? ' on' : ''}" data-act="ofield" data-id="${esc(f)}">${esc(f)} <b>${n}</b></button>`).join('')}</div></section>
-  ${scoresPanel(p.id)}</div>
+  const tot = all.length, conv2 = (a, b) => { const x = cnt(a); return x ? Math.round(cnt(b) / x * 100) + '%' : '—'; };
+  return `<div class="og-top"><section class="panel og-fn"><h2>${icon('flag', 'sm')}مسار التصفية <small class="muted" style="font-weight:400">من التسجيل حتى التخرج</small></h2>${funnel(p.id)}
+  <div class="og-conv"><span>${icon('check', 'sm')}القبول <b>${conv2('reg', 'acc')}</b></span><span>${icon('layers', 'sm')}التمكين <b>${conv2('acc', 'enb')}</b></span><span>${icon('target', 'sm')}التطبيق <b>${conv2('enb', 'app')}</b></span><span>${icon('medal', 'sm')}التخرج <b>${conv2('app', 'grad')}</b></span></div></section>
+  <div class="og-side"><section class="panel og-fd"><h2>${icon('grid', 'sm')}التسجيل حسب المجال <small class="muted" style="font-weight:400">${tot} جمعية · ${icon('star', 'sm')} مجال أولوية</small></h2>
+  <div class="fd-grid">${byField.map(([f, n]) => `<button class="fd${PRIORITY_FIELDS.includes(f) ? ' prio' : ''}${n ? '' : ' zero'}${S.ui.ofield === f ? ' on' : ''}" data-act="ofield" data-id="${esc(f)}" aria-pressed="${S.ui.ofield === f}" title="${n ? 'تصفية سجل الجمعيات بهذا المجال' : 'لا توجد جمعيات في هذا المجال بعد'}"><span class="fd-ic">${icon(FIELD_IC[f] || 'grid')}</span><span class="fd-t">${esc(f)}${PRIORITY_FIELDS.includes(f) ? `<i class="fd-p" aria-label="مجال أولوية">${icon('star', 'sm')}</i>` : ''}</span><b>${n}</b><span class="fd-bar"><i style="transform:scaleX(${tot ? (n / tot).toFixed(3) : 0})"></i></span></button>`).join('')}</div></section>
+  ${scoresPanel(p.id)}</div></div>
   ${regPanel(p)}
   ${annPanel(p)}
   ${certPanel(p)}
@@ -2635,10 +2642,13 @@ function scoresGrid(pid) {
 function scoresPanel(pid) {
   const os = orgsOf(pid), g = (a, b) => { const m = os.filter(o => +o[b] > 0 && o[a] !== '' && o[a] != null); return {n: m.length, pre: avg(m.map(o => +o[a])), post: avg(m.map(o => +o[b]))}; };
   const kn = g('knowPre', 'knowPost'), rd = g('readyPre', 'readyPost');
-  if (!kn.n && !rd.n) return '';
-  const mx = Math.max(100, kn.pre || 0, kn.post || 0, rd.pre || 0, rd.post || 0);
-  const grp = (t, x) => x.n ? `<div class="pp"><b>${t}</b><div class="pp-row"><span>القبلي</span><div class="bar"><i style="width:${x.pre / mx * 100}%;background:var(--gray)"></i></div><span>${num(x.pre)}</span></div><div class="pp-row"><span>البعدي</span><div class="bar"><i style="width:${x.post / mx * 100}%"></i></div><span>${num(x.post)}</span></div><small class="muted">متوسط ${x.n} جمعية · التحسن ${signed(x.post - x.pre)} نقطة</small></div>` : '';
-  return `<section class="panel"><h2>نتائج القياس القبلي والبعدي</h2>${grp('القياس المعرفي', kn)}${grp('مقياس الجاهزية', rd)}</section>`;
+  const card = (t, ic, x) => { const mx = Math.max(100, x.pre || 0, x.post || 0), d = x.post - x.pre;
+    return x.n ? `<div class="sc-card"><div class="sc-h"><span class="sc-ic">${icon(ic)}</span><div><b>${t}</b><small class="muted">متوسط ${x.n} ${x.n === 1 ? 'جمعية' : x.n === 2 ? 'جمعيتين' : 'جمعيات'}</small></div><span class="sc-d ${d >= 0 ? 'up' : 'down'}">${icon('arrowup', 'sm')}${signed(d)}<small>نقطة</small></span></div>
+    <div class="sc-row"><span>القبلي</span><div class="sc-bar"><i class="pre" style="transform:scaleX(${(x.pre / mx).toFixed(3)})"></i></div><b>${num(x.pre)}</b></div>
+    <div class="sc-row"><span>البعدي</span><div class="sc-bar"><i class="post" style="transform:scaleX(${(x.post / mx).toFixed(3)})"></i></div><b>${num(x.post)}</b></div></div>`
+    : `<div class="sc-card off"><div class="sc-h"><span class="sc-ic">${icon(ic)}</span><div><b>${t}</b><small class="muted">لم تُرصد درجات بعد</small></div></div></div>`; };
+  if (!kn.n && !rd.n) return `<section class="panel og-sc"><h2>${icon('chart', 'sm')}نتائج القياس القبلي والبعدي</h2><p class="muted" style="margin:0;font-size:13px">تظهر هنا بعد إدخال درجات القياس للجمعيات.</p></section>`;
+  return `<section class="panel og-sc"><h2>${icon('chart', 'sm')}نتائج القياس القبلي والبعدي</h2><div class="sc-grid">${card('القياس المعرفي', 'book', kn)}${card('مقياس الجاهزية', 'gauge', rd)}</div></section>`;
 }
 
 /* ---------- الملف الشامل للجمعية ---------- */

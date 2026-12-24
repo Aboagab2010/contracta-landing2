@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.19.0';
+const APP_VERSION = '1.19.1';
 const CHANGELOG = [
+  {v: '1.19.1', d: '2026-12-25', items: ['واجهة المستشار تظهر بهوية (ثيم) المشروع: الشعار والألوان، وتتغير عند التبديل بين مشاريعه']},
   {v: '1.19.0', d: '2026-12-25', items: ['دور «مستشار»: واجهة خاصة فيها الجمعيات المستفيدة فقط لمشاريعه، يطلب التسليمات ويقبلها أو يعيدها بملاحظات، ويرفع المراجع ويدير القياسات', 'طلبات التسليم: إرفاق مستندات (نماذج وقوالب وأدلة) تصل للجمعيات مع الطلب، من نموذج الطلب أو من نافذة تفاصيل التسليم', 'اختبارات القياس بالدرجات: اختيار من متعدد ومقياس متدرج ونعم/لا وأسئلة نصية، تجيب عنها الجمعية من بوابتها، ويرصد المستشار الدرجات ويعتمدها مدير المشروع، ثم تظهر الدرجة والملاحظات للجمعية', 'المراجع العلمية للمراحل: ملفات وروابط يرفقها مدير المشروع أو المستشار لكل مرحلة، وتظهر للجمعيات في مكتبة التعلّم']},
   {v: '1.18.4', d: '2026-12-23', items: ['بطاقة الترحيب: الجزء العلوي بلون الثيم الأساسي فقط، بلا تدرجات']},
   {v: '1.18.3', d: '2026-12-23', items: ['ملفي: يعرض البريد الإلكتروني والصلاحية، وحقل جديد «المنصب الحالي» يظهر تحت اسمك في القائمة الجانبية']},
@@ -929,6 +930,12 @@ const themeSnap = t => t ? {id: t.id, name: t.name, logo: t.logo || '', logoDark
 function projTheme() {
   if (!S.me || isPMO()) return null;
   if (role() === 'assoc') return (proj(S.me.projectId) || {}).theme || null;
+  if (isCons()) {
+    // المستشار: ثيم المشروع المعروض حالياً (أو مشروع الجمعية المفتوحة)
+    const ps = S.data.projects.filter(p => canCons(p)), r = route(), o = r.v === 'org' && S.data.orgs.find(x => x.id === r.id);
+    const cur = (o && ps.find(p => p.id === o.projectId)) || ps.find(p => p.id === S.ui.cpid) || ps[0];
+    return cur && cur.theme || null;
+  }
   if (!['pm', 'member'].includes(role())) return null;
   const mine = S.data.projects.filter(p => p.theme && (p.managerId === S.me.id || coMgr(p).includes(S.me.id)));
   if (!mine.length) return null;

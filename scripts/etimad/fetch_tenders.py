@@ -70,6 +70,10 @@ LIST_FIELDS = [
 ]
 
 
+# حقول متغيرة لحظة الجلب فلا فائدة من حفظها
+SKIP_LABELS = {"الوقت المتبقى", "الوقت المتبقي"}
+
+
 class Blocked(Exception):
     """المنصة ردّت بصفحة تحقق أو حظر؛ نتوقف ولا نحاول التجاوز."""
 
@@ -153,8 +157,15 @@ def parse_dt(s):
 
 def clean(text: str) -> str:
     text = text.replace("\u200f", "").replace("\u200e", "").replace("\xa0", " ")
-    text = text.replace("...عرض المزيد...", " ").replace("عرض المزيد", " ")
-    return re.sub(r"\s+", " ", text).strip()
+    for junk in ("...عرض المزيد...", "...عرض الأقل...", "عرض المزيد", "عرض الأقل"):
+        text = text.replace(junk, " ")
+    text = re.sub(r"\s+", " ", text).strip()
+    # النص المختصر يسبق النص الكامل في الصفحة: نحتفظ بالكامل فقط
+    if len(text) > 40:
+        k = text.find(text[:20], 1)
+        if k > 0:
+            text = text[k:]
+    return text
 
 
 def own_text(tag) -> str:
@@ -210,7 +221,7 @@ def parse_pairs(html: str) -> dict:
             value = parse_value(kids[1])
         else:
             value = clean(" ".join(k.get_text(" ") for k in kids[1:]))
-        if value in ("", []):
+        if value in ("", []) or label in SKIP_LABELS:
             continue
         out[label] = value
     return out

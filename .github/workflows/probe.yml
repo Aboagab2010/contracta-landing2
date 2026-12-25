@@ -5,34 +5,28 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - run: pip install requests
+      - run: pip install requests beautifulsoup4
       - shell: python
         run: |
           import requests, re, time, json
-          s = requests.Session(); s.headers.update({"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 PMO-TendersSync/1.0", "Accept-Language": "ar,en;q=0.8", "Referer": "https://tenders.etimad.sa/Tender/AllTendersForVisitor", "Accept": "text/html,*/*"})
+          from bs4 import BeautifulSoup
+          s = requests.Session(); s.headers.update({"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 PMO-TendersSync/1.0", "Accept-Language": "ar,en;q=0.8", "Referer": "https://tenders.etimad.sa/Tender/AllTendersForVisitor"})
           B = "https://tenders.etimad.sa"
-          def g(u, **kw):
-              time.sleep(2.5); r = s.get(u, timeout=40, **kw); return r
-          pats = set()
-          for u in [B + "/Tender/AllTendersForVisitor", B + "/Tender/DetailsForVisitor?STenderId=QCMNkkjqhzHJoMDYCgvyWQ%3D%3D"]:
-              r = g(u); html = r.text
-              print("PAGE", u, r.status_code, len(html))
-              pats |= set(re.findall(r"""['"](/[A-Za-z]+/[A-Za-z]+[^'"\s<>]{0,80})['"]""", html))
-              for js in set(re.findall(r'src="(/[^"]+\.js[^"]*)"', html)):
-                  if "lib" in js or "jquery" in js.lower(): continue
-                  jr = g(B + js); print("JS", js, jr.status_code, len(jr.text))
-                  pats |= set(re.findall(r"""['"](/[A-Za-z]+/[A-Za-z]+[^'"\s<>]{0,80})['"]""", jr.text))
-              print("HEAD", html[:300].replace("\n"," "))
-              for m in re.finditer(r"(?i)componenet|component|award|ترسية|Async", html):
-                  print("CTX", html[max(0,m.start()-160):m.start()+120].replace("\n"," "))
-          print("PATTERNS:"); [print(" ", p) for p in sorted(pats) if "/Tender/" in p or "Award" in p]
-          # paging depth
-          for ps, pn in [(24, 60), (24, 70), (24, 100), (100, 1), (100, 20)]:
-              r = g(B + "/Tender/AllSupplierTendersForVisitorAsync", params={"PageSize": ps, "PageNumber": pn}, headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"})
+          def g(u, js=False, **kw):
+              time.sleep(2.5)
+              h = {"X-Requested-With": "XMLHttpRequest", "Accept": "application/json" if js else "text/html,*/*"}
+              return s.get(u, timeout=40, headers=h, **kw)
+          html = g(B + "/Tender/AllTendersForVisitor").text
+          i = html.find("AllSupplierTendersForVisitorAsync")
+          print("QS-CONTEXT:", re.sub(r"\s+", " ", html[max(0, i-2500):i+600]))
+          for m in re.finditer(r"TenderCategory|SortDirection|sortDirection|Sort", html):
+              print("SORTCTX:", re.sub(r"\s+", " ", html[max(0,m.start()-120):m.start()+160])); 
+          L = B + "/Tender/AllSupplierTendersForVisitorAsync"
+          for cat in [1, 2, 3, 4, 5]:
+              r = g(L, True, params={"PageSize": 6, "PageNumber": 1, "TenderCategory": cat})
               try:
-                  d = r.json(); items = d.get("data") or []
-                  print("LIST", ps, pn, r.status_code, len(items), d.get("totalCount"), items[-1]["submitionDate"] if items else d)
-              except Exception as e:
-                  print("LIST", ps, pn, r.status_code, r.text[:120])
+                  d = r.json(); it = d.get("data") or []
+                  print("CAT", cat, d.get("totalCount"), [(x["referenceNumber"], x.get("tenderStatusId"), x["lastOfferPresentationDate"][:10]) for x in it[:3]])
+              except Exception: print("CAT", cat, r.status_code, r.text[:100])

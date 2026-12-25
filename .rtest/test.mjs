@@ -55,6 +55,7 @@ await t('user writes own prefs', assertSucceeds(setDoc(doc(as('pm1'), 'tprefs', 
 await t('assoc writes own prefs', assertSucceeds(setDoc(doc(as('as1'), 'tprefs', 'as1'), pref('as1'))));
 await t('cannot write others prefs', assertFails(setDoc(doc(as('pm1'), 'tprefs', 'pm2'), pref('pm1'))));
 await t('cannot redirect email', assertFails(setDoc(doc(as('pm1'), 'tprefs', 'pm1'), {...pref('pm1'), email: 'evil@x.com'})));
+await t('uppercase token email ok', assertSucceeds(setDoc(doc(env.authenticatedContext('pm2', {email: 'PM2@X.SA'}).firestore(), 'tprefs', 'pm2'), pref('pm2'))));
 await t('member cannot write prefs', assertFails(setDoc(doc(as('mem'), 'tprefs', 'mem'), pref('mem'))));
 await t('extra keys rejected', assertFails(setDoc(doc(as('pm1'), 'tprefs', 'pm1'), {...pref('pm1'), admin: true})));
 await t('other user cannot read prefs', assertFails(getDoc(doc(as('pm2'), 'tprefs', 'pm1'))));

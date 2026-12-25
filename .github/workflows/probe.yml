@@ -18,15 +18,22 @@ jobs:
               time.sleep(2.5)
               h = {"X-Requested-With": "XMLHttpRequest", "Accept": "application/json" if js else "text/html,*/*"}
               return s.get(u, timeout=40, headers=h, **kw)
-          html = g(B + "/Tender/AllTendersForVisitor").text
-          i = html.find("AllSupplierTendersForVisitorAsync")
-          print("QS-CONTEXT:", re.sub(r"\s+", " ", html[max(0, i-2500):i+600]))
-          for m in re.finditer(r"TenderCategory|SortDirection|sortDirection|Sort", html):
-              print("SORTCTX:", re.sub(r"\s+", " ", html[max(0,m.start()-120):m.start()+160])); 
           L = B + "/Tender/AllSupplierTendersForVisitorAsync"
-          for cat in [1, 2, 3, 4, 5]:
-              r = g(L, True, params={"PageSize": 6, "PageNumber": 1, "TenderCategory": cat})
-              try:
-                  d = r.json(); it = d.get("data") or []
-                  print("CAT", cat, d.get("totalCount"), [(x["referenceNumber"], x.get("tenderStatusId"), x["lastOfferPresentationDate"][:10]) for x in it[:3]])
-              except Exception: print("CAT", cat, r.status_code, r.text[:100])
+          for cat in (5, 4):
+              d = g(L, True, params={"PageSize": 12, "PageNumber": 1, "TenderCategory": cat}).json()
+              n = 0
+              for x in d["data"]:
+                  if str(x["referenceNumber"]).startswith("2000"): continue
+                  ids = x["tenderIdString"]
+                  print("TENDER", cat, x["referenceNumber"], x.get("tenderStatusId"), x.get("tenderStatusName"), x["tenderName"][:60])
+                  gh = g(B + "/Tender/GetAwardingTenderGroupsForVisitorViewComponent", params={"tenderIdStr": ids}).text
+                  print("GROUPS-HTML", re.sub(r"\s+", " ", gh)[:900])
+                  gids = re.findall(r'data-[a-z-]*id="?([0-9]+)', gh) or re.findall(r"groupId\D{0,5}([0-9]+)", gh)
+                  print("GIDS", gids[:5])
+                  for gid in (gids[:1] or ["0"]):
+                      rh = g(B + "/Tender/GetAwardingResultsForVisitorViewComponenet", params={"tenderIdStr": ids, "groupId": gid}).text
+                      soup = BeautifulSoup(rh, "html.parser")
+                      print("RESULT-TEXT", re.sub(r"\s+", " ", soup.get_text(" "))[:1200])
+                      print("RESULT-HTML", re.sub(r"\s+", " ", rh)[:1500])
+                  n += 1
+                  if n >= 3: break

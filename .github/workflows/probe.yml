@@ -1,0 +1,38 @@
+name: probe
+on:
+  push:
+    branches: [probe-etimad]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: pip install requests
+      - shell: python
+        run: |
+          import requests, re, time, json
+          s = requests.Session(); s.headers["User-Agent"] = "Mozilla/5.0 PMO-TendersSync/1.0"
+          B = "https://tenders.etimad.sa"
+          def g(u, **kw):
+              time.sleep(2.5); r = s.get(u, timeout=40, **kw); return r
+          pats = set()
+          for u in [B + "/Tender/AllTendersForVisitor", B + "/Tender/DetailsForVisitor?STenderId=QCMNkkjqhzHJoMDYCgvyWQ%3D%3D"]:
+              r = g(u); html = r.text
+              print("PAGE", u, r.status_code, len(html))
+              pats |= set(re.findall(r"""['"](/[A-Za-z]+/[A-Za-z]+[^'"\s<>]{0,80})['"]""", html))
+              for js in set(re.findall(r'src="(/[^"]+\.js[^"]*)"', html)):
+                  if "lib" in js or "jquery" in js.lower(): continue
+                  jr = g(B + js); print("JS", js, jr.status_code, len(jr.text))
+                  pats |= set(re.findall(r"""['"](/[A-Za-z]+/[A-Za-z]+[^'"\s<>]{0,80})['"]""", jr.text))
+              for m in re.finditer(r"(?i)award|ترسية", html):
+                  print("CTX", u[-30:], html[max(0,m.start()-200):m.start()+200].replace("\n"," "))
+                  break
+          print("PATTERNS:"); [print(" ", p) for p in sorted(pats) if "/Tender/" in p or "Award" in p]
+          # paging depth
+          for ps, pn in [(24, 60), (24, 70), (24, 100), (100, 1), (100, 20)]:
+              r = g(B + "/Tender/AllSupplierTendersForVisitorAsync", params={"PageSize": ps, "PageNumber": pn}, headers={"X-Requested-With": "XMLHttpRequest"})
+              try:
+                  d = r.json(); items = d.get("data") or []
+                  print("LIST", ps, pn, r.status_code, len(items), d.get("totalCount"), items[-1]["submitionDate"] if items else d)
+              except Exception as e:
+                  print("LIST", ps, pn, r.status_code, r.text[:120])

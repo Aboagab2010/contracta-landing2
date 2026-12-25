@@ -313,6 +313,8 @@ function followModal(ref, trackId) {
   const canDel = tr && (T.api.isPMO || tr.createdBy === me().id);
   const box = modal(`<h3>${tr ? 'متابعة المنافسة' : 'متابعة منافسة جديدة'}</h3>
   <p class="tn-muted" style="margin:0 0 10px">${esc(name)}<br><small>${esc(snap.a || '')} · آخر موعد ${fmtDT(ksa(snap.d))}</small></p>
+  <div class="tn-mdet-bar"><button class="btn sm tn-det-btn" type="button" data-m="det" aria-expanded="false" aria-controls="tn-mdet">${svg('search')}عرض التفاصيل</button>${snap.i ? `<a class="btn sm" href="${esc(ETIMAD(snap.i))}" target="_blank" rel="noopener">${svg('ext')}فتح في منصة اعتماد</a>` : ''}</div>
+  <div class="tn-det tn-mdet" id="tn-mdet" hidden></div>
   <form class="tn-form" id="tn-ff">
     ${tr ? `<div class="tn-fld"><label>الجهة المتابِعة</label><div class="tn-ro">${esc(trackName(tr))}</div></div>`
       : sc.length > 1 ? `<div class="tn-fld"><label for="tn-scope">لمن هذه المتابعة؟</label><select id="tn-scope" required>${sc.map(s => `<option value="${esc(s.key)}"${taken.has(s.orgRef || (s.org ? 'o:' + s.org : 'team')) ? ' disabled' : ''}>${esc(s.label)}${taken.has(s.orgRef || (s.org ? 'o:' + s.org : 'team')) ? ' (متابَعة)' : ''}</option>`).join('')}</select></div>` : ''}
@@ -330,6 +332,18 @@ function followModal(ref, trackId) {
     </div>
   </form>`);
   box.querySelector('[data-m="cal"]').onclick = () => calMenu({...snap, r: ref});
+  const detB = box.querySelector('[data-m="det"]'), detBox = box.querySelector('#tn-mdet');
+  detB.onclick = async () => {
+    const open = detBox.hidden; detBox.hidden = !open; detB.setAttribute('aria-expanded', open);
+    detB.lastChild.textContent = open ? 'إخفاء التفاصيل' : 'عرض التفاصيل';
+    if (open && !detBox.dataset.done) {
+      detBox.innerHTML = '<div class="tn-muted">جارٍ تحميل التفاصيل…</div>';
+      try { await loadDetails(); } catch (er) {}
+      const d = (T.details || {})[ref] || {}, base = t || {...snap, r: ref};
+      detBox.innerHTML = Object.keys(d).length ? detailsHTML(base, d) : `<dl><dt>الجهة</dt><dd>${esc(snap.a || '—')}</dd><dt>نوع المنافسة</dt><dd>${esc(snap.ty || '—')}</dd><dt>النشاط</dt><dd>${esc(snap.ac || '—')}</dd><dt>المنطقة</dt><dd>${esc((snap.rg || []).join('، ') || '—')}</dd><dt>آخر موعد لتقديم العروض</dt><dd>${fmtDT(ksa(snap.d))}</dd><dt>الرقم المرجعي</dt><dd dir="ltr">${esc(ref)}</dd></dl><p class="tn-muted" style="margin:8px 0 0">التفاصيل الكاملة غير متاحة لهذه المنافسة بعد، وتُجلب في التحديث القادم.</p>`;
+      detBox.dataset.done = 1;
+    }
+  };
   const del = box.querySelector('[data-m="del"]');
   if (del) del.onclick = async () => { if (!await T.api.confirm('إلغاء متابعة هذه المنافسة وحذف ملاحظاتها؟', 'إلغاء المتابعة')) return; await T.api.delTrack(tr.id); closeModal(); };
   const pj = box.querySelector('[data-m="proj"]');

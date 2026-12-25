@@ -1,0 +1,658 @@
+/* وحدة المنافسات — منصة إدارة المشاريع
+ * تُحمَّل عند فتح «المنافسات» فقط. تعرض منافسات اعتماد المفتوحة، ومتابعتها كفريق،
+ * والتحليلات، ونتائج الترسية، وتفضيلات التنبيهات بالبريد.
+ * الواجهة: window.TN.mount(host, api) — تُستدعى بعد كل رسم للمنصة، وتحافظ على حالتها بين الرسمات.
+ */
+(() => {
+'use strict';
+const DAY = 864e5, HOUR = 36e5;
+const ST = {
+  watch: ['نتابعها', 'watch'], study: ['ندرسها', 'study'], prep: ['نجهّز العرض', 'prep'], submitted: ['قدّمنا', 'sub'],
+  won: ['رُسيت علينا', 'won'], lost: ['لم تُرسَ علينا', 'lost'], skip: ['استبعدناها', 'skip']
+};
+const ACTIVE_ST = ['watch', 'study', 'prep', 'submitted'];
+const FACETS = [
+  {key: 'a', label: 'الجهة', get: t => [t.a]},
+  {key: 'ac', label: 'النشاط', get: t => [t.ac]},
+  {key: 'rg', label: 'المنطقة', get: t => t.rg || []},
+  {key: 'ct', label: 'المدينة', get: t => t.ct || []},
+  {key: 'ty', label: 'نوع المنافسة', get: t => [t.ty]},
+  {key: 'cl', label: 'مجال التصنيف', get: t => t.cl ? t.cl.split(/,\s*/) : []}
+];
+const ETIMAD = i => 'https://tenders.etimad.sa/Tender/DetailsForVisitor?STenderId=' + encodeURIComponent(i || '');
+
+/* ---------- أدوات ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const norm = s => String(s ?? '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىی]/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
+const asList = v => Array.isArray(v) ? v : (v ? [v] : []);
+const ksa = s => s ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + '+03:00') : null;
+const F = (o) => { try { return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', {timeZone: 'Asia/Riyadh', ...o}); } catch (e) { return null; } };
+const FDT = F({day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'}), FD = F({day: 'numeric', month: 'short'});
+const fmtDT = d => d && FDT ? FDT.format(d) : '—', fmtD = d => d && FD ? FD.format(d) : '—';
+const n = v => Number(v || 0).toLocaleString('en-US');
+const money = v => v ? n(Math.round(v)) + ' ر.س' : 'مجاناً';
+const pad = v => String(v).padStart(2, '0');
+const nowISO = () => new Date().toISOString();
+const left = d => d ? d - Date.now() : null;
+const shortLeft = ms => { if (ms == null) return '—'; if (ms <= 0) return 'انتهى'; const d = Math.floor(ms / DAY), h = Math.floor(ms % DAY / HOUR); return d ? `${d} يوم ${h} س` : `${h} ساعة ${Math.floor(ms % HOUR / 6e4)} د`; };
+const urgency = ms => ms == null ? '' : ms <= 0 ? 'over' : ms < 2 * DAY ? 'urgent' : ms < 7 * DAY ? 'soon' : '';
+const store = {get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
+const ico = {
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  cal: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>',
+  ext: '<path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
+  dl: '<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>'
+};
+const svg = (k, cls = '') => `<svg class="tn-ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ico[k]}</svg>`;
+
+/* ---------- الحالة ---------- */
+const T = {
+  api: null, root: null, tab: 'browse', all: [], byRef: new Map(), meta: null, details: null, detailsP: null, awards: null, awardsP: null,
+  state: {q: '', sort: 'deadline', quick: new Set(), sel: Object.fromEntries(FACETS.map(f => [f.key, new Set()]))},
+  view: [], shown: 0, visible: new Set(), menus: [], loading: false, failed: false, board: {q: '', org: '', who: '', skip: false},
+  aw: {q: '', ac: '', rg: '', shown: 60}
+};
+const PAGE = 30;
+
+/* ---------- تحميل البيانات ---------- */
+async function getJSON(name) {
+  const bases = [T.api.dataBase].filter(Boolean);
+  let last;
+  for (const b of bases) {
+    try { const r = await fetch(b + name, {cache: 'no-cache'}); if (r.ok) return await r.json(); last = new Error(r.status); } catch (e) { last = e; }
+  }
+  throw last || new Error('load');
+}
+function loadIndex() {
+  if (T.all.length || T.loading) return;
+  T.loading = true; T.failed = false;
+  getJSON('index.json').then(d => {
+    T.meta = d; T.all = (d.tenders || []).map(t => {
+      t._d = ksa(t.d); t._p = ksa(t.p);
+      t._fv = Object.fromEntries(FACETS.map(f => [f.key, f.get(t).filter(Boolean)]));
+      t._hay = norm([t.t, t.r, t.n, t.a, t.b, t.ac, t.pu, t.cl, ...(t.rg || []), ...(t.ct || [])].join(' '));
+      T.byRef.set(t.r, t); return t;
+    });
+    T.loading = false; buildMenus(); applyURL(); apply(); paintAll();
+    (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => loadDetails());
+  }).catch(() => { T.loading = false; T.failed = true; paintAll(); });
+}
+const loadDetails = () => T.detailsP ||= getJSON('details.json').then(d => T.details = d).catch(() => T.details = {});
+const loadAwards = () => T.awardsP ||= getJSON('awards.json').then(d => T.awards = d).catch(() => T.awards = {updatedAt: null, awards: {}});
+
+/* ---------- الأدوار والمتابعات ---------- */
+const me = () => T.api.me;
+const scopeKey = tr => tr.orgRef || (tr.org ? 'o:' + tr.org : 'team');
+function myTracks() { return T.api.tracks || []; }
+function tracksOf(ref) { return myTracks().filter(x => x.ref === ref); }
+function primaryTrack(ref) {
+  const l = tracksOf(ref); if (!l.length) return null;
+  if (T.api.isAssoc) return l[0];
+  return l.find(x => x.assigneeId === me().id) || l.find(x => x.createdBy === me().id) || l[0];
+}
+const trackName = tr => tr.org || 'الفريق';
+
+/* ---------- القائمة المنسدلة متعددة الاختيار ---------- */
+let openMS = null;
+class MultiSelect {
+  constructor(facet, sel, onChange, countsFn) {
+    Object.assign(this, {f: facet, sel, onChange, countsFn, filter: '', kb: -1});
+    const el = this.el = document.createElement('div'); el.className = 'tn-ms';
+    el.innerHTML = `<button class="tn-ms-btn" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="lbl"></span><span class="n" hidden></span>${svg('down', 'chev')}</button>
+      <div class="tn-ms-pop" role="dialog" aria-label="${esc(facet.label)}"><input type="search" placeholder="ابحث في ${esc(facet.label)}…" aria-label="ابحث في ${esc(facet.label)}">
+      <div class="tn-ms-acts"><button type="button" data-a="clear">مسح الاختيار</button><button type="button" data-a="done">تم</button></div>
+      <div class="tn-ms-list" role="listbox" aria-multiselectable="true" aria-label="${esc(facet.label)}"></div></div>`;
+    this.btn = el.querySelector('.tn-ms-btn'); this.input = el.querySelector('input'); this.list = el.querySelector('.tn-ms-list');
+    this.btn.onclick = () => this.isOpen() ? this.close() : this.open();
+    this.input.oninput = () => { this.filter = norm(this.input.value.trim()); this.kb = -1; this.renderList(); };
+    this.input.onkeydown = e => this.keys(e);
+    el.querySelector('[data-a="clear"]').onclick = () => { this.sel.clear(); this.onChange(); };
+    el.querySelector('[data-a="done"]').onclick = () => this.close(true);
+    this.list.onclick = e => { const o = e.target.closest('.tn-ms-opt'); if (o) this.toggle(o.dataset.v); };
+    this.renderBtn();
+  }
+  isOpen() { return this.el.classList.contains('open'); }
+  open() { if (openMS && openMS !== this) openMS.close(); openMS = this; this.el.classList.add('open'); this.btn.setAttribute('aria-expanded', 'true'); this.renderList(); requestAnimationFrame(() => this.input.focus({preventScroll: true})); }
+  close(focus) { this.el.classList.remove('open'); this.btn.setAttribute('aria-expanded', 'false'); this.input.value = ''; this.filter = ''; if (openMS === this) openMS = null; if (focus) this.btn.focus(); }
+  toggle(v) { this.sel.has(v) ? this.sel.delete(v) : this.sel.add(v); this.onChange(); }
+  keys(e) {
+    const o = [...this.list.querySelectorAll('.tn-ms-opt')];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); this.kb = Math.max(0, Math.min(o.length - 1, this.kb + (e.key === 'ArrowDown' ? 1 : -1))); o.forEach((x, i) => x.classList.toggle('kb', i === this.kb)); o[this.kb]?.scrollIntoView({block: 'nearest'}); }
+    else if (e.key === 'Enter' && o[this.kb]) { e.preventDefault(); this.toggle(o[this.kb].dataset.v); }
+    else if (e.key === 'Escape') { e.stopPropagation(); this.close(true); }
+  }
+  renderBtn() {
+    const k = this.sel.size, b = this.el.querySelector('.n');
+    this.el.querySelector('.lbl').textContent = k === 1 ? [...this.sel][0] : this.f.label;
+    b.hidden = k < 2; b.textContent = k; this.el.classList.toggle('active', k > 0);
+    this.btn.title = k ? [...this.sel].join('، ') : this.f.label;
+  }
+  renderList() {
+    if (!this.isOpen()) return;
+    const c = this.countsFn(this.f); let o = [...c.entries()];
+    for (const v of this.sel) if (!c.has(v)) o.push([v, 0]);
+    if (this.filter) o = o.filter(([v]) => norm(v).includes(this.filter));
+    o.sort((a, b) => (this.sel.has(b[0]) - this.sel.has(a[0])) || (b[1] - a[1]) || a[0].localeCompare(b[0], 'ar'));
+    this.list.innerHTML = o.length ? o.slice(0, 400).map(([v, k]) => `<div class="tn-ms-opt${k ? '' : ' zero'}" role="option" aria-selected="${this.sel.has(v)}" data-v="${esc(v)}"><span class="box" aria-hidden="true"></span><span class="t">${esc(v)}</span><span class="c">${n(k)}</span></div>`).join('') : '<div class="tn-ms-empty">لا نتائج</div>';
+  }
+}
+document.addEventListener('pointerdown', e => { if (openMS && !openMS.el.contains(e.target)) openMS.close(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && openMS) openMS.close(true); });
+
+/* ---------- التصفية ---------- */
+function passQuick(t, now) {
+  const q = T.state.quick;
+  return (!q.has('new') || (t._p && now - t._p < DAY)) && (!q.has('d3') || (t._d && t._d - now < 3 * DAY)) && (!q.has('d7') || (t._d && t._d - now < 7 * DAY))
+    && (!q.has('noDirect') || t.ty !== 'شراء مباشر') && (!q.has('tracked') || tracksOf(t.r).length);
+}
+function passFacets(t, except, sel = T.state.sel) {
+  for (const f of FACETS) { if (f === except) continue; const s = sel[f.key]; if (s.size && !t._fv[f.key].some(v => s.has(v))) return false; }
+  return true;
+}
+let baseCache = null;
+function base() {
+  if (baseCache) return baseCache;
+  const now = Date.now(), w = norm(T.state.q).split(/\s+/).filter(Boolean);
+  return baseCache = T.all.filter(t => (!t._d || t._d > now) && passQuick(t, now) && w.every(x => t._hay.includes(x)));
+}
+function facetCounts(f) { const m = new Map(); for (const t of base()) if (passFacets(t, f)) for (const v of t._fv[f.key]) m.set(v, (m.get(v) || 0) + 1); return m; }
+function apply() {
+  baseCache = null;
+  T.view = base().filter(t => passFacets(t, null));
+  const s = T.state.sort;
+  T.view.sort(s === 'newest' ? (a, b) => b._p - a._p : s === 'latest' ? (a, b) => b._d - a._d : s === 'price' ? (a, b) => (b.c || 0) - (a.c || 0) : (a, b) => a._d - b._d);
+  const root = T.root; if (!root) return;
+  const total = T.all.filter(t => !t._d || t._d > Date.now()).length;
+  const cnt = root.querySelector('#tn-count'); if (cnt) cnt.innerHTML = `${n(T.view.length)} منافسة` + (T.view.length !== total ? ` <small>من ${n(total)}</small>` : '');
+  const list = root.querySelector('#tn-list'); if (!list) return;
+  list.querySelectorAll('.tn-card').forEach(c => io.unobserve(c)); T.visible.clear(); list.innerHTML = ''; T.shown = 0;
+  if (!T.view.length) list.innerHTML = `<div class="tn-empty">لا توجد منافسات تطابق البحث.<br><button class="btn" data-tn="clear-all" style="margin-top:10px">مسح كل الفلاتر</button></div>`;
+  else renderMore();
+  T.menus.forEach(m => { m.renderBtn(); m.renderList(); });
+  renderPills(); kpis(); syncURL();
+}
+
+/* ---------- البطاقات ---------- */
+function trackChips(t) {
+  const l = tracksOf(t.r); if (!l.length) return '';
+  return `<div class="tn-tracks">${l.map(x => `<button class="tn-st st-${ST[x.status]?.[1] || 'watch'}" data-tn="track" data-ref="${esc(t.r)}" data-id="${esc(x.id)}">${T.api.isAssoc ? '' : esc(trackName(x)) + ': '}${esc(ST[x.status]?.[0] || '')}</button>`).join('')}</div>`;
+}
+function card(t) {
+  const isNew = t._p && Date.now() - t._p < DAY, pt = primaryTrack(t.r);
+  const place = [...(t.rg || []), ...(t.ct || [])];
+  return `<article class="tn-card" data-r="${esc(t.r)}" data-d="${t._d ? +t._d : ''}">
+  <div class="tn-c-top"><div>
+    <h3 class="tn-name">${esc(t.t)}</h3>
+    <div class="tn-agency">${esc(t.a)}${t.b ? ' · ' + esc(t.b) : ''}</div>
+    <div class="tn-badges">${isNew ? '<span class="tn-badge new">جديدة</span>' : ''}${t.ty ? `<span class="tn-badge type">${esc(t.ty)}</span>` : ''}${t.ac ? `<span class="tn-badge">${esc(t.ac)}</span>` : ''}${place.map(p => `<span class="tn-badge">${esc(p)}</span>`).join('')}</div>
+    ${trackChips(t)}
+  </div>
+  <div class="tn-clock" aria-label="الوقت المتبقي لتقديم العروض"><div class="tn-digits">${['يوم', 'ساعة', 'دقيقة', 'ثانية'].map(u => `<div class="u"><b>00</b><small>${u}</small></div>`).join('')}</div>
+    <div class="when">آخر موعد: ${fmtDT(t._d)}${t.dh ? ` · ${esc(t.dh.split('-').reverse().join('/'))}هـ` : ''}</div></div></div>
+  ${t.pu ? `<div class="tn-purpose">${esc(t.pu)}</div>` : ''}
+  <div class="tn-facts"><div><span>الرقم المرجعي: </span>${esc(t.r)}</div>${t.n ? `<div><span>رقم المنافسة: </span>${esc(t.n)}</div>` : ''}
+    <div><span>النشر: </span>${fmtD(t._p)}</div><div><span>آخر موعد للاستفسارات: </span>${fmtD(ksa(t.q))}</div><div><span>قيمة الكراسة: </span>${money(t.c)}</div>
+    ${t.du ? `<div><span>مدة العقد: </span>${esc(t.du)}</div>` : ''}${t.g ? `<div><span>الضمان الابتدائي: </span>${esc(t.g)}</div>` : ''}${t.cl && t.cl !== 'غير مطلوب' ? `<div><span>التصنيف: </span>${esc(t.cl)}</div>` : ''}</div>
+  <div class="tn-acts">
+    <button class="tn-follow${pt ? ' on' : ''}" data-tn="${pt ? 'track' : 'follow'}" data-ref="${esc(t.r)}"${pt ? ` data-id="${esc(pt.id)}"` : ''}>${svg('star')}${pt ? 'متابَعة · ' + esc(ST[pt.status]?.[0] || '') : 'متابعة'}</button>
+    ${t.x ? '<button class="btn tn-det-btn" data-tn="det" aria-expanded="false">كل التفاصيل</button>' : '<span class="tn-muted">التفاصيل الكاملة تُجلب في التحديث القادم</span>'}
+    <button class="btn" data-tn="cal" data-ref="${esc(t.r)}">${svg('cal')}للتقويم</button>
+    <button class="btn" data-tn="copy" data-ref="${esc(t.r)}">${svg('copy')}نسخ الرقم</button>
+    <a class="btn" href="${ETIMAD(t.i)}" target="_blank" rel="noopener">${svg('ext')}فتح في اعتماد</a>
+  </div>
+  <div class="tn-det" hidden></div></article>`;
+}
+function renderMore() {
+  const list = T.root.querySelector('#tn-list'), slice = T.view.slice(T.shown, T.shown + PAGE); if (!slice.length) return;
+  const frag = document.createRange().createContextualFragment(slice.map(card).join(''));
+  const cards = [...frag.querySelectorAll('.tn-card')]; list.appendChild(frag);
+  const now = Date.now(); cards.forEach(c => { io.observe(c); tick(c, now); }); T.shown += slice.length;
+}
+const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? T.visible.add(e.target) : T.visible.delete(e.target)));
+const more = new IntersectionObserver(es => { if (es[0].isIntersecting && T.tab === 'browse' && T.shown < T.view.length) renderMore(); }, {rootMargin: '900px'});
+function tick(c, now) {
+  const d = +c.dataset.d, clock = c.querySelector('.tn-clock'); if (!d || !clock) return;
+  const ms = d - now;
+  if (ms <= 0) { if (!c.classList.contains('expired')) { c.classList.add('expired'); clock.className = 'tn-clock'; clock.innerHTML = '<div class="done">انتهى التقديم</div>'; } return; }
+  const s = Math.floor(ms / 1000), v = [Math.floor(s / 86400), Math.floor(s % 86400 / 3600), Math.floor(s % 3600 / 60), s % 60], bs = clock.querySelectorAll('.u b');
+  v.forEach((x, i) => { const tx = i ? pad(x) : String(x); if (bs[i].textContent !== tx) bs[i].textContent = tx; });
+  const cls = 'tn-clock' + (ms < 2 * DAY ? ' urgent' : ms < 7 * DAY ? ' soon' : '') + (ms < HOUR ? ' last' : '');
+  if (clock.className !== cls) clock.className = cls;
+}
+setInterval(() => { if (!T.root || !T.root.isConnected) return; const now = Date.now(); T.visible.forEach(c => tick(c, now)); T.root.querySelectorAll('[data-left]').forEach(el => { const ms = +el.dataset.left - now; el.textContent = shortLeft(ms); el.className = 'tn-left ' + urgency(ms); }); }, 1000);
+
+/* ---------- التفاصيل ---------- */
+const GROUPS = [
+  ['المعلومات الأساسية', ['الغرض من المنافسة', 'حالة المنافسة', 'مدة العقد', 'طريقة تقديم العروض', 'قيمة وثائق المنافسة', 'هل التأمين من متطلبات المنافسة', 'مطلوب ضمان الإبتدائي', 'عنوان الضمان الإبتدائى', 'الضمان النهائي']],
+  ['المواعيد', ['بداية إرسال الأسئلة و الاستفسارات', 'آخر موعد لإستلام الإستفسارات', 'اقصى مدة للاجابة على الاستفسارات', 'آخر موعد لتقديم العروض', 'تاريخ فتح العروض', 'تاريخ فحص العروض', 'فترة التوقف', 'التاريخ المتوقع للترسية', 'تاريخ بدء الأعمال / الخدمات', 'مكان فتح العرض']],
+  ['التصنيف ومكان التنفيذ', ['مجال التصنيف', 'نشاط المنافسة', 'تشمل المنافسة على بنود توريد', 'أعمال الإنشاء', 'أعمال الصيانة والتشغيل', 'التفاصيل']],
+  ['المحتوى المحلي', ['آليات المحتوى المحلي المطبقة في المنافسة', 'الحد الادنى لخط الأساس', 'الحد الادنى لنسبة المحتوى المحلي المستهدفة']]
+];
+const SKIP = new Set(['اسم المنافسة', 'رقم المنافسة', 'الرقم المرجعي', 'نوع المنافسة', 'الجهة الحكوميه', 'الوقت المتبقى', 'مكان التنفيذ']);
+function detailsHTML(t, d) {
+  const used = new Set(), row = (k, v) => `<dt>${esc(k)}</dt><dd>${asList(v).map(esc).join('، ')}</dd>`; let h = '';
+  for (const [title, keys] of GROUPS) {
+    let rows = keys.filter(k => d[k] != null && !SKIP.has(k)).map(k => (used.add(k), row(k, d[k]))).join('');
+    if (title === 'التصنيف ومكان التنفيذ' && (t.rg?.length || t.ct?.length)) rows = row('مكان التنفيذ', [...(t.rg || []), ...(t.ct || [])]) + rows;
+    if (rows) h += `<h4>${title}</h4><dl>${rows}</dl>`;
+  }
+  const rest = Object.keys(d).filter(k => !used.has(k) && !SKIP.has(k)).map(k => row(k, d[k])).join('');
+  if (rest) h += `<h4>معلومات أخرى</h4><dl>${rest}</dl>`;
+  return h || '<div class="tn-muted">لا توجد تفاصيل إضافية.</div>';
+}
+
+/* ---------- التقويم (.ics ورابط Google) ---------- */
+const icsDate = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const icsEsc = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+function eventsOf(x) { // x: منافسة من الفهرس أو لقطة متابعة
+  const out = [], name = x.t, url = ETIMAD(x.i), d = ksa(x.d), q = ksa(x.q);
+  const desc = `${x.a || ''}\nالرقم المرجعي: ${x.r || x.ref}\n${url}`;
+  if (d) out.push({uid: (x.r || x.ref) + '-deadline', title: 'آخر موعد لتقديم العروض: ' + name, start: new Date(+d - HOUR), end: d, desc, url});
+  if (q) out.push({uid: (x.r || x.ref) + '-enq', title: 'آخر موعد للاستفسارات: ' + name, start: new Date(+q - HOUR), end: q, desc, url});
+  return out;
+}
+function icsFile(events, name) {
+  const fold = l => { const o = []; let s = l; while (s.length > 70) { o.push(s.slice(0, 70)); s = ' ' + s.slice(70); } o.push(s); return o.join('\r\n'); };
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Contract PMO//Tenders//AR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(name)];
+  const stamp = icsDate(new Date());
+  events.forEach(e => lines.push('BEGIN:VEVENT', 'UID:' + e.uid + '@contracta.sa', 'DTSTAMP:' + stamp, 'DTSTART:' + icsDate(e.start), 'DTEND:' + icsDate(e.end), 'SUMMARY:' + icsEsc(e.title), 'DESCRIPTION:' + icsEsc(e.desc), 'URL:' + e.url,
+    'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(e.title), 'END:VALARM', 'BEGIN:VALARM', 'TRIGGER:-PT3H', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(e.title), 'END:VALARM', 'END:VEVENT'));
+  lines.push('END:VCALENDAR');
+  download(lines.map(fold).join('\r\n'), name + '.ics', 'text/calendar;charset=utf-8');
+}
+const gcal = e => 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(e.title) + '&dates=' + icsDate(e.start) + '/' + icsDate(e.end) + '&details=' + encodeURIComponent(e.desc) + '&ctz=Asia/Riyadh';
+const olcal = e => 'https://outlook.live.com/calendar/0/deeplink/compose?subject=' + encodeURIComponent(e.title) + '&startdt=' + e.start.toISOString() + '&enddt=' + e.end.toISOString() + '&body=' + encodeURIComponent(e.desc);
+function download(text, name, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+function calMenu(x) {
+  const ev = eventsOf(x); if (!ev.length) return T.api.toast('لا توجد مواعيد لهذه المنافسة', 'err');
+  modal(`<h3>إضافة المواعيد إلى التقويم</h3><p class="tn-muted" style="margin-top:0">${esc(x.t)}</p>
+  <div class="tn-calopts">${ev.map(e => `<div class="tn-calrow"><div><b>${esc(e.title.split(':')[0])}</b><small>${fmtDT(e.end)}</small></div>
+    <a class="btn" href="${gcal(e)}" target="_blank" rel="noopener">Google</a><a class="btn" href="${olcal(e)}" target="_blank" rel="noopener">Outlook</a></div>`).join('')}</div>
+  <div class="tn-mact"><button class="btn pri" data-m="ics">${svg('dl')}تنزيل ملف التقويم (.ics)</button><button class="btn" data-m="close">إغلاق</button></div>`, box => {
+    box.querySelector('[data-m="ics"]').onclick = () => { icsFile(ev, 'منافسة-' + (x.r || x.ref)); T.api.toast('نُزّل ملف التقويم، افتحه لإضافته'); };
+  });
+}
+
+/* ---------- نافذة منبثقة خفيفة ---------- */
+function modal(html, init) {
+  closeModal();
+  const w = document.createElement('div'); w.className = 'tn-modal'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
+  w.innerHTML = `<div class="tn-modal-box" tabindex="-1">${html}</div>`;
+  w.addEventListener('click', e => { if (e.target === w || e.target.closest('[data-m="close"]')) closeModal(); });
+  document.body.appendChild(w); T.modal = w; T.modalFrom = document.activeElement;
+  const box = w.querySelector('.tn-modal-box'); init && init(box);
+  requestAnimationFrame(() => { w.classList.add('in'); (box.querySelector('select,input,textarea') || box).focus({preventScroll: true}); });
+  return box;
+}
+function closeModal() { if (!T.modal) return; T.modal.remove(); T.modal = null; try { T.modalFrom && T.modalFrom.focus({preventScroll: true}); } catch (e) {} }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && T.modal && !openMS) closeModal(); });
+
+/* ---------- المتابعة ---------- */
+function snapshotOf(t) { return {t: t.t, a: t.a, d: t.d || null, q: t.q || null, i: t.i || '', c: t.c || 0, ty: t.ty || '', ac: t.ac || '', rg: t.rg || []}; }
+function scopes() { // الجهات التي يمكن للمستخدم المتابعة لها
+  const a = T.api;
+  if (a.isAssoc) return [{key: 'self', label: a.me.org || 'جمعيتي', org: a.me.org || '', orgRef: a.me.orgRef || '', projectId: a.me.projectId || ''}];
+  return [{key: 'team', label: 'الفريق (كونتراكت)', org: '', orgRef: '', projectId: ''}, ...a.orgs.map(o => ({key: o.id, label: o.name + (o.projectName ? ' — ' + o.projectName : ''), org: o.name, orgRef: o.id, projectId: o.projectId}))];
+}
+function followModal(ref, trackId) {
+  const t = T.byRef.get(ref), tr = trackId ? myTracks().find(x => x.id === trackId) : null, snap = tr || (t && snapshotOf(t)) || {};
+  const name = (t && t.t) || (tr && tr.t) || ref;
+  const sc = scopes(), taken = new Set(tracksOf(ref).map(scopeKey));
+  const users = T.api.users || [];
+  const notes = (tr && tr.notes || []).slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const canDel = tr && (T.api.isPMO || tr.createdBy === me().id);
+  const box = modal(`<h3>${tr ? 'متابعة المنافسة' : 'متابعة منافسة جديدة'}</h3>
+  <p class="tn-muted" style="margin:0 0 10px">${esc(name)}<br><small>${esc(snap.a || '')} · آخر موعد ${fmtDT(ksa(snap.d))}</small></p>
+  <form class="tn-form" id="tn-ff">
+    ${tr ? `<div class="tn-fld"><label>الجهة المتابِعة</label><div class="tn-ro">${esc(trackName(tr))}</div></div>`
+      : sc.length > 1 ? `<div class="tn-fld"><label for="tn-scope">لمن هذه المتابعة؟</label><select id="tn-scope" required>${sc.map(s => `<option value="${esc(s.key)}"${taken.has(s.orgRef || (s.org ? 'o:' + s.org : 'team')) ? ' disabled' : ''}>${esc(s.label)}${taken.has(s.orgRef || (s.org ? 'o:' + s.org : 'team')) ? ' (متابَعة)' : ''}</option>`).join('')}</select></div>` : ''}
+    <div class="tn-fld"><label>الحالة</label><div class="tn-stpick">${Object.entries(ST).map(([k, [l, c]]) => `<label class="st-${c}"><input type="radio" name="st" value="${k}"${(tr ? tr.status : 'watch') === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
+    ${users.length ? `<div class="tn-fld"><label for="tn-who">المسؤول</label><select id="tn-who"><option value="">— بدون —</option>${users.map(u => `<option value="${esc(u.id)}"${tr && tr.assigneeId === u.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>` : ''}
+    <div class="tn-fld"><label for="tn-val">القيمة التقديرية للعرض (ر.س)</label><input id="tn-val" type="number" min="0" step="1" inputmode="numeric" value="${tr && tr.bid ? esc(tr.bid) : ''}" placeholder="اختياري"></div>
+    <div class="tn-fld"><label for="tn-note">${tr ? 'إضافة ملاحظة' : 'ملاحظة'}</label><textarea id="tn-note" rows="2" placeholder="مثال: تواصلنا مع الجهة، نحتاج شهادة تصنيف…"></textarea></div>
+    ${notes.length ? `<div class="tn-notes">${notes.map(x => `<div><b>${esc(x.byName || '')}</b> <small>${fmtDT(new Date(x.at))}</small><p>${esc(x.t)}</p></div>`).join('')}</div>` : ''}
+    <div class="tn-mact">
+      <button class="btn pri" type="submit">${tr ? 'حفظ' : 'بدء المتابعة'}</button>
+      ${tr && tr.status === 'won' && T.api.isPMO ? '<button class="btn" type="button" data-m="proj">إنشاء مشروع منها</button>' : ''}
+      <button class="btn" type="button" data-m="cal">${svg('cal')}للتقويم</button>
+      ${canDel ? '<button class="btn tn-danger" type="button" data-m="del">إلغاء المتابعة</button>' : ''}
+      <button class="btn" type="button" data-m="close">إغلاق</button>
+    </div>
+  </form>`);
+  box.querySelector('[data-m="cal"]').onclick = () => calMenu({...snap, r: ref});
+  const del = box.querySelector('[data-m="del"]');
+  if (del) del.onclick = async () => { if (!await T.api.confirm('إلغاء متابعة هذه المنافسة وحذف ملاحظاتها؟', 'إلغاء المتابعة')) return; await T.api.delTrack(tr.id); closeModal(); };
+  const pj = box.querySelector('[data-m="proj"]');
+  if (pj) pj.onclick = () => { closeModal(); T.api.newProject({name: snap.t, description: `منافسة اعتماد رقم ${ref} — ${snap.a || ''}\n${ETIMAD(snap.i)}`, budget: tr.bid || ''}); };
+  box.querySelector('#tn-ff').onsubmit = async e => {
+    e.preventDefault();
+    const status = box.querySelector('input[name="st"]:checked')?.value || 'watch';
+    const who = box.querySelector('#tn-who'), note = box.querySelector('#tn-note').value.trim(), bid = box.querySelector('#tn-val').value;
+    const noteObj = note ? [{t: note, by: me().id, byName: me().name || '', at: nowISO()}] : [];
+    let ok;
+    if (tr) {
+      const patch = {status, assigneeId: who ? who.value : (tr.assigneeId || ''), bid: bid ? +bid : null, notes: [...(tr.notes || []), ...noteObj], updatedAt: nowISO(), updatedBy: me().id};
+      if (t) Object.assign(patch, snapshotOf(t));
+      ok = await T.api.saveTrack(tr.id, patch, false, status !== tr.status ? `${ST[tr.status]?.[0]} ← ${ST[status][0]}` : '');
+    } else {
+      const s = sc.length > 1 ? sc.find(x => x.key === box.querySelector('#tn-scope').value) : sc[0];
+      const id = (s.orgRef || (s.org ? 'o' + s.org.replace(/[^\p{L}\p{N}]+/gu, '') : 'team')) + '__' + ref;
+      ok = await T.api.saveTrack(id, {ref, ...snapshotOf(t || snap), status, org: s.org, orgRef: s.orgRef, projectId: s.projectId, assigneeId: who ? who.value : '', bid: bid ? +bid : null,
+        notes: noteObj, access: T.api.accessFor(s), createdBy: me().id, createdByName: me().name || '', createdAt: nowISO(), updatedAt: nowISO()}, true);
+    }
+    if (ok) closeModal();
+  };
+}
+
+/* ---------- لوحة المتابعة ---------- */
+function boardHTML() {
+  const b = T.board, w = norm(b.q).split(/\s+/).filter(Boolean);
+  let l = myTracks().filter(x => (!b.org || scopeKey(x) === b.org) && (!b.who || x.assigneeId === b.who) && w.every(k => norm([x.t, x.a, x.ref, x.org].join(' ')).includes(k)));
+  const cols = ['watch', 'study', 'prep', 'submitted', 'won', 'lost', ...(b.skip ? ['skip'] : [])];
+  const orgs = [...new Map(myTracks().map(x => [scopeKey(x), trackName(x)])).entries()];
+  const users = T.api.users || [];
+  const won = myTracks().filter(x => x.status === 'won').length, lost = myTracks().filter(x => x.status === 'lost').length;
+  const head = `<div class="tn-bhead"><div class="tn-search sm">${svg('search')}<input id="tn-bq" type="search" placeholder="ابحث في المتابعات…" value="${esc(b.q)}"></div>
+    ${!T.api.isAssoc && orgs.length > 1 ? `<select id="tn-borg" class="tn-sel"><option value="">كل الجهات</option>${orgs.map(([k, v]) => `<option value="${esc(k)}"${b.org === k ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>` : ''}
+    ${users.length ? `<select id="tn-bwho" class="tn-sel"><option value="">كل المسؤولين</option>${users.map(u => `<option value="${esc(u.id)}"${b.who === u.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select>` : ''}
+    <label class="tn-chk"><input type="checkbox" id="tn-bskip"${b.skip ? ' checked' : ''}> إظهار المستبعدة</label>
+    <span class="tn-grow"></span>
+    ${won + lost ? `<span class="tn-winrate" title="نسبة الترسية من المنافسات التي ظهرت نتيجتها">نسبة الفوز ${Math.round(won * 100 / (won + lost))}% <small>(${won} من ${won + lost})</small></span>` : ''}
+    <button class="btn" data-tn="board-ics">${svg('cal')}مواعيد المتابعات (.ics)</button><button class="btn" data-tn="board-csv">${svg('dl')}تصدير</button></div>`;
+  if (!myTracks().length) return head + `<div class="tn-empty">${svg('star', 'big')}<p>لا توجد منافسات متابَعة بعد.</p><p class="tn-muted">اضغط «متابعة» على أي منافسة في تبويب المنافسات لتظهر هنا، مع حالتها ومسؤولها وملاحظات الفريق.</p><button class="btn pri" data-tn="tab" data-id="browse">تصفح المنافسات</button></div>`;
+  const colHTML = k => {
+    const its = l.filter(x => x.status === k).sort((a, c) => String(a.d || '9').localeCompare(String(c.d || '9')));
+    return `<section class="tn-col st-${ST[k][1]}" data-st="${k}"><h4><span class="dot"></span>${ST[k][0]}<small>${its.length}</small></h4><div class="tn-col-list">${its.map(x => {
+      const d = ksa(x.d), ms = left(d), last = (x.notes || []).slice(-1)[0];
+      return `<article class="tn-bcard" draggable="true" data-id="${esc(x.id)}" data-ref="${esc(x.ref)}" tabindex="0" role="button" aria-label="${esc(x.t)}">
+        <b>${esc(x.t)}</b><small>${esc(x.a || '')}</small>
+        <div class="tn-bmeta">${!T.api.isAssoc ? `<span class="tn-badge">${esc(trackName(x))}</span>` : ''}${x.assigneeId ? `<span class="tn-badge">${esc((users.find(u => u.id === x.assigneeId) || {}).name || '')}</span>` : ''}
+          ${ACTIVE_ST.includes(k) && d ? `<span class="tn-left ${urgency(ms)}" data-left="${+d}">${shortLeft(ms)}</span>` : ''}${x.bid ? `<span class="tn-badge">${money(x.bid)}</span>` : ''}</div>
+        ${last ? `<p class="tn-lastnote">${esc(last.t)}</p>` : ''}</article>`; }).join('') || '<div class="tn-col-empty">اسحب بطاقة إلى هنا</div>'}</div></section>`;
+  };
+  return head + `<div class="tn-board">${cols.map(colHTML).join('')}</div>`;
+}
+
+/* ---------- التحليلات ---------- */
+function bars(entries, total, cls = '') {
+  const max = Math.max(1, ...entries.map(e => e[1]));
+  return `<ul class="tn-bars ${cls}">${entries.map(([k, v, sub]) => `<li><span class="k" title="${esc(k)}">${esc(k)}</span><span class="bar"><i style="width:${(v * 100 / max).toFixed(1)}%"></i></span><span class="v">${n(v)}${sub ? `<small>${sub}</small>` : ''}</span></li>`).join('')}</ul>`;
+}
+function countBy(list, fn) { const m = new Map(); list.forEach(t => asList(fn(t)).filter(Boolean).forEach(v => m.set(v, (m.get(v) || 0) + 1))); return [...m.entries()].sort((a, b) => b[1] - a[1]); }
+function statsHTML() {
+  const now = Date.now(), open = T.all.filter(t => !t._d || t._d > now);
+  const scoped = base().filter(t => passFacets(t, null)), useScoped = scoped.length !== open.length;
+  const L = useScoped ? scoped : open;
+  const days = []; for (let i = 13; i >= 0; i--) { const d = new Date(now - i * DAY); days.push(d.toLocaleDateString('en-CA', {timeZone: 'Asia/Riyadh'})); }
+  const pubBy = new Map(days.map(d => [d, 0])); L.forEach(t => { const k = t.p && t.p.slice(0, 10); if (pubBy.has(k)) pubBy.set(k, pubBy.get(k) + 1); });
+  const dl = [['خلال 3 أيام', 0], ['4 – 7 أيام', 0], ['8 – 14 يوماً', 0], ['15 – 30 يوماً', 0], ['أكثر من 30 يوماً', 0]];
+  L.forEach(t => { const x = (t._d - now) / DAY; dl[x <= 3 ? 0 : x <= 7 ? 1 : x <= 14 ? 2 : x <= 30 ? 3 : 4][1]++; });
+  const booklet = L.reduce((s, t) => s + (t.c || 0), 0), freeN = L.filter(t => !t.c).length;
+  const tr = myTracks(), byS = Object.keys(ST).map(k => [ST[k][0], tr.filter(x => x.status === k).length]).filter(x => x[1]);
+  const won = tr.filter(x => x.status === 'won'), lost = tr.filter(x => x.status === 'lost');
+  const maxPub = Math.max(1, ...pubBy.values());
+  return `${useScoped ? `<div class="tn-note">التحليلات محسوبة على نتائج الفلاتر الحالية (${n(L.length)} منافسة). <button class="btn sm" data-tn="clear-all">إلغاء الفلاتر</button></div>` : ''}
+  <div class="tn-kgrid">
+    <div class="tn-k"><b>${n(L.length)}</b><span>منافسة مفتوحة</span></div>
+    <div class="tn-k"><b>${n(countBy(L, t => t.a).length)}</b><span>جهة حكومية تطرح</span></div>
+    <div class="tn-k"><b>${n(Math.round(booklet / Math.max(1, L.length - freeN)))}</b><span>متوسط قيمة الكراسة (ر.س)</span></div>
+    <div class="tn-k"><b>${n(freeN)}</b><span>كراسة مجانية</span></div>
+  </div>
+  <div class="tn-sgrid">
+    <section class="tn-panel"><h4>المنشور في آخر 14 يوماً</h4><div class="tn-spark">${[...pubBy.entries()].map(([d, v]) => `<div title="${d}: ${v}"><i style="height:${(v * 100 / maxPub).toFixed(0)}%"></i><small>${d.slice(8)}</small></div>`).join('')}</div></section>
+    <section class="tn-panel"><h4>المتبقي على آخر موعد</h4>${bars(dl, L.length, 'warm')}</section>
+    <section class="tn-panel"><h4>حسب المنطقة</h4>${bars(countBy(L, t => t.rg).slice(0, 13), L.length)}</section>
+    <section class="tn-panel"><h4>أكثر الأنشطة طرحاً</h4>${bars(countBy(L, t => t.ac).slice(0, 10), L.length)}</section>
+    <section class="tn-panel"><h4>أكثر الجهات طرحاً</h4>${bars(countBy(L, t => t.a).slice(0, 10), L.length)}</section>
+    <section class="tn-panel"><h4>حسب نوع المنافسة</h4>${bars(countBy(L, t => t.ty), L.length)}</section>
+    <section class="tn-panel"><h4>متابعاتنا حسب الحالة</h4>${byS.length ? bars(byS, tr.length, 'gold') + (won.length + lost.length ? `<p class="tn-muted" style="margin:8px 0 0">نسبة الفوز: <b>${Math.round(won.length * 100 / (won.length + lost.length))}%</b> · قيمة ما رُسي علينا: <b>${money(won.reduce((s, x) => s + (+x.bid || 0), 0))}</b></p>` : '') : '<p class="tn-muted">لا توجد متابعات بعد.</p>'}</section>
+    ${!T.api.isAssoc && tr.length ? `<section class="tn-panel"><h4>المتابعات حسب الجهة</h4>${bars(countBy(tr, trackName).slice(0, 12), tr.length, 'gold')}</section>` : ''}
+  </div>`;
+}
+
+/* ---------- نتائج الترسية ---------- */
+function awardsHTML() {
+  if (!T.awards) { loadAwards().then(() => { if (T.tab === 'awards') paintTab(); }); return '<div class="tn-empty">جارٍ تحميل نتائج الترسية…</div>'; }
+  const A = Object.entries(T.awards.awards || {}).map(([r, x]) => ({r, ...x}));
+  if (!A.length) return `<div class="tn-empty">${svg('trophy', 'big')}<p>لم تُجمع نتائج ترسية بعد.</p><p class="tn-muted">يجمعها التحديث التلقائي للمنافسات التي انتهى موعد تقديمها، وتظهر هنا تدريجياً بعد إعلانها في اعتماد.</p></div>`;
+  const s = T.aw, w = norm(s.q).split(/\s+/).filter(Boolean);
+  const mine = new Set(myTracks().map(x => x.ref));
+  const L = A.filter(x => (!s.ac || x.ac === s.ac) && (!s.rg || (x.rg || []).includes(s.rg)) && (!s.mine || mine.has(x.r)) && w.every(k => norm([x.t, x.a, x.r, ...(x.w || []).map(y => y[0]), ...(x.b || []).map(y => y[0])].join(' ')).includes(k)))
+    .sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')));
+  const wins = new Map(); L.forEach(x => (x.w || []).forEach(([nm, v]) => { const o = wins.get(nm) || [0, 0]; o[0]++; o[1] += +v || 0; wins.set(nm, o); }));
+  const top = [...wins.entries()].sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1]).slice(0, 10);
+  const bidders = L.filter(x => x.b && x.b.length), avgB = bidders.length ? (bidders.reduce((t, x) => t + x.b.length, 0) / bidders.length).toFixed(1) : '—';
+  const total = L.reduce((t, x) => t + (x.w || []).reduce((u, y) => u + (+y[1] || 0), 0), 0);
+  const acts = countBy(A, x => x.ac).map(x => x[0]), regs = countBy(A, x => x.rg).map(x => x[0]);
+  return `<div class="tn-bhead"><div class="tn-search sm">${svg('search')}<input id="tn-aq" type="search" placeholder="ابحث باسم المنافسة أو الجهة أو المورد…" value="${esc(s.q)}"></div>
+    <select id="tn-aac" class="tn-sel"><option value="">كل الأنشطة</option>${acts.map(a => `<option${s.ac === a ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>
+    <select id="tn-arg" class="tn-sel"><option value="">كل المناطق</option>${regs.map(a => `<option${s.rg === a ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>
+    ${mine.size ? `<label class="tn-chk"><input type="checkbox" id="tn-amine"${s.mine ? ' checked' : ''}> متابعاتنا فقط</label>` : ''}</div>
+  <div class="tn-kgrid"><div class="tn-k"><b>${n(L.length)}</b><span>منافسة أُعلنت ترسيتها</span></div><div class="tn-k"><b>${avgB}</b><span>متوسط عدد المتقدمين</span></div>
+    <div class="tn-k"><b>${n(Math.round(total))}</b><span>إجمالي قيم الترسية (ر.س)</span></div><div class="tn-k"><b>${n(wins.size)}</b><span>مورد فائز</span></div></div>
+  <div class="tn-sgrid aw">
+    <section class="tn-panel"><h4>${svg('trophy')} أكثر الموردين فوزاً${s.ac ? ' في ' + esc(s.ac) : ''}</h4>${top.length ? bars(top.map(([k, [c, v]]) => [k, c, money(v)]), L.length, 'gold') : '<p class="tn-muted">—</p>'}</section>
+    <section class="tn-panel tn-awlist"><h4>آخر النتائج</h4>${L.slice(0, s.shown).map(x => `<details class="tn-aw${mine.has(x.r) ? ' mine' : ''}"><summary><b>${esc(x.t)}</b><small>${esc(x.a || '')} · ${fmtD(ksa(x.d))}${mine.has(x.r) ? ' · <span class="tn-badge type">من متابعاتنا</span>' : ''}</small>
+      <span class="tn-awwin">${(x.w || []).map(y => `${esc(y[0])} <em>${money(y[1])}</em>`).join('، ') || '—'}</span></summary>
+      ${x.b && x.b.length ? `<table class="tn-tbl"><thead><tr><th>المورد المتقدم</th><th>العرض المالي</th><th>الفحص الفني</th></tr></thead><tbody>${x.b.map(y => `<tr${(x.w || []).some(z => z[0] === y[0]) ? ' class="win"' : ''}><td>${esc(y[0])}</td><td>${money(y[1])}</td><td>${esc(y[2] || '—')}</td></tr>`).join('')}</tbody></table>` : ''}
+      <a class="btn sm" href="${ETIMAD(x.i)}" target="_blank" rel="noopener">${svg('ext')}فتح في اعتماد</a></details>`).join('')}
+      ${L.length > s.shown ? '<button class="btn" data-tn="aw-more">عرض المزيد</button>' : ''}</section>
+  </div>`;
+}
+
+/* ---------- التنبيهات ---------- */
+function prefsHTML() {
+  const p = T.api.prefs || {}, f = p.filters || {}, email = me().email || '';
+  const opts = key => { const m = new Map(); T.all.forEach(t => FACETS.find(x => x.key === key).get(t).filter(Boolean).forEach(v => m.set(v, (m.get(v) || 0) + 1))); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+  const pick = (key, label) => `<div class="tn-fld"><label>${label}</label><div class="tn-pick" data-key="${key}">${opts(key).slice(0, 60).map(([v, c]) => `<label><input type="checkbox" value="${esc(v)}"${(f[key] || []).includes(v) ? ' checked' : ''}><span>${esc(v)} <small>${c}</small></span></label>`).join('')}</div></div>`;
+  return `<section class="tn-panel tn-prefs"><h4>${svg('bell')} تنبيهات البريد بالمنافسات المطابقة</h4>
+  <p class="tn-muted">رسالة يومية إلى <b dir="ltr">${esc(email)}</b> بالمنافسات الجديدة التي تطابق اهتماماتك، وتذكير قبل آخر موعد لكل منافسة تتابعها${T.api.isAssoc ? ' جمعيتك' : ''}.</p>
+  <form id="tn-pf" class="tn-form">
+    <label class="tn-switch"><input type="checkbox" id="tn-pon"${p.enabled ? ' checked' : ''}><span></span>تفعيل التنبيهات</label>
+    <div class="tn-pgrid">${pick('ac', 'الأنشطة')}${pick('rg', 'المناطق')}${pick('ty', 'نوع المنافسة')}</div>
+    <div class="tn-fld"><label for="tn-pkw">كلمات مفتاحية <small class="tn-muted">(افصل بينها بفاصلة، وتُطابق الاسم أو الغرض)</small></label><input id="tn-pkw" value="${esc((p.kw || []).join('، '))}" placeholder="مثال: تدريب، استشارات، فعاليات"></div>
+    <div class="tn-fld"><label for="tn-pmin">أقل مدة متبقية على آخر موعد</label><select id="tn-pmin">${[[0, 'بدون حد'], [3, '3 أيام'], [7, '7 أيام'], [14, '14 يوماً']].map(([v, l]) => `<option value="${v}"${(+p.minDays || 0) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+    <label class="tn-chk"><input type="checkbox" id="tn-prem"${p.remind !== false ? ' checked' : ''}> تذكيري قبل آخر موعد للمنافسات التي نتابعها (قبل 3 أيام وقبل يوم)</label>
+    <div class="tn-pmatch" id="tn-pmatch"></div>
+    <div class="tn-mact"><button class="btn pri" type="submit">حفظ التفضيلات</button>${p.lastSentAt ? `<span class="tn-muted">آخر رسالة: ${fmtDT(new Date(p.lastSentAt))}</span>` : ''}</div>
+  </form></section>`;
+}
+function prefsRead(box) {
+  const filters = {}; box.querySelectorAll('.tn-pick').forEach(g => { filters[g.dataset.key] = [...g.querySelectorAll('input:checked')].map(i => i.value); });
+  const kw = box.querySelector('#tn-pkw').value.split(/[,،\n]+/).map(s => s.trim()).filter(Boolean);
+  return {enabled: box.querySelector('#tn-pon').checked, filters, kw, minDays: +box.querySelector('#tn-pmin').value || 0, remind: box.querySelector('#tn-prem').checked};
+}
+function prefsMatch(p) {
+  const now = Date.now(), kw = (p.kw || []).map(norm), f = p.filters || {};
+  return T.all.filter(t => (!t._d || t._d - now > (p.minDays || 0) * DAY) && Object.entries(f).every(([k, vs]) => !vs.length || t._fv[k].some(v => vs.includes(v))) && (!kw.length || kw.some(k => t._hay.includes(k))));
+}
+function paintPrefsMatch() {
+  const box = T.root.querySelector('#tn-pf'); if (!box) return; const p = prefsRead(box), m = prefsMatch(p), el = box.querySelector('#tn-pmatch');
+  const any = Object.values(p.filters).some(v => v.length) || p.kw.length;
+  el.innerHTML = any ? `<b>${n(m.length)}</b> منافسة مفتوحة الآن تطابق هذه التفضيلات${m.length ? `، منها: ${m.slice(0, 3).map(t => `<span class="tn-badge">${esc(t.t.slice(0, 60))}</span>`).join(' ')}` : ''}` : '<span class="tn-muted">بلا فلاتر ستصلك كل المنافسات الجديدة يومياً. اختر أنشطة أو مناطق أو كلمات لتقليلها.</span>';
+}
+
+/* ---------- الهيكل والتبويبات ---------- */
+const TABS = [['browse', 'المنافسات'], ['board', 'متابعاتنا'], ['stats', 'التحليلات'], ['awards', 'نتائج الترسية'], ['alerts', 'التنبيهات']];
+function shellHTML() {
+  return `<div class="tn">
+  <header class="tn-hero"><div class="tn-hero-row"><div><h1>المنافسات الحكومية</h1><p id="tn-meta">منافسات منصة اعتماد المفتوحة، تُحدَّث تلقائياً مرتين يومياً</p></div></div>
+    <div class="tn-kpis">
+      <button class="tn-kpi" data-tn="kpi" data-id="all"><b id="tn-kAll">—</b><span>منافسة مفتوحة</span></button>
+      <button class="tn-kpi" data-tn="kpi" data-id="new"><b id="tn-kNew">—</b><span>نُشرت خلال 24 ساعة</span></button>
+      <button class="tn-kpi" data-tn="kpi" data-id="d3"><b id="tn-kSoon">—</b><span>تنتهي خلال 3 أيام</span></button>
+      <button class="tn-kpi gold" data-tn="kpi" data-id="board"><b id="tn-kTr">—</b><span>متابَعة حالياً</span></button>
+    </div></header>
+  <nav class="tn-tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" data-tn="tab" data-id="${k}" aria-selected="${T.tab === k}"${T.tab === k ? ' class="on"' : ''}>${l}${k === 'board' ? ' <span class="tn-cnt" id="tn-trn"></span>' : ''}</button>`).join('')}</nav>
+  <div id="tn-pane"></div></div>`;
+}
+function browseHTML() {
+  return `<section class="tn-tools" aria-label="البحث والتصفية">
+    <div class="tn-row1"><div class="tn-search">${svg('search')}<input id="tn-q" type="search" placeholder="ابحث بالاسم أو الرقم المرجعي أو الجهة أو الغرض…" aria-label="بحث" autocomplete="off" value="${esc(T.state.q)}"></div>
+      <select id="tn-sort" class="tn-sel" aria-label="الترتيب">${[['deadline', 'الأقرب انتهاءً'], ['newest', 'الأحدث نشراً'], ['latest', 'الأبعد انتهاءً'], ['price', 'الأعلى قيمة كراسة']].map(([v, l]) => `<option value="${v}"${T.state.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="tn-dds" id="tn-dds"></div>
+    <div class="tn-chips" role="group" aria-label="تصفية سريعة">
+      ${[['new', 'نُشرت خلال 24 ساعة'], ['d3', 'تنتهي خلال 3 أيام'], ['d7', 'خلال 7 أيام'], ['noDirect', 'بدون الشراء المباشر'], ['tracked', '★ المتابَعة']].map(([k, l]) => `<button class="tn-chip" data-tn="quick" data-id="${k}" aria-pressed="${T.state.quick.has(k)}">${l}</button>`).join('')}
+      <span class="tn-sep" id="tn-psep" hidden></span><span id="tn-pills" class="tn-chips" style="margin:0"></span><button class="tn-clear" data-tn="clear-all" id="tn-clear" hidden>مسح كل الفلاتر</button>
+    </div></section>
+  <div class="tn-bar"><div class="tn-count" id="tn-count" aria-live="polite"></div><div class="tn-bar-acts">
+    <button class="btn" data-tn="share">${svg('link')}نسخ رابط البحث</button><button class="btn" data-tn="export">${svg('dl')}تصدير النتائج (Excel)</button></div></div>
+  <div class="tn-list" id="tn-list">${T.failed ? '<div class="tn-empty">تعذّر تحميل المنافسات. تحقق من الاتصال ثم حدّث الصفحة.</div>' : '<div class="tn-skel"></div><div class="tn-skel"></div><div class="tn-skel"></div>'}</div>
+  <div class="tn-sentinel" id="tn-sent"></div>`;
+}
+function paintTab() {
+  const pane = T.root.querySelector('#tn-pane'); if (!pane) return;
+  T.root.querySelectorAll('.tn-tabs [data-id]').forEach(b => { const on = b.dataset.id === T.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  if (T.tab === 'browse') {
+    pane.innerHTML = browseHTML();
+    const dds = pane.querySelector('#tn-dds'); T.menus.forEach(m => dds.appendChild(m.el));
+    more.disconnect(); more.observe(pane.querySelector('#tn-sent'));
+    if (T.all.length) apply();
+  } else if (T.tab === 'board') pane.innerHTML = boardHTML();
+  else if (T.tab === 'stats') pane.innerHTML = T.all.length ? statsHTML() : '<div class="tn-empty">جارٍ التحميل…</div>';
+  else if (T.tab === 'awards') pane.innerHTML = awardsHTML();
+  else if (T.tab === 'alerts') { pane.innerHTML = T.all.length ? prefsHTML() : '<div class="tn-empty">جارٍ التحميل…</div>'; if (T.all.length) paintPrefsMatch(); }
+  kpis();
+}
+function paintAll() { if (!T.root) return; paintTab(); const m = T.root.querySelector('#tn-meta'); if (m && T.meta) m.textContent = `آخر تحديث: ${fmtDT(ksa(T.meta.updatedAt))} · المصدر: منصة اعتماد${T.meta.stats && T.meta.stats.blocked ? ' · ⚠️ التحديث الأخير توقف قبل اكتماله' : ''}`; }
+function buildMenus() { if (T.menus.length) return; T.menus = FACETS.map(f => new MultiSelect(f, T.state.sel[f.key], apply, facetCounts)); }
+function renderPills() {
+  const r = T.root; if (!r || !r.querySelector('#tn-pills')) return;
+  const p = []; for (const f of FACETS) for (const v of T.state.sel[f.key]) p.push(`<span class="tn-pill">${esc(v)}<button data-tn="pill" data-k="${f.key}" data-v="${esc(v)}" aria-label="إزالة ${esc(v)}">×</button></span>`);
+  r.querySelector('#tn-pills').innerHTML = p.join('');
+  r.querySelector('#tn-psep').hidden = !p.length; r.querySelector('#tn-clear').hidden = !(p.length || T.state.quick.size || T.state.q);
+  r.querySelectorAll('[data-tn="quick"]').forEach(b => b.setAttribute('aria-pressed', T.state.quick.has(b.dataset.id)));
+}
+function kpis() {
+  const r = T.root; if (!r) return; const now = Date.now(), open = T.all.filter(t => !t._d || t._d > now), set = (id, v) => { const e = r.querySelector('#' + id); if (e) e.textContent = v; };
+  if (T.all.length) { set('tn-kAll', n(open.length)); set('tn-kNew', n(open.filter(t => t._p && now - t._p < DAY).length)); set('tn-kSoon', n(open.filter(t => t._d && t._d - now < 3 * DAY).length)); }
+  const act = myTracks().filter(x => ACTIVE_ST.includes(x.status)).length; set('tn-kTr', n(act)); set('tn-trn', act ? n(act) : '');
+}
+function clearAll() { T.state.q = ''; T.state.quick.clear(); FACETS.forEach(f => T.state.sel[f.key].clear()); const q = T.root.querySelector('#tn-q'); if (q) q.value = ''; apply(); if (T.tab === 'stats') paintTab(); }
+/* حالة البحث في رابط الصفحة: #tenders?q=...&rg=... */
+function syncURL() {
+  const p = new URLSearchParams(), s = T.state;
+  if (s.q) p.set('q', s.q); if (s.sort !== 'deadline') p.set('sort', s.sort); if (s.quick.size) p.set('f', [...s.quick].join(','));
+  for (const f of FACETS) if (s.sel[f.key].size) p.set(f.key, [...s.sel[f.key]].join('|'));
+  const qs = p.toString(), h = '#tenders' + (qs ? '?' + qs : '');
+  if (location.hash.startsWith('#tenders') && location.hash !== h) history.replaceState(null, '', h);
+}
+function applyURL() {
+  const h = location.hash, i = h.indexOf('?'); if (!h.startsWith('#tenders') || i < 0) return;
+  const p = new URLSearchParams(h.slice(i + 1)), s = T.state;
+  s.q = p.get('q') || ''; s.sort = p.get('sort') || 'deadline'; s.quick = new Set((p.get('f') || '').split(',').filter(Boolean));
+  for (const f of FACETS) { s.sel[f.key].clear(); (p.get(f.key) || '').split('|').filter(Boolean).forEach(v => s.sel[f.key].add(v)); }
+  const q = T.root && T.root.querySelector('#tn-q'); if (q) q.value = s.q;
+}
+
+/* ---------- الأحداث ---------- */
+function bind(root) {
+  root.addEventListener('click', async e => {
+    const b = e.target.closest('[data-tn]'); if (!b) { const bc = e.target.closest('.tn-bcard'); if (bc) followModal(bc.dataset.ref, bc.dataset.id); return; }
+    const k = b.dataset.tn, ref = b.dataset.ref || b.closest('.tn-card')?.dataset.r;
+    if (k === 'tab') { T.tab = b.dataset.id; paintTab(); }
+    else if (k === 'kpi') { if (b.dataset.id === 'board') { T.tab = 'board'; paintTab(); return; } T.state.quick.clear(); if (b.dataset.id !== 'all') T.state.quick.add(b.dataset.id); T.tab = 'browse'; paintTab(); root.querySelector('.tn-tools')?.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+    else if (k === 'quick') { const s = T.state.quick, id = b.dataset.id; s.has(id) ? s.delete(id) : s.add(id); if (id === 'd3' && s.has('d3')) s.delete('d7'); if (id === 'd7' && s.has('d7')) s.delete('d3'); apply(); }
+    else if (k === 'pill') { T.state.sel[b.dataset.k].delete(b.dataset.v); apply(); }
+    else if (k === 'clear-all') clearAll();
+    else if (k === 'follow') followModal(ref);
+    else if (k === 'track') followModal(ref, b.dataset.id);
+    else if (k === 'cal') { const t = T.byRef.get(ref); if (t) calMenu(t); }
+    else if (k === 'copy') { try { await navigator.clipboard.writeText(ref); T.api.toast('نُسخ الرقم المرجعي'); } catch (er) { T.api.toast(ref); } }
+    else if (k === 'det') {
+      const c = b.closest('.tn-card'), box = c.querySelector('.tn-det'), open = box.hidden, t = T.byRef.get(c.dataset.r);
+      box.hidden = !open; b.setAttribute('aria-expanded', open); b.textContent = open ? 'إخفاء التفاصيل' : 'كل التفاصيل';
+      if (open && !box.dataset.done) { box.innerHTML = '<div class="tn-muted">جارٍ تحميل التفاصيل…</div>'; await loadDetails(); box.innerHTML = detailsHTML(t, (T.details || {})[t.r] || {}); box.dataset.done = 1; }
+    }
+    else if (k === 'share') { try { await navigator.clipboard.writeText(location.href); T.api.toast('نُسخ رابط البحث (يفتحه أعضاء المنصة فقط)'); } catch (er) { T.api.toast('انسخ الرابط من شريط العنوان'); } }
+    else if (k === 'export') exportCSV(T.view, 'منافسات-اعتماد');
+    else if (k === 'board-csv') exportTracks();
+    else if (k === 'board-ics') { const ev = myTracks().filter(x => ACTIVE_ST.includes(x.status)).flatMap(x => eventsOf({...x, r: x.ref})).filter(e => e.end > new Date()); if (!ev.length) return T.api.toast('لا توجد مواعيد قادمة في المتابعات', 'err'); icsFile(ev, 'مواعيد-المنافسات-المتابعة'); T.api.toast(`نُزّل ملف بـ ${ev.length} موعداً`); }
+    else if (k === 'aw-more') { T.aw.shown += 60; paintTab(); }
+  });
+  let qt;
+  root.addEventListener('input', e => {
+    const id = e.target.id;
+    if (id === 'tn-q') { clearTimeout(qt); qt = setTimeout(() => { T.state.q = e.target.value.trim(); apply(); }, 180); }
+    else if (id === 'tn-bq') { clearTimeout(qt); qt = setTimeout(() => { T.board.q = e.target.value; repaintKeepFocus('tn-bq'); }, 200); }
+    else if (id === 'tn-aq') { clearTimeout(qt); qt = setTimeout(() => { T.aw.q = e.target.value; T.aw.shown = 60; repaintKeepFocus('tn-aq'); }, 250); }
+    else if (e.target.closest('#tn-pf')) paintPrefsMatch();
+  });
+  root.addEventListener('change', e => {
+    const id = e.target.id;
+    if (id === 'tn-sort') { T.state.sort = e.target.value; apply(); }
+    else if (id === 'tn-borg') { T.board.org = e.target.value; paintTab(); }
+    else if (id === 'tn-bwho') { T.board.who = e.target.value; paintTab(); }
+    else if (id === 'tn-bskip') { T.board.skip = e.target.checked; paintTab(); }
+    else if (id === 'tn-aac') { T.aw.ac = e.target.value; T.aw.shown = 60; paintTab(); }
+    else if (id === 'tn-arg') { T.aw.rg = e.target.value; T.aw.shown = 60; paintTab(); }
+    else if (id === 'tn-amine') { T.aw.mine = e.target.checked; paintTab(); }
+    else if (e.target.closest('#tn-pf')) paintPrefsMatch();
+  });
+  root.addEventListener('submit', async e => {
+    if (e.target.id !== 'tn-pf') return; e.preventDefault();
+    const p = prefsRead(e.target);
+    await T.api.savePrefs({...p, email: me().email || '', name: me().name || '', role: T.api.role, org: me().org || '', updatedAt: nowISO()});
+  });
+  root.addEventListener('keydown', e => { const bc = e.target.closest('.tn-bcard'); if (bc && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); followModal(bc.dataset.ref, bc.dataset.id); } });
+  // السحب والإفلات بين أعمدة المتابعة
+  root.addEventListener('dragstart', e => { const c = e.target.closest('.tn-bcard'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; c.classList.add('drag'); });
+  root.addEventListener('dragend', e => { e.target.closest?.('.tn-bcard')?.classList.remove('drag'); root.querySelectorAll('.tn-col.over').forEach(c => c.classList.remove('over')); });
+  root.addEventListener('dragover', e => { const col = e.target.closest('.tn-col'); if (!col) return; e.preventDefault(); root.querySelectorAll('.tn-col.over').forEach(c => c !== col && c.classList.remove('over')); col.classList.add('over'); });
+  root.addEventListener('drop', async e => {
+    const col = e.target.closest('.tn-col'); if (!col) return; e.preventDefault(); col.classList.remove('over');
+    const id = e.dataTransfer.getData('text/plain'), tr = myTracks().find(x => x.id === id), st = col.dataset.st;
+    if (!tr || tr.status === st) return;
+    await T.api.saveTrack(id, {status: st, updatedAt: nowISO(), updatedBy: me().id}, false, `${ST[tr.status]?.[0]} ← ${ST[st][0]}`);
+  });
+}
+function repaintKeepFocus(id) { const el = T.root.querySelector('#' + id), pos = el ? el.selectionStart : null; paintTab(); const n2 = T.root.querySelector('#' + id); if (n2) { n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (e) {} } }
+function exportCSV(rows, name) {
+  const cols = [['الرقم المرجعي', 'r'], ['رقم المنافسة', 'n'], ['اسم المنافسة', 't'], ['الجهة', 'a'], ['الفرع', 'b'], ['النوع', 'ty'], ['النشاط', 'ac'], ['المنطقة', t => (t.rg || []).join(' | ')], ['المدينة', t => (t.ct || []).join(' | ')],
+    ['مجال التصنيف', 'cl'], ['تاريخ النشر', 'p'], ['آخر موعد للاستفسارات', 'q'], ['آخر موعد للعروض', 'd'], ['آخر موعد (هجري)', 'dh'], ['قيمة الكراسة', 'c'], ['مدة العقد', 'du'], ['طريقة تقديم العروض', 'sm'], ['الضمان الابتدائي', 'g'], ['الغرض', 'pu'],
+    ['المتابعة', t => tracksOf(t.r).map(x => (T.api.isAssoc ? '' : trackName(x) + ': ') + (ST[x.status]?.[0] || '')).join(' | ')], ['الرابط', t => ETIMAD(t.i)]];
+  csv(cols, rows, name); T.api.toast(`صُدّرت ${n(rows.length)} منافسة`);
+}
+function exportTracks() {
+  const users = T.api.users || [], uname = id => (users.find(u => u.id === id) || {}).name || '';
+  const cols = [['الرقم المرجعي', 'ref'], ['اسم المنافسة', 't'], ['الجهة الحكومية', 'a'], ['الجهة المتابِعة', x => trackName(x)], ['الحالة', x => ST[x.status]?.[0] || ''], ['المسؤول', x => uname(x.assigneeId)],
+    ['آخر موعد للعروض', 'd'], ['القيمة التقديرية', 'bid'], ['آخر ملاحظة', x => ((x.notes || []).slice(-1)[0] || {}).t || ''], ['أنشأها', 'createdByName'], ['الرابط', x => ETIMAD(x.i)]];
+  csv(cols, myTracks(), 'متابعات-المنافسات'); T.api.toast('صُدّرت المتابعات');
+}
+function csv(cols, rows, name) {
+  const cell = v => { v = String(v ?? '').replace('T', ' '); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  download('\ufeff' + [cols.map(c => c[0]).join(','), ...rows.map(t => cols.map(([, k]) => cell(typeof k === 'function' ? k(t) : t[k])).join(','))].join('\r\n'), `${name}-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8');
+}
+
+/* ---------- الواجهة العامة ---------- */
+window.TN = {
+  mount(host, api) {
+    const prevTracks = T.api && T.api.tracks, prevPrefs = T.api && T.api.prefs;
+    T.api = api;
+    if (!T.root) { const w = document.createElement('div'); w.innerHTML = shellHTML(); T.root = w.firstElementChild; bind(T.root); paintTab(); }
+    if (T.root.parentNode !== host) host.replaceChildren(T.root);
+    if (!T.all.length && !T.loading && !T.failed) loadIndex();
+    // تحديث ما يعتمد على المتابعات فقط عند تغيّرها، دون إعادة بناء القائمة
+    if (prevTracks !== api.tracks) {
+      if (T.tab === 'board' || T.tab === 'stats') paintTab();
+      else if (T.tab === 'browse') T.root.querySelectorAll('.tn-card').forEach(c => { const t = T.byRef.get(c.dataset.r); if (!t) return; const old = c.querySelector('.tn-tracks'), html = trackChips(t), f = c.querySelector('.tn-follow'), pt = primaryTrack(t.r);
+        if (old) old.outerHTML = html || ''; else if (html) c.querySelector('.tn-badges').insertAdjacentHTML('afterend', html);
+        if (f) { f.classList.toggle('on', !!pt); f.dataset.tn = pt ? 'track' : 'follow'; if (pt) f.dataset.id = pt.id; else delete f.dataset.id; f.innerHTML = svg('star') + (pt ? 'متابَعة · ' + esc(ST[pt.status]?.[0] || '') : 'متابعة'); } });
+      kpis();
+    }
+    if (prevPrefs !== api.prefs && T.tab === 'alerts' && !T.root.contains(document.activeElement)) paintTab();
+  },
+  setTab(k) { T.tab = k; if (T.root) paintTab(); },
+  ready: true
+};
+})();

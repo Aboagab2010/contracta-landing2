@@ -184,8 +184,11 @@
 .btn.sm{min-height:32px;padding:4px 10px;font-size:12.5px}
 
 /* التنبيهات */
-.tn-prefs{max-width:900px}
-.tn-pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tn-prefs{max-width:none;width:100%}
+.tn-pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch}
+.tn-pgrid>*{display:flex;flex-direction:column;min-width:0}
+.tn-pgrid .tn-pick{flex:1;height:240px}
+@media(max-width:900px){.tn-pgrid{grid-template-columns:1fr}.tn-pgrid .tn-pick{height:auto;max-height:240px}}
 .tn-pick{display:flex;flex-direction:column;gap:2px;max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px}
 .tn-pick label{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:4px 6px;border-radius:6px;cursor:pointer}
 .tn-pick label:hover{background:var(--soft)}

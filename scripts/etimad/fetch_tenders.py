@@ -249,27 +249,116 @@ def load_existing() -> dict:
     return {}
 
 
+# مفاتيح ملف الفهرس المختصرة (تقلل الحجم الذي تنزّله الصفحة)
+#  r الرقم المرجعي، n رقم المنافسة، t الاسم، a الجهة، b الفرع، ty النوع، ac النشاط،
+#  p تاريخ النشر، q آخر موعد للاستفسارات، d آخر موعد للعروض، dh نفسه بالهجري،
+#  o فتح العروض، c قيمة الكراسة، i معرّف اعتماد، f أول ظهور، rg المناطق، ct المدن،
+#  cl مجال التصنيف، du مدة العقد، sm طريقة تقديم العروض، g الضمان الابتدائي،
+#  pu الغرض (مختصر)، x هل للتفاصيل الكاملة ملف
+NON_CITY = {"داخل المملكة", "خارج المملكة"}
+REGIONS = [  # (كلمة البحث، الاسم المعروض)
+    ("الرياض", "منطقة الرياض"), ("مكة", "منطقة مكة المكرمة"), ("المدينة المنورة", "منطقة المدينة المنورة"),
+    ("القصيم", "منطقة القصيم"), ("الشرقية", "المنطقة الشرقية"), ("عسير", "منطقة عسير"),
+    ("تبوك", "منطقة تبوك"), ("حائل", "منطقة حائل"), ("الحدود الشمالية", "منطقة الحدود الشمالية"),
+    ("جازان", "منطقة جازان"), ("جيزان", "منطقة جازان"), ("نجران", "منطقة نجران"),
+    ("الباحة", "منطقة الباحة"), ("الجوف", "منطقة الجوف"),
+]
+
+
+def short_dt(s):
+    """2026-12-20T11:59:08.4302534 ← 2026-12-20T11:59"""
+    return s[:16] if s and not s.startswith("0001-") else None
+
+
+def clean_details(d: dict) -> dict:
+    out = {}
+    for k, v in (d or {}).items():
+        if k in SKIP_LABELS:
+            continue
+        if isinstance(v, list):
+            v = [clean(x) for x in v if clean(x)]
+        elif isinstance(v, str):
+            v = clean(v)
+        if v not in ("", []):
+            out[k] = v
+    return out
+
+
+def as_list(v):
+    return v if isinstance(v, list) else ([v] if v else [])
+
+
+def index_row(t: dict) -> dict:
+    d = t.get("details") or {}
+    place = [x for x in as_list(d.get("مكان التنفيذ")) if x not in NON_CITY]
+    region_items = [x for x in place if "منطقة" in x]
+    regions = []
+    for item in region_items:
+        for key, name in REGIONS:
+            if key in item and name not in regions:
+                regions.append(name)
+    cities = [x for x in place if "منطقة" not in x and "المملكة" not in x]
+    purpose = d.get("الغرض من المنافسة") or ""
+    if isinstance(purpose, list):
+        purpose = " ".join(purpose)
+    row = {
+        "r": t.get("referenceNumber"), "n": t.get("tenderNumber"), "t": clean(t.get("tenderName") or ""),
+        "a": t.get("agencyName"), "b": t.get("branchName") if t.get("branchName") != t.get("agencyName") else None,
+        "ty": t.get("tenderTypeName"), "ac": clean(t.get("tenderActivityName") or ""),
+        "p": short_dt(t.get("submitionDate")), "q": short_dt(t.get("lastEnqueriesDate")),
+        "d": short_dt(t.get("lastOfferPresentationDate")), "dh": t.get("lastOfferPresentationDateHijri"),
+        "o": short_dt(t.get("offersOpeningDate")), "c": t.get("condetionalBookletPrice") or 0,
+        "i": t.get("tenderIdString"), "f": (t.get("firstSeenAt") or "")[:16] or None,
+        "rg": regions, "ct": cities,
+        "cl": ", ".join(as_list(d.get("مجال التصنيف"))) or None,
+        "du": d.get("مدة العقد"), "sm": d.get("طريقة تقديم العروض"),
+        "g": d.get("مطلوب ضمان الإبتدائي"),
+        "pu": purpose[:280] if purpose and purpose != t.get("tenderName") else None,
+        "x": 1 if d else 0,
+    }
+    # حذف الحقول الفارغة لتصغير الملف
+    return {k: v for k, v in row.items() if v not in (None, "", [], 0) or k == "c"}
+
+
+def dump(path: Path, obj, pretty=False):
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    txt = json.dumps(obj, ensure_ascii=False, indent=1) if pretty else \
+        json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    tmp.write_text(txt, encoding="utf-8")
+    tmp.replace(path)
+
+
 def save(tenders: dict, stats: dict):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    for t in tenders.values():
+        if t.get("details"):
+            t["details"] = clean_details(t["details"])
     rows = sorted(tenders.values(), key=lambda t: t.get("lastOfferPresentationDate") or "")
-    payload = {
-        "updatedAt": datetime.now(KSA).isoformat(timespec="seconds"),
-        "source": BASE + "/Tender/AllTendersForVisitor",
-        "count": len(rows),
-        "stats": stats,
-        "tenders": rows,
-    }
-    tmp = JSON_PATH.with_suffix(".tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(JSON_PATH)
+    updated = datetime.now(KSA).isoformat(timespec="seconds")
 
+    # 1) الملف الكامل: حالة الجالب نفسه (لا تنزّله الصفحة)
+    dump(JSON_PATH, {"updatedAt": updated, "source": BASE + "/Tender/AllTendersForVisitor",
+                     "count": len(rows), "stats": stats, "tenders": rows})
+    # 2) الفهرس الخفيف: كل ما تحتاجه الصفحة للعرض والبحث والفلاتر
+    dump(DATA_DIR / "index.json", {"updatedAt": updated, "count": len(rows),
+                                   "stats": {k: stats.get(k) for k in ("blocked", "pendingDetails")},
+                                   "tenders": [index_row(t) for t in rows]})
+    # 3) التفاصيل الكاملة: تُحمَّل في الخلفية بعد ظهور الصفحة
+    dump(DATA_DIR / "details.json", {t["referenceNumber"]: t["details"] for t in rows if t.get("details")})
+
+    # 4) ملف Excel (CSV): الأعمدة الأساسية وحقول التفاصيل الشائعة فقط
     cols = ["referenceNumber", "tenderNumber", "tenderName", "agencyName", "branchName",
             "tenderTypeName", "tenderActivityName", "submitionDate",
             "lastEnqueriesDate", "lastOfferPresentationDate", "offersOpeningDate",
             "condetionalBookletPrice", "url"]
+    counts: dict = {}
+    for t in rows:
+        for k in (t.get("details") or {}):
+            counts[k] = counts.get(k, 0) + 1
+    with_details = max(1, sum(1 for t in rows if t.get("details")))
+    detail_keys = [k for k, c in sorted(counts.items(), key=lambda kv: -kv[1]) if c >= with_details * 0.05]
     with CSV_PATH.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
-        detail_keys = sorted({k for t in rows for k in (t.get("details") or {})})
         w.writerow(cols + detail_keys)
         for t in rows:
             d = t.get("details") or {}

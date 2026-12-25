@@ -3,37 +3,17 @@ on:
   push:
     branches: [probe-etimad]
 jobs:
-  probe:
+  rules:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
-      - run: pip install requests beautifulsoup4
-      - shell: python
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - working-directory: .rtest
         run: |
-          import requests, re, time, json
-          from bs4 import BeautifulSoup
-          s = requests.Session(); s.headers.update({"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 PMO-TendersSync/1.0", "Accept-Language": "ar,en;q=0.8", "Referer": "https://tenders.etimad.sa/Tender/AllTendersForVisitor"})
-          B = "https://tenders.etimad.sa"
-          def g(u, js=False, **kw):
-              time.sleep(2.5)
-              h = {"X-Requested-With": "XMLHttpRequest", "Accept": "application/json" if js else "text/html,*/*"}
-              return s.get(u, timeout=40, headers=h, **kw)
-          L = B + "/Tender/AllSupplierTendersForVisitorAsync"
-          for cat in (5, 4):
-              d = g(L, True, params={"PageSize": 12, "PageNumber": 1, "TenderCategory": cat}).json()
-              n = 0
-              for x in d["data"]:
-                  if str(x["referenceNumber"]).startswith("2000"): continue
-                  ids = x["tenderIdString"]
-                  print("TENDER", cat, x["referenceNumber"], x.get("tenderStatusId"), x.get("tenderStatusName"), x["tenderName"][:60])
-                  gh = g(B + "/Tender/GetAwardingTenderGroupsForVisitorViewComponent", params={"tenderIdStr": ids}).text
-                  print("GROUPS-HTML", re.sub(r"\s+", " ", gh)[:900])
-                  gids = re.findall(r'data-[a-z-]*id="?([0-9]+)', gh) or re.findall(r"groupId\D{0,5}([0-9]+)", gh)
-                  print("GIDS", gids[:5])
-                  for gid in (gids[:1] or ["0"]):
-                      rh = g(B + "/Tender/GetAwardingResultsForVisitorViewComponenet", params={"tenderIdStr": ids, "groupId": gid}).text
-                      soup = BeautifulSoup(rh, "html.parser")
-                      print("RESULT-TEXT", re.sub(r"\s+", " ", soup.get_text(" "))[:1200])
-                      print("RESULT-HTML", re.sub(r"\s+", " ", rh)[:1500])
-                  n += 1
-                  if n >= 3: break
+          npm init -y >/dev/null
+          npm i -q @firebase/rules-unit-testing@3 firebase@10 firebase-tools@13
+          npx firebase emulators:exec --only firestore --project pmo-db15c "node test.mjs" 2>&1 | grep -E "PASS|FAIL|PASSED|SOME|rror"

@@ -11,7 +11,7 @@ jobs:
       - shell: python
         run: |
           import requests, re, time, json
-          s = requests.Session(); s.headers["User-Agent"] = "Mozilla/5.0 PMO-TendersSync/1.0"
+          s = requests.Session(); s.headers.update({"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 PMO-TendersSync/1.0", "Accept-Language": "ar,en;q=0.8", "Referer": "https://tenders.etimad.sa/Tender/AllTendersForVisitor", "Accept": "text/html,*/*"})
           B = "https://tenders.etimad.sa"
           def g(u, **kw):
               time.sleep(2.5); r = s.get(u, timeout=40, **kw); return r
@@ -24,13 +24,13 @@ jobs:
                   if "lib" in js or "jquery" in js.lower(): continue
                   jr = g(B + js); print("JS", js, jr.status_code, len(jr.text))
                   pats |= set(re.findall(r"""['"](/[A-Za-z]+/[A-Za-z]+[^'"\s<>]{0,80})['"]""", jr.text))
-              for m in re.finditer(r"(?i)award|ترسية", html):
-                  print("CTX", u[-30:], html[max(0,m.start()-200):m.start()+200].replace("\n"," "))
-                  break
+              print("HEAD", html[:300].replace("\n"," "))
+              for m in re.finditer(r"(?i)componenet|component|award|ترسية|Async", html):
+                  print("CTX", html[max(0,m.start()-160):m.start()+120].replace("\n"," "))
           print("PATTERNS:"); [print(" ", p) for p in sorted(pats) if "/Tender/" in p or "Award" in p]
           # paging depth
           for ps, pn in [(24, 60), (24, 70), (24, 100), (100, 1), (100, 20)]:
-              r = g(B + "/Tender/AllSupplierTendersForVisitorAsync", params={"PageSize": ps, "PageNumber": pn}, headers={"X-Requested-With": "XMLHttpRequest"})
+              r = g(B + "/Tender/AllSupplierTendersForVisitorAsync", params={"PageSize": ps, "PageNumber": pn}, headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"})
               try:
                   d = r.json(); items = d.get("data") or []
                   print("LIST", ps, pn, r.status_code, len(items), d.get("totalCount"), items[-1]["submitionDate"] if items else d)

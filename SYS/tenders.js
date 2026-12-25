@@ -63,7 +63,7 @@ const PAGE = 30;
 
 /* ---------- تحميل البيانات ---------- */
 async function getJSON(name) {
-  const bases = [T.api.dataBase, 'tenders/data/'].filter(Boolean);
+  const bases = [T.api.dataBase].filter(Boolean);
   let last;
   for (const b of bases) {
     try { const r = await fetch(b + name, {cache: 'no-cache'}); if (r.ok) return await r.json(); last = new Error(r.status); } catch (e) { last = e; }

@@ -60,6 +60,7 @@ MAX_AWARDS = int(os.getenv("MAX_AWARDS", "250"))           # حد فحص نتا�
 AWARD_WINDOW_DAYS = int(os.getenv("AWARD_WINDOW_DAYS", "75"))  # نتابع المنافسة المنتهية بحثاً عن ترسيتها هذه المدة
 AWARD_KEEP_DAYS = int(os.getenv("AWARD_KEEP_DAYS", "180"))     # مدة الاحتفاظ بنتائج الترسية
 AWARD_RECHECK_DAYS = 3
+AWARD_SCAN_PAGES = int(os.getenv("AWARD_SCAN_PAGES", "15"))  # صفحات من قائمة اعتماد للمنافسات المنتهية والمرساة (الأحدث أولاً)
 AWARD_GROUPS_URL = BASE + "/Tender/GetAwardingTenderGroupsForVisitorViewComponent"
 AWARD_RESULTS_URL = BASE + "/Tender/GetAwardingResultsForVisitorViewComponenet"
 PAGE_SIZE = 24
@@ -557,6 +558,20 @@ def main() -> int:
         del awards[ref]
     if not stats["blocked"] and MAX_AWARDS > 0:
         try:
+            # إضافة أحدث المنافسات المنتهية والمرساة في اعتماد (الفئة 5)، لتشمل النتائج ما لم نرصده مفتوحاً
+            for page in range(1, AWARD_SCAN_PAGES + 1):
+                data = get(LIST_URL, want_json=True, params={"PageSize": PAGE_SIZE, "PageNumber": page, "TenderCategory": 5})
+                items = (data or {}).get("data") or []
+                if not items:
+                    break
+                for it in items:
+                    ref = it.get("referenceNumber")
+                    if ref and ref not in closed and ref not in awards and it.get("tenderIdString"):
+                        closed[ref] = {k: v for k, v in {
+                            "r": ref, "t": clean(it.get("tenderName") or ""), "a": it.get("agencyName"),
+                            "ac": clean(it.get("tenderActivityName") or ""), "ty": it.get("tenderTypeName"),
+                            "d": short_dt(it.get("lastOfferPresentationDate")), "c": it.get("condetionalBookletPrice") or 0,
+                            "i": it.get("tenderIdString")}.items() if v not in (None, "")}
             update_awards(closed, awards, now, stats)
         except Blocked as e:
             stats["blocked"] = True

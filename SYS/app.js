@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.19.2';
+const APP_VERSION = '1.20.0';
 const CHANGELOG = [
+  {v: '1.20.0', d: '2026-12-25', items: ['قسم «المنافسات» داخل المنصة لمدير المكتب ومديري المشاريع والمستشارين والجمعيات المستفيدة: منافسات اعتماد المفتوحة مع بحث وفلاتر متعددة الاختيار وعداد تنازلي حي', 'متابعة المنافسات كفريق: حالة لكل منافسة (نتابعها، ندرسها، نجهّز العرض، قدّمنا، رُسيت، لم تُرسَ) ومسؤول وملاحظات، ولوحة سحب وإفلات، وكل جمعية ترى متابعاتها فقط', 'تحليلات المنافسات ونتائج الترسية (الموردون الفائزون وقيم الترسية وعدد المتقدمين)', 'إضافة مواعيد المنافسات إلى Google وOutlook أو ملف تقويم، وتظهر مواعيد المنافسات المتابعة في تقويم المنصة', 'تنبيهات البريد اليومية بالمنافسات المطابقة لاهتمامات كل مستخدم وتذكير قبل آخر موعد', 'المنافسة التي تُرسى يمكن تحويلها إلى مشروع بضغطة (لمدير المكتب)']},
   {v: '1.19.2', d: '2026-12-25', items: ['تبويب الجمعيات المستفيدة: تصميم جديد لمسار التصفية (أيقونة لكل مرحلة ونسبة الانتقال بينها ونسبة تحقيق المستهدف)، وبطاقات المجالات بأيقوناتها وحصتها، وبطاقات القياس القبلي والبعدي مع مقدار التحسن']},
   {v: '1.19.1', d: '2026-12-25', items: ['واجهة المستشار تظهر بهوية (ثيم) المشروع: الشعار والألوان، وتتغير عند التبديل بين مشاريعه']},
   {v: '1.19.0', d: '2026-12-25', items: ['دور «مستشار»: واجهة خاصة فيها الجمعيات المستفيدة فقط لمشاريعه، يطلب التسليمات ويقبلها أو يعيدها بملاحظات، ويرفع المراجع ويدير القياسات', 'طلبات التسليم: إرفاق مستندات (نماذج وقوالب وأدلة) تصل للجمعيات مع الطلب، من نموذج الطلب أو من نافذة تفاصيل التسليم', 'اختبارات القياس بالدرجات: اختيار من متعدد ومقياس متدرج ونعم/لا وأسئلة نصية، تجيب عنها الجمعية من بوابتها، ويرصد المستشار الدرجات ويعتمدها مدير المشروع، ثم تظهر الدرجة والملاحظات للجمعية', 'المراجع العلمية للمراحل: ملفات وروابط يرفقها مدير المشروع أو المستشار لكل مرحلة، وتظهر للجمعيات في مكتبة التعلّم']},
@@ -114,9 +115,10 @@ const PARTNER_COLS = ['tasks', 'actions', 'requests', 'submissions'];
 const REQST = {open: 'مطلوب', submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
 const SUBST = {submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
 const AP_COLS = ['announcements', 'feedback', 'assocprog', 'certs', 'assessments', 'assessresp', 'stagerefs'];
-const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations', 'trash', 'activity', 'themes', 'mail', ...AP_COLS];
+const TN_COLS = ['tendertrack', 'tprefs'];
+const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations', 'trash', 'activity', 'themes', 'mail', ...AP_COLS, ...TN_COLS];
 const MTYPE = {team:'اجتماع الفريق', steering:'لجنة التوجيه', partner:'مع الجهة الشريكة', other:'أخرى'};
-const COLL = {themes:'ثيم', requests:'تسليم مطلوب', submissions:'تسليم', projects:'مشروع', tasks:'مهمة', risks:'خطر / قضية', actions:'إجراء', reports:'تقرير حالة', wps:'حزمة عمل', indicators:'مؤشر', events:'فعالية', orgs:'جمعية', deliverables:'تقرير مجدول', logframe:'الإطار المنطقي', meetings:'اجتماع', users:'مستخدم'};
+const COLL = {tendertrack:'متابعة منافسة', tprefs:'تفضيلات تنبيهات المنافسات', themes:'ثيم', requests:'تسليم مطلوب', submissions:'تسليم', projects:'مشروع', tasks:'مهمة', risks:'خطر / قضية', actions:'إجراء', reports:'تقرير حالة', wps:'حزمة عمل', indicators:'مؤشر', events:'فعالية', orgs:'جمعية', deliverables:'تقرير مجدول', logframe:'الإطار المنطقي', meetings:'اجتماع', users:'مستخدم'};
 const KEYL = {status:'الحالة', progress:'الإنجاز', title:'العنوان', name:'الاسم', dueDate:'الاستحقاق', startDate:'البداية', endDate:'النهاية', assigneeId:'المسؤول', ownerId:'المسؤول', managerId:'مدير المشروع', memberIds:'الفريق', stage:'المرحلة', note:'ملاحظات', notes:'ملاحظات', phaseId:'المرحلة', role:'الدور', achieved:'المحقق', target:'المستهدف', attended:'الحضور', invited:'المدعوون', attendees:'الحاضرون', date:'التاريخ', due:'موعد التسليم', mitigation:'خطة المعالجة', probability:'الاحتمال', impact:'الأثر', knowPre:'المعرفي القبلي', knowPost:'المعرفي البعدي', readyPre:'الجاهزية القبلي', readyPost:'الجاهزية البعدي', unitDone:'الوحدة', sessionDone:'الجلسة', offerSubmitted:'العرض', awarded:'الترسية', budget:'الميزانية', spent:'المصروف', phases:'المراحل', milestone:'معلم', weight:'الوزن', link:'الرابط', regOpen:'التسجيل العام', phone:'الجوال', coManagerIds: 'المديرون المشاركون', teamRoles: 'أدوار الفريق', tools: 'أدوات المشروع', calTool: 'تقويم المشروع', labels: 'أسماء التبويبات', links: 'روابط الملفات', foundationDone:'أتمت التأسيس', accountEmail:'بريد حساب الجمعية', invitedAt:'تاريخ الدعوة', attN:'فعاليات مدعوة إليها', attA:'فعاليات حضرتها', org:'الجهة', details:'التفاصيل', link:'الرابط', reviewNote:'ملاحظة المراجعة', field:'المجال', city:'المحافظة', contactName:'الممثل', email:'البريد', regNo:'رقم الترخيص', opportunity:'المنافسة', docsLink:'رابط المستندات', type:'النوع', presenter:'المقدم', source:'المصدر', code:'الرمز', description:'الوصف', sponsor:'الجهة الراعية', priority:'الأولوية'};
 const opts = o => Object.entries(o);
 
@@ -145,6 +147,7 @@ const visibleProjects = () => seesAll() ? S.data.projects : role() === 'pm' ? S.
 const visibleIds = () => new Set(visibleProjects().map(p => p.id));
 const isPartner = () => role() === 'partner' || role() === 'assoc';
 const isAssoc = () => role() === 'assoc';
+const canTenders = () => ['pmo', 'pm', 'assoc', 'consultant'].includes(role());
 const myOrg = () => (S.me && S.me.org || '').trim();
 const vis = col => { const ids = visibleIds(); const l = S.data[col].filter(x => ids.has(x.projectId)); if (!isPartner()) return l; if (PARTNER_COLS.includes(col)) return l.filter(x => x.org && x.org === myOrg()); if (col === 'orgs' && isAssoc()) return l.filter(x => x.id === S.me.orgRef); return []; };
 const assocNames = pid => new Set(S.data.orgs.filter(o => !pid || o.projectId === pid).map(o => o.name.trim()));
@@ -408,7 +411,7 @@ const FB = {
     if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc', 'consultant'].includes(r)) return;
     const listen = (col, q) => this.unsubs.push(F.onSnapshot(q, snap => {
       S.data[col] = snap.docs.map(d => ({id: d.id, ...d.data()})); S.loaded.add(col); scheduleRender();
-    }, e => { if (AP_COLS.includes(col)) { console.warn(col, e); S.loaded.add(col); } else toast(errMsg(e), 'err'); }));
+    }, e => { if (AP_COLS.includes(col) || TN_COLS.includes(col)) { console.warn(col, e); S.loaded.add(col); } else toast(errMsg(e), 'err'); }));
     if (r === 'assoc') {
       const one = (col, id) => this.unsubs.push(F.onSnapshot(F.doc(db, col, id), d => { S.data[col] = d.exists() ? [{id: d.id, ...d.data()}] : []; S.loaded.add(col); scheduleRender(); }, e => console.warn(col, e)));
       S.data.users = [S.me];
@@ -429,6 +432,8 @@ const FB = {
       if (S.me.projectId) ['assessments', 'stagerefs'].forEach(c => listen(c, F.query(F.collection(db, c), F.where('projectId', '==', S.me.projectId)))); else ['assessments', 'stagerefs'].forEach(c => S.loaded.add(c));
       CHILD.filter(c => !PARTNER_COLS.includes(c) && c !== 'orgs').forEach(c => S.loaded.add(c));
       if (myOrg()) PARTNER_COLS.forEach(c => listen(c, F.query(F.collection(db, c), F.where('org', '==', myOrg()))));
+      if (myOrg()) listen('tendertrack', F.query(F.collection(db, 'tendertrack'), F.where('org', '==', myOrg()))); else S.loaded.add('tendertrack');
+      one('tprefs', me);
       return;
     }
     listen('users', F.collection(db, 'users'));
@@ -446,6 +451,11 @@ const FB = {
       listen('trash', F.collection(db, 'trash'));
       listen('activity', F.query(F.collection(db, 'activity'), F.where('date', '>=', addDays(todayStr(), -31))));
     }
+    // المنافسات: مدير المكتب يرى كل المتابعات، ومدير المشروع والمستشار ما يخص مشاريعهما وما أُضيفا إليه
+    if (r === 'pmo') listen('tendertrack', F.collection(db, 'tendertrack'));
+    else if (r === 'pm' || r === 'consultant') listen('tendertrack', F.query(F.collection(db, 'tendertrack'), F.where('access', 'array-contains', me)));
+    else S.loaded.add('tendertrack');
+    if (canTenders()) this.unsubs.push(F.onSnapshot(F.doc(db, 'tprefs', me), d => { S.data.tprefs = d.exists() ? [{id: d.id, ...d.data()}] : []; S.loaded.add('tprefs'); scheduleRender(); }, e => { console.warn('tprefs', e); S.loaded.add('tprefs'); }));
     if (seesAll()) ['projects', ...CHILD, ...AP_COLS].forEach(c => listen(c, F.collection(db, c)));
     else if (r === 'pm') {
       // مدير المشروع: مشاريعه التي يديرها أو هو عضو فيها فقط
@@ -785,14 +795,15 @@ function heatMap(risks) {
 
 /* ---------- التوجيه والإطار ---------- */
 const NAV = [
-  ['dashboard', 'لوحة المؤشرات'], ['executive', 'الملخص التنفيذي'], ['calendar', 'التقويم'], ['projects', 'المشاريع'], ['tasks', 'المهام والمعالم'],
+  ['dashboard', 'لوحة المؤشرات'], ['executive', 'الملخص التنفيذي'], ['calendar', 'التقويم'], ['projects', 'المشاريع'], ['tenders', 'المنافسات', () => canTenders()], ['tasks', 'المهام والمعالم'],
   ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['alerts', 'التنبيهات'], ['reports', 'تقارير الحالة'], ['kb', 'البوابة المعرفية'], ['users', 'المستخدمون', () => isPMO()], ['themes', 'الثيمات', () => isPMO()], ['trash', 'سلة المحذوفات', () => isPMO()]
 ];
-const CNAV = [['cons', 'الجمعيات المستفيدة']];
-const PNAV = [['portal', 'بوابتي'], ['learn', 'مكتبة التعلّم', () => isAssoc()], ['ptasks', 'المهام المطلوبة'], ['deliveries', 'التسليمات'], ['calendar', 'التقويم'], ['kb', 'البوابة المعرفية']];
-Object.assign(NAVI, {cons: 'building', portal: 'grid', ptasks: 'tasks', deliveries: 'upload', kb: 'book', learn: 'medal'});
+const CNAV = [['cons', 'الجمعيات المستفيدة'], ['tenders', 'المنافسات']];
+const PNAV = [['portal', 'بوابتي'], ['tenders', 'المنافسات', () => isAssoc()], ['learn', 'مكتبة التعلّم', () => isAssoc()], ['ptasks', 'المهام المطلوبة'], ['deliveries', 'التسليمات'], ['calendar', 'التقويم'], ['kb', 'البوابة المعرفية']];
+Object.assign(NAVI, {tenders: 'megaphone', cons: 'building', portal: 'grid', ptasks: 'tasks', deliveries: 'upload', kb: 'book', learn: 'medal'});
 function route() {
-  const h = decodeURIComponent(location.hash.slice(1)) || (isPartner() ? 'portal' : 'dashboard');
+  const h0 = decodeURIComponent(location.hash.slice(1)) || (isPartner() ? 'portal' : 'dashboard'), h = h0.startsWith('tenders') ? 'tenders' : h0;
+  if (h === 'tenders' && canTenders()) return {v: 'tenders'};
   if (isPartner()) return {v: PNAV.some(n => n[0] === h) ? h : 'portal'};
   if (isCons()) return h.startsWith('org-') ? {v: 'org', id: h.slice(4)} : {v: 'cons'};
   if (h.startsWith('project-')) return {v: 'project', id: h.slice(8)};
@@ -805,7 +816,7 @@ const go = v => { if (location.hash.slice(1) !== v) location.hash = v; };
 
 function shell(r, content) {
   const nAlerts = isPartner() || isCons() ? 0 : alerts().filter(a => a.lv === 'high').length;
-  const cur = isCons() ? 'cons' : r.v === 'project' || r.v === 'org' ? 'projects' : r.v;
+  const cur = isCons() ? (r.v === 'tenders' ? 'tenders' : 'cons') : r.v === 'project' || r.v === 'org' ? 'projects' : r.v;
   const nRet = isPartner() ? vis('submissions').filter(x => x.status === 'returned').length : 0;
   const links = (isPartner() ? PNAV : isCons() ? CNAV : NAV).filter(n => !n[2] || n[2]()).map(([k, l]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(NAVI[k])}<span>${l}</span>${k === 'alerts' && nAlerts ? `<span class="cnt" aria-label="${nAlerts} تنبيهات عالية">${nAlerts}</span>` : ''}${k === 'deliveries' && nRet ? `<span class="cnt" aria-label="${nRet} تسليمات معادة">${nRet}</span>` : ''}</a>`).join('');
 
@@ -831,11 +842,12 @@ function render() {
   if (!S.me) { const ah = assocHash(); if (ah !== null) { app.innerHTML = assocLoginView(ah); alFx(app); return; } app.innerHTML = loginView(); return; }
   if (role() === 'disabled') { app.innerHTML = disabledView(); return; }
   if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc', 'consultant'].includes(role())) { app.innerHTML = pendingView(); return; }
-  const V = isCons() ? {cons: consView, org: () => orgView(r.id)} : isPartner() ? {portal: () => isAssoc() ? apHome() : portalView(), learn: () => isAssoc() ? apLearnView() : portalView(), ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView, kb: kbView} : {kb: kbView, dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView(), themes: () => isPMO() ? themesView() : dashboardView()};
+  const V = isCons() ? {cons: consView, org: () => orgView(r.id), tenders: tendersView} : isPartner() ? {tenders: tendersView, portal: () => isAssoc() ? apHome() : portalView(), learn: () => isAssoc() ? apLearnView() : portalView(), ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView, kb: kbView} : {tenders: tendersView, kb: kbView, dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView(), themes: () => isPMO() ? themesView() : dashboardView()};
   const key = r.v + (r.id || '') + (r.v === 'project' ? S.ui.ptab : '');
   S.ui.anim = key !== S.ui.lastKey; S.ui.lastKey = key;
   app.innerHTML = shell(r, (V[r.v] || (isPartner() ? portalView : dashboardView))());
   decorate(app);
+  if (r.v === 'tenders') tnMount();
   motionFx(app, r.v + (r.id || ''));
   if (isAssoc()) { if (S.ui.anim) apAnimate(app); apReveal(app); }
   fitBrand(app);
@@ -2947,13 +2959,14 @@ async function setTaskStatus(id, st) {
 }
 
 /* ---------- التقويم ---------- */
-const CALK = {task: ['المهام', 'tk'], event: ['الورش والفعاليات', 'ev'], report: ['التقارير', 'rp'], milestone: ['المعالم', 'ms'], action: ['الإجراءات', 'ac'], meeting: ['الاجتماعات', 'mt'], phase: ['بداية المراحل', 'ph']};
+const CALK = {tender: ['مواعيد المنافسات', 'tn'], task: ['المهام', 'tk'], event: ['الورش والفعاليات', 'ev'], report: ['التقارير', 'rp'], milestone: ['المعالم', 'ms'], action: ['الإجراءات', 'ac'], meeting: ['الاجتماعات', 'mt'], phase: ['بداية المراحل', 'ph']};
 function calItems(pid) {
   const ids = pid ? new Set([pid]) : visibleIds(), out = [];
   if (isPartner()) {
     vis('requests').filter(q => q.due && q.status !== 'accepted' && (!pid || q.projectId === pid)).forEach(q => out.push({d: q.due, k: 'report', t: 'تسليم: ' + q.title, sub: REQST[q.status || 'open'], href: 'deliveries', tab: '', id: q.id, pid: q.projectId}));
     vis('tasks').filter(t => t.dueDate && t.status !== 'done').forEach(t => out.push({d: t.dueDate, k: t.milestone ? 'milestone' : 'task', t: t.title, sub: TST[t.status], href: 'ptasks', tab: '', id: t.id, task: 1, pid: t.projectId}));
     vis('actions').filter(a => a.dueDate && a.status !== 'done').forEach(a => out.push({d: a.dueDate, k: 'action', t: a.title, sub: AST[a.status], href: 'ptasks', tab: '', id: a.id, pid: a.projectId}));
+    tenderCal(out, pid);
     return pid ? out.filter(x => x.pid === pid) : out;
   }
   S.data.tasks.filter(t => ids.has(t.projectId) && !t.milestone && t.dueDate).forEach(t => out.push({d: t.dueDate, k: 'task', t: t.title, sub: userName(t.assigneeId) + ' · ' + TST[t.status], href: 'project-' + t.projectId, tab: 'plan', done: t.status === 'done', id: t.id, task: 1, pid: t.projectId, ph: t.phaseId}));
@@ -2963,6 +2976,7 @@ function calItems(pid) {
   vis('requests').filter(q => !pid || q.projectId === pid).filter(q => q.due && q.status !== 'accepted').forEach(q => out.push({d: q.due, k: 'report', t: 'تسليم: ' + q.title, sub: q.org + ' · ' + REQST[q.status || 'open'], href: isPartner() ? 'deliveries' : 'project-' + q.projectId, tab: 'partners', id: q.id, pid: q.projectId}));
   S.data.actions.filter(a => ids.has(a.projectId) && a.dueDate && a.status !== 'done').forEach(a => out.push({d: a.dueDate, k: 'action', t: a.title, sub: userName(a.ownerId), href: 'project-' + a.projectId, tab: 'actions', id: a.id, pid: a.projectId}));
   S.data.meetings.filter(m => ids.has(m.projectId) && m.date).forEach(m => out.push({d: m.date, k: 'meeting', t: m.title, sub: MTYPE[m.type] || '', href: 'project-' + m.projectId, tab: 'meetings', id: m.id, pid: m.projectId}));
+  tenderCal(out, pid);
   visibleProjects().filter(p => ids.has(p.id)).forEach(p => (p.phases || []).forEach(ph => out.push({d: ph.start, k: 'phase', t: 'بداية: ' + ph.name, sub: p.name, href: 'project-' + p.id, tab: 'plan', id: 'ph:' + ph.id, pid: p.id, ph: ph.id})));
   return out;
 }
@@ -2982,7 +2996,7 @@ function calBody(pid) {
   }
   const monthItems = items.filter(x => x.d.startsWith(ym)).sort((a, b) => a.d.localeCompare(b.d));
   const nav = `<div class="tools"><button class="btn" data-act="cal-m" data-id="${prev}" aria-label="الشهر السابق">→</button><b style="min-width:9em;text-align:center;font-size:18px">${MONTHS[mo - 1]} ${y}</b><button class="btn" data-act="cal-m" data-id="${next}" aria-label="الشهر التالي">←</button><button class="btn" data-act="cal-m" data-id="${t0.slice(0, 7)}">اليوم</button></div>`;
-  const body = `<div class="calk">${Object.entries(CALK).map(([k, [l, c]]) => `<button class="ck-${c}${off[k] ? ' off' : ''}" data-act="cal-k" data-id="${k}" aria-pressed="${!off[k]}"><i></i>${l}</button>`).join('')}</div>
+  const body = `<div class="calk">${Object.entries(CALK).filter(([k]) => k !== 'tender' || canTenders()).map(([k, [l, c]]) => `<button class="ck-${c}${off[k] ? ' off' : ''}" data-act="cal-k" data-id="${k}" aria-pressed="${!off[k]}"><i></i>${l}</button>`).join('')}</div>
   <section class="panel cal"><div class="cgrid">${['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'].map(d => `<div class="chd">${d}</div>`).join('')}${cells}</div></section>
   <section class="panel" style="margin-top:16px"><h2>بنود ${MONTHS[mo - 1]} (${monthItems.length})</h2>${monthItems.length ? `<ul class="list">${monthItems.map(x => `<li><span class="dot k-${CALK[x.k][1]}"></span><div><a href="#${esc(x.href)}" data-act="cal-item" data-key="${esc(calKey(x))}"${P}>${esc(x.t)}</a><small>${fmtD(x.d)} · ${CALK[x.k][0]}${x.sub ? ' · ' + esc(x.sub) : ''}${!pid && x.pid && !isPartner() ? ' · ' + esc((proj(x.pid) || {}).code || (proj(x.pid) || {}).name || '') : ''}</small></div></li>`).join('')}</ul>` : empty('لا توجد بنود في هذا الشهر')}</section>`;
   return {nav, body};
@@ -3015,6 +3029,7 @@ function calDay(ds, pid, hi) {
 function calGo(key, pid) {
   const x = calItems(pid || undefined).find(i => calKey(i) === key); if (!x) return;
   closeModal();
+  if (x.k === 'tender') { S.ui.tnTab = 'board'; if (location.hash.startsWith('#tenders')) render(); else location.hash = 'tenders'; return; }
   if (x.task) S.ui.openTask = x.id;
   const rq = x.k === 'report' && x.id ? findIn('requests', x.id) : null;
   if (rq && !isPartner()) {
@@ -3077,6 +3092,58 @@ function maybeWelcome() {
     openModal(welcomeHtml(), null);
     const b = $('#modal-root [data-act="wl-close"]'); if (b) b.focus();
   })();
+}
+
+/* ---------- المنافسات: وحدة tenders.js تُحمَّل عند الطلب ---------- */
+const TN_DATA = CFG.tendersData || 'https://raw.githubusercontent.com/Aboagab2010/contracta-landing2/tenders-data/';
+const TN_ACTIVE = ['watch', 'study', 'prep', 'submitted'];
+let tnP = null, tnCache = {sig: '', arr: [], psig: '', pref: null};
+function loadTN() {
+  if (window.TN) return Promise.resolve();
+  if (!tnP) tnP = new Promise((res, rej) => {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'tenders.css?v=' + APP_VERSION; document.head.appendChild(l);
+    const sc = document.createElement('script'); sc.src = 'tenders.js?v=' + APP_VERSION; sc.onload = res; sc.onerror = () => { tnP = null; rej(new Error('tn')); }; document.head.appendChild(sc);
+  });
+  return tnP;
+}
+function tendersView() {
+  if (!window.TN) loadTN().then(() => { if (route().v === 'tenders') render(); }).catch(() => { const el = $('#tn-host'); if (el) el.innerHTML = empty('تعذّر تحميل وحدة المنافسات. تحقق من الاتصال وحدّث الصفحة.'); });
+  return `<div id="tn-host">${window.TN ? '' : '<div class="head"><div><h1>المنافسات الحكومية</h1><p>جارٍ التحميل…</p></div></div>'}</div>`;
+}
+function tnApi() {
+  const r = role(), staff = ['pmo', 'pm', 'consultant'].includes(r), tracks = S.data.tendertrack || [];
+  // نمرر نسخة جديدة من القائمة فقط عند تغيّر المتابعات، لتعيد الوحدة رسم ما يتأثر بها وحده
+  const sig = tracks.map(x => x.id + '|' + (x.updatedAt || '') + '|' + x.status + '|' + (x.notes || []).length).sort().join(',');
+  if (sig !== tnCache.sig) { tnCache.sig = sig; tnCache.arr = tracks.slice(); }
+  const pr = (S.data.tprefs || [])[0] || null, psig = pr ? JSON.stringify(pr) : '';
+  if (psig !== tnCache.psig) { tnCache.psig = psig; tnCache.pref = pr; }
+  const ids = visibleIds();
+  const orgs = staff ? S.data.orgs.filter(o => o.name && ids.has(o.projectId) && o.stage !== 'excluded').map(o => ({id: o.id, name: o.name, projectId: o.projectId, projectName: (proj(o.projectId) || {}).name || ''})).sort((a, b) => a.name.localeCompare(b.name, 'ar')) : [];
+  const users = staff ? S.data.users.filter(u => ['pmo', 'pm', 'consultant', 'member'].includes(u.role)).map(u => ({id: u.id, name: u.name || u.email || ''})).sort((a, b) => a.name.localeCompare(b.name, 'ar')) : [];
+  const teamIds = () => S.data.users.filter(u => ['pmo', 'pm', 'consultant'].includes(u.role)).map(u => u.id);
+  return {
+    me: {id: S.me.id, name: S.me.name || '', email: S.me.email || '', org: myOrg(), orgRef: S.me.orgRef || '', projectId: S.me.projectId || ''},
+    role: r, isPMO: isPMO(), isAssoc: isAssoc(), dataBase: TN_DATA, orgs, users, tracks: tnCache.arr, prefs: tnCache.pref,
+    accessFor: sc => { const p = sc.projectId && proj(sc.projectId); return [...new Set([...(p ? projAccess(p) : sc.org ? [] : teamIds()), S.me.id])]; },
+    saveTrack: (id, data, isNew, change) => run(() => isNew ? B().put('tendertrack', id, data) : B().update('tendertrack', id, data), isNew ? 'بدأت متابعة المنافسة' : change ? 'تغيّرت الحالة: ' + change : 'حُفظت المتابعة'),
+    delTrack: id => run(() => B().remove('tendertrack', id), 'أُلغيت المتابعة'),
+    savePrefs: obj => run(() => B().put('tprefs', S.me.id, {...obj, lastSentAt: (tnCache.pref || {}).lastSentAt || null}), obj.enabled ? 'حُفظت التفضيلات وستصلك التنبيهات يومياً' : 'حُفظت التفضيلات (التنبيهات متوقفة)'),
+    newProject: preset => saveProject(null, preset),
+    confirm: (t, ok) => confirmBox(t, ok), toast
+  };
+}
+function tnMount() {
+  const host = $('#tn-host'); if (!host || !window.TN) return;
+  window.TN.mount(host, tnApi());
+  if (S.ui.tnTab) { window.TN.setTab(S.ui.tnTab); S.ui.tnTab = ''; }
+}
+/* مواعيد المنافسات المتابعة في تقويم المنصة */
+function tenderCal(out, pid) {
+  if (!canTenders()) return;
+  (S.data.tendertrack || []).filter(x => TN_ACTIVE.includes(x.status) && x.d && (!pid || x.projectId === pid)).forEach(x => {
+    const d = localDate(x.d.length > 16 ? x.d : x.d + ':00+03:00');
+    out.push({d, k: 'tender', t: 'آخر موعد: ' + x.t, sub: (x.org || 'الفريق') + ' · ' + x.a, href: 'tenders', tab: 'board', id: x.id, pid: x.projectId || ''});
+  });
 }
 
 /* ---------- البوابة المعرفية: أرشيف ملفات Google Drive قابل للبحث ---------- */
@@ -4111,8 +4178,8 @@ function projectFields(p) {
   if (isPMO() || (p && role() === 'pm' && p.managerId === S.me.id)) f.splice(isPMO() ? 4 : 3, 0, {k: 'coManagerIds', label: 'مديرون مشاركون (بصلاحيات مدير المشروع كاملة)', type: 'multi', wide: true, options: userOpts(['pm', 'member']), hint: 'اختياري. يستطيعون إدارة المشروع كالمدير، ولا يغيّرون المدير أو المديرين المشاركين'});
   return f;
 }
-async function saveProject(p) {
-  const v = await formModal({title: p ? 'تعديل المشروع' : 'مشروع جديد', fields: projectFields(p), values: p || {status: 'active', phase: 'init', priority: 'medium', startDate: todayStr(), memberIds: []}});
+async function saveProject(p, preset) {
+  const v = await formModal({title: p ? 'تعديل المشروع' : 'مشروع جديد', fields: projectFields(p), values: p || {status: 'active', phase: 'init', priority: 'medium', startDate: todayStr(), memberIds: [], ...(preset || {})}});
   if (!v) return;
   const mgr = v.managerId || (p && p.managerId);
   if (v.coManagerIds) v.coManagerIds = [...new Set(v.coManagerIds)].filter(id => id && id !== mgr);

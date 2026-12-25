@@ -56,6 +56,12 @@ MAX_PAGES = int(os.getenv("MAX_PAGES", "1500"))
 MAX_DETAILS = int(os.getenv("MAX_DETAILS", "600"))
 DELAY = float(os.getenv("DELAY", "2.5"))
 REFRESH_DETAILS_DAYS = int(os.getenv("REFRESH_DETAILS_DAYS", "7"))
+MAX_AWARDS = int(os.getenv("MAX_AWARDS", "250"))           # حد فحص نتائج الترسية في التشغيل الواحد
+AWARD_WINDOW_DAYS = int(os.getenv("AWARD_WINDOW_DAYS", "75"))  # نتابع المنافسة المنتهية بحثاً عن ترسيتها هذه المدة
+AWARD_KEEP_DAYS = int(os.getenv("AWARD_KEEP_DAYS", "180"))     # مدة الاحتفاظ بنتائج الترسية
+AWARD_RECHECK_DAYS = 3
+AWARD_GROUPS_URL = BASE + "/Tender/GetAwardingTenderGroupsForVisitorViewComponent"
+AWARD_RESULTS_URL = BASE + "/Tender/GetAwardingResultsForVisitorViewComponenet"
 PAGE_SIZE = 24
 
 # الحقول التي نحتفظ بها من القائمة
@@ -366,6 +372,103 @@ def save(tenders: dict, stats: dict):
                        [" | ".join(v) if isinstance(v, list) else v for v in (d.get(k, "") for k in detail_keys)])
 
 
+def to_num(v):
+    try:
+        return float(re.sub(r"[^\d.]", "", v or "") or 0)
+    except ValueError:
+        return 0
+
+
+def parse_award_tables(html: str):
+    """يعيد (المتقدمون، الفائزون) من صفحة نتائج الترسية، أو None إن لم تُعلن بعد."""
+    soup = BeautifulSoup(html, "html.parser")
+    text = clean(soup.get_text(" "))
+    if "لم يتم اعلان نتائج الترسية" in text or "لم يتم إعلان نتائج الترسية" in text:
+        return None
+    bidders, winners = [], []
+    for h in soup.find_all(["h4", "h5"]):
+        title = clean(h.get_text(" "))
+        table = h.find_next("table")
+        if not table:
+            continue
+        rows = []
+        for tr in table.find_all("tr"):
+            cells = [clean(td.get_text(" ")) for td in tr.find_all("td")]
+            if cells and cells[0]:
+                rows.append(cells)
+        if "المتقدمين" in title:
+            bidders = [[r[0], to_num(r[1]) if len(r) > 1 else 0, r[2] if len(r) > 2 else ""] for r in rows]
+        elif "المرسى" in title or "الفائز" in title:
+            winners = [[r[0], to_num(r[2] if len(r) > 2 else (r[1] if len(r) > 1 else "0"))] for r in rows]
+    if not winners and not bidders:
+        return None
+    return bidders, winners
+
+
+def fetch_award(id_string: str):
+    """نتائج الترسية لكل مجموعات المنافسة، أو None إن لم تُعلن."""
+    groups_html = get(AWARD_GROUPS_URL, params={"tenderIdStr": id_string})
+    if not groups_html:
+        return None
+    gids = re.findall(r'data-id="(\d+)"', groups_html)[:5] or ["0"]
+    bidders, winners = [], []
+    for gid in gids:
+        html = get(AWARD_RESULTS_URL, params={"tenderIdStr": id_string, "groupId": gid})
+        res = parse_award_tables(html or "")
+        if res:
+            bidders += res[0]
+            winners += res[1]
+    if not winners:
+        return None
+    return {"b": bidders[:40], "w": winners[:20]}
+
+
+def closed_row(t: dict) -> dict:
+    r = index_row(t)
+    return {k: r.get(k) for k in ("r", "t", "a", "ac", "rg", "ty", "d", "c", "i") if r.get(k) not in (None, "", [])}
+
+
+def update_awards(closed: dict, awards: dict, now, stats) -> None:
+    """يفحص المنافسات المنتهية حديثاً بحثاً عن نتائج ترسيتها، بحد أقصى في كل تشغيل."""
+    due = []
+    for ref, row in closed.items():
+        if ref in awards:
+            continue
+        d = parse_dt(row.get("d"))
+        if not d or now - d < timedelta(days=2) or now - d > timedelta(days=AWARD_WINDOW_DAYS):
+            continue
+        last = parse_dt(row.get("k"))
+        if last and now - last < timedelta(days=AWARD_RECHECK_DAYS):
+            continue
+        due.append(row)
+    due.sort(key=lambda r: r.get("k") or "")  # ما لم يُفحص أبداً أولاً
+    found = 0
+    for i, row in enumerate(due[:MAX_AWARDS], 1):
+        try:
+            res = fetch_award(row["i"])
+        except Blocked:
+            raise
+        except Exception as e:
+            print(f"تعذّر فحص ترسية {row['r']}: {e}", file=sys.stderr)
+            res = None
+        row["k"] = now.isoformat(timespec="minutes")
+        if res:
+            awards[row["r"]] = {**{k: v for k, v in row.items() if k != "k"}, **res, "at": now.isoformat(timespec="minutes")}
+            found += 1
+        if i % 50 == 0:
+            print(f"الترسية: فُحصت {i}/{min(len(due), MAX_AWARDS)}، وُجدت {found}", flush=True)
+    stats["awardsChecked"] = min(len(due), MAX_AWARDS)
+    stats["awardsFound"] = found
+    stats["awardsPending"] = max(0, len(due) - MAX_AWARDS)
+
+
+def load_json(path: Path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
+    except ValueError:
+        return default
+
+
 def main() -> int:
     now = datetime.now(KSA)
     cutoff = now - timedelta(days=LOOKBACK_DAYS)
@@ -377,7 +480,7 @@ def main() -> int:
     try:
         for page in range(1, MAX_PAGES + 1):
             data = get(LIST_URL, want_json=True,
-                       params={"PageSize": PAGE_SIZE, "PageNumber": page})
+                       params={"PageSize": PAGE_SIZE, "PageNumber": page, "TenderCategory": 2})  # 2 = المنافسات المفتوحة في اعتماد
             items = (data or {}).get("data") or []
             stats["pages"] = page
             if not items:
@@ -440,6 +543,29 @@ def main() -> int:
                 print(f"التفاصيل: {i}/{min(len(queue), MAX_DETAILS)}", flush=True)
                 save(seen_open, stats)  # حفظ مرحلي
         stats["pendingDetails"] = max(0, len(queue) - MAX_DETAILS)
+
+    # 3) المنافسات المنتهية ونتائج ترسيتها
+    closed = load_json(DATA_DIR / "closed.json", {}).get("tenders", {})
+    aw_doc = load_json(DATA_DIR / "awards.json", {})
+    awards = aw_doc.get("awards", {})
+    for ref, t in existing.items():
+        if ref not in seen_open and ref not in closed and t.get("tenderIdString"):
+            closed[ref] = closed_row(t)
+    for ref in [r for r, row in closed.items() if (lambda d: not d or now - d > timedelta(days=AWARD_WINDOW_DAYS + 5))(parse_dt(row.get("d")))]:
+        del closed[ref]
+    for ref in [r for r, a in awards.items() if (lambda d: d and now - d > timedelta(days=AWARD_KEEP_DAYS))(parse_dt(a.get("d")))]:
+        del awards[ref]
+    if not stats["blocked"] and MAX_AWARDS > 0:
+        try:
+            update_awards(closed, awards, now, stats)
+        except Blocked as e:
+            stats["blocked"] = True
+            stats["error"] = str(e)
+            print(f"⚠️ توقف فحص الترسية: {e}", file=sys.stderr)
+    stats["closedTracked"] = len(closed)
+    stats["awards"] = len(awards)
+    dump(DATA_DIR / "closed.json", {"updatedAt": now.isoformat(timespec="seconds"), "tenders": closed})
+    dump(DATA_DIR / "awards.json", {"updatedAt": now.isoformat(timespec="seconds"), "count": len(awards), "awards": awards})
 
     save(seen_open, stats)
     print(json.dumps(stats, ensure_ascii=False))

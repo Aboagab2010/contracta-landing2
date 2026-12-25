@@ -276,5 +276,36 @@ service cloud.firestore {
       allow update: if (canManage(resource.data.projectId) && sameProject())
         || (isTeam(resource.data.projectId) && changedOnly(['status', 'link', 'notes', 'updatedAt', 'updatedBy']));
     }
+    // متابعة المنافسات: لكل جهة متابعاتها. الجمعية ترى ما يخص جمعيتها فقط،
+    // ومدير المشروع والمستشار يريان ما أُضيفا إليه (access)، ومدير المكتب يرى الكل
+    function tenderStatus(d) { return d.status in ['watch', 'study', 'prep', 'submitted', 'won', 'lost', 'skip']; }
+    function tenderShape(d) {
+      return d.ref is string && d.ref.size() > 0 && d.ref.size() < 40 && tenderStatus(d)
+        && d.org is string && d.access is list && d.access.size() < 200
+        && (!('notes' in d) || (d.notes is list && d.notes.size() < 300));
+    }
+    function tenderMine(d) { return role() == 'assoc' && d.org is string && d.org != '' && d.org == myOrg(); }
+    match /tendertrack/{id} {
+      allow read: if isPMO() || (role() in ['pm', 'consultant'] && request.auth.uid in resource.data.access) || tenderMine(resource.data);
+      allow create: if tenderShape(request.resource.data) && request.resource.data.createdBy == request.auth.uid && (
+        isPMO()
+        || (role() in ['pm', 'consultant'] && request.auth.uid in request.resource.data.access
+            && (request.resource.data.projectId == '' || canOrgs(request.resource.data.projectId)))
+        || (tenderMine(request.resource.data) && request.resource.data.projectId == profile().get('projectId', '')));
+      allow update: if tenderShape(request.resource.data)
+        && request.resource.data.ref == resource.data.ref && request.resource.data.org == resource.data.org
+        && request.resource.data.get('projectId', '') == resource.data.get('projectId', '')
+        && request.resource.data.access == resource.data.access
+        && (isPMO() || (role() in ['pm', 'consultant'] && request.auth.uid in resource.data.access) || tenderMine(resource.data));
+      allow delete: if isPMO() || (isActive() && resource.data.createdBy == request.auth.uid);
+    }
+
+    // تفضيلات تنبيهات المنافسات: يكتبها كل مستخدم لنفسه، ويقرؤها سكربت البريد بصلاحية مالك المشروع
+    match /tprefs/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isPMO();
+      allow write: if signedIn() && request.auth.uid == uid && role() in ['pmo', 'pm', 'assoc', 'consultant']
+        && request.resource.data.keys().hasOnly(['enabled', 'filters', 'kw', 'minDays', 'remind', 'email', 'name', 'role', 'org', 'updatedAt', 'lastSentAt'])
+        && request.resource.data.email is string && request.resource.data.email.lower() == request.auth.token.email.lower();
+    }
   }
 }

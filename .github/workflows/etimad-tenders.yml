@@ -2,16 +2,16 @@ name: تحديث منافسات اعتماد
 
 on:
   schedule:
-    # يومياً 05:41 صباحاً و 01:41 ظهراً بتوقيت الرياض (الأوقات هنا بتوقيت UTC)
-    - cron: "41 2,10 * * *"
+    # ثلاث مرات يومياً: 5:41 ص و1:41 م و7:41 م بتوقيت الرياض (الأوقات هنا بتوقيت UTC)
+    - cron: "41 2,10,16 * * *"
   workflow_dispatch:
     inputs:
-      lookback_days:
-        description: "كم يوماً للخلف (تاريخ النشر)"
-        default: "120"
       max_details:
         description: "حد جلب التفاصيل في هذا التشغيل"
         default: "600"
+      max_awards:
+        description: "حد فحص نتائج الترسية في هذا التشغيل"
+        default: "250"
 
 permissions:
   contents: write
@@ -19,6 +19,9 @@ permissions:
 concurrency:
   group: etimad-tenders
   cancel-in-progress: false
+
+env:
+  DATA_BRANCH: tenders-data
 
 jobs:
   sync:
@@ -34,23 +37,40 @@ jobs:
       - name: تثبيت المكتبات
         run: pip install requests beautifulsoup4
 
+      # البيانات في فرع مستقل يُستبدل في كل تحديث، فلا يكبر حجم المستودع مع الوقت
+      - name: جلب البيانات السابقة
+        run: |
+          mkdir -p data-branch
+          if git ls-remote --exit-code --heads origin "$DATA_BRANCH" >/dev/null; then
+            git fetch --depth=1 origin "$DATA_BRANCH"
+            git --work-tree=data-branch checkout FETCH_HEAD -- .
+            git reset -q
+          elif [ -d SYS/tenders/data ]; then
+            cp SYS/tenders/data/*.json data-branch/ 2>/dev/null || true
+          fi
+          ls -la data-branch
+
       - name: جلب المنافسات
         env:
-          LOOKBACK_DAYS: ${{ github.event.inputs.lookback_days || '120' }}
+          TENDERS_DATA_DIR: data-branch
           MAX_DETAILS: ${{ github.event.inputs.max_details || '600' }}
+          MAX_AWARDS: ${{ github.event.inputs.max_awards || '250' }}
           DELAY: "2.5"
         run: python scripts/etimad/fetch_tenders.py
 
-      - name: حفظ البيانات في المستودع
+      - name: نشر البيانات
         if: always()
         run: |
-          git config user.name  "tenders-bot"
+          cd data-branch
+          [ -f index.json ] || { echo "لا توجد بيانات للنشر"; exit 0; }
+          cat > README.md <<'EOF'
+          # بيانات منافسات اعتماد
+          يحدّثها تلقائياً سير العمل «تحديث منافسات اعتماد». هذا الفرع يُستبدل بالكامل في كل تحديث، فلا تعدّله يدوياً.
+          EOF
+          git init -q -b "$DATA_BRANCH"
+          git config user.name "tenders-bot"
           git config user.email "tenders-bot@users.noreply.github.com"
-          git add SYS/tenders/data || true
-          if git diff --cached --quiet; then
-            echo "لا تغييرات"
-          else
-            git commit -m "تحديث منافسات اعتماد $(TZ=Asia/Riyadh date '+%Y-%m-%d %H:%M')"
-            git pull --rebase --autostash
-            git push
-          fi
+          git add -A
+          git commit -qm "بيانات المنافسات $(TZ=Asia/Riyadh date '+%Y-%m-%d %H:%M')"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$DATA_BRANCH:$DATA_BRANCH"
+          echo "نُشرت البيانات: https://raw.githubusercontent.com/${{ github.repository }}/$DATA_BRANCH/index.json"

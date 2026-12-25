@@ -1528,3 +1528,5 @@ tr.dg-row:hover .dg-more{opacity:1}
 .sc-bar{height:10px;border-radius:6px;background:var(--soft2,#e8ecf2);overflow:hidden}
 .sc-bar i{display:block;height:100%;border-radius:6px;transform-origin:right;transition:transform 900ms var(--ease)}
 .sc-bar .pre{background:#8a94a6}.sc-bar .post{background:var(--side)}
+/* مواعيد المنافسات في التقويم */
+.ck-tn i,.k-tn{background:#0e7490}.list .dot.k-tn{border-radius:3px}.cd-item.k-tn .cd-bar{background:#0e7490}

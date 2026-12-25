@@ -14,6 +14,6 @@ jobs:
         with: {distribution: temurin, java-version: 21}
       - working-directory: .rtest
         run: |
-          npm init -y >/dev/null
+          echo "{\"name\":\"rtest\",\"type\":\"module\"}" > package.json
           npm i -q @firebase/rules-unit-testing@3 firebase@10 firebase-tools@13
           npx firebase emulators:exec --only firestore --project pmo-db15c "node test.mjs" 2>&1 | grep -E "PASS|FAIL|PASSED|SOME|rror"

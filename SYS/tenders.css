@@ -257,3 +257,14 @@
 .tn-mdet dl{grid-template-columns:minmax(120px,200px) 1fr}
 @keyframes tn-in{from{opacity:0;transform:translateY(-4px)}}
 @media(max-width:600px){.tn-mdet dl{grid-template-columns:1fr}}
+
+/* نتائج الترسية: شريط البحث والتصفية */
+.tn-awf{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.tn-awf .tn-search.sm{max-width:none}
+.tn-awf .tn-sel{max-width:none;width:100%}
+.tn-awf .tn-chk{padding:0 6px;white-space:nowrap}
+@media(max-width:900px){.tn-awf{grid-template-columns:1fr 1fr}.tn-awf .tn-search{grid-column:1/-1}.tn-awf .tn-chk{grid-column:1/-1;padding:2px}}
+@media(max-width:340px){.tn-awf{grid-template-columns:1fr}}
+.tn-tabs button{flex:none}
+@media(max-width:760px){.tn-tabs{scrollbar-width:none;-webkit-overflow-scrolling:touch}.tn-tabs::-webkit-scrollbar{display:none}.tn-tabs button{padding:8px 13px}}
+@media(max-width:760px){.tn-kgrid .tn-k b{font-size:20px}.tn-kgrid .tn-k{min-width:0}.tn-kgrid .tn-k span{font-size:12px}}

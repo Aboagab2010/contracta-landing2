@@ -1530,3 +1530,28 @@ tr.dg-row:hover .dg-more{opacity:1}
 .sc-bar .pre{background:#8a94a6}.sc-bar .post{background:var(--side)}
 /* مواعيد المنافسات في التقويم */
 .ck-tn i,.k-tn{background:#0e7490}.list .dot.k-tn{border-radius:3px}.cd-item.k-tn .cd-bar{background:#0e7490}
+
+/* الشريط العلوي: البحث ثم التنبيهات في أقصى اليسار */
+.tb-r{display:flex;align-items:center;gap:8px;min-width:0}
+.tb-bell{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap;transition:border-color var(--d-2) var(--ease),background-color var(--d-2) var(--ease),transform var(--d-1) var(--ease)}
+.tb-bell .ic{color:var(--side)}
+@media(hover:hover){.tb-bell:hover{border-color:var(--gold)}}
+.tb-bell:active{transform:scale(.97)}
+.tb-bell.on{background:var(--side);border-color:var(--side);color:#fff}.tb-bell.on .ic{color:#fff}
+.tb-bell:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tb-n{min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#d64545;color:#fff;font-size:12px;display:grid;place-items:center;font-variant-numeric:tabular-nums;animation:pop-in var(--d-2) var(--ease) both}
+@media(max-width:760px){.tb-r{width:100%}.tb-r .search{flex:1;min-width:0}.tb-bell span{display:none}.tb-bell{padding:8px 11px}}
+
+/* تبويبات الإعدادات */
+.set-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:16px;width:fit-content;max-width:100%}
+.set-tabs a{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:500;white-space:nowrap;transition:background-color var(--d-2) var(--ease),color var(--d-2) var(--ease)}
+.set-tabs a:hover{color:var(--ink);background:var(--soft)}
+.set-tabs a.on{background:var(--side);color:#fff}
+@media(max-width:760px){.set-tabs{width:100%;flex-wrap:nowrap;overflow-x:auto}}
+.tb-bell{flex:none}
+.topbar .tb-r .search{flex:0 1 auto}
+@media(max-width:760px){.topbar .tb-r .search{flex:1 1 auto}}
+.topbar>.tb-r{flex:0 0 auto}
+.topbar .tb-r .search{width:340px;min-width:0}
+@media(max-width:1180px){.topbar .tb-r .search{width:260px}}
+@media(max-width:760px){.topbar>.tb-r{flex:1 1 100%}.topbar .tb-r .search{width:auto;flex:1 1 auto}}

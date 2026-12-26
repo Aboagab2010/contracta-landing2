@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.20.3';
+const APP_VERSION = '1.21.0';
 const CHANGELOG = [
+  {v: '1.21.0', d: '2026-12-26', items: ['التنبيهات: زر في الشريط العلوي بجانب البحث مع عدد التنبيهات العالية', 'تبويب «الإعدادات» يجمع المستخدمين والثيمات وسلة المحذوفات', 'المنافسات: شريط البحث والتصفية في «نتائج الترسية» مرتب ومناسب للجوال']},
   {v: '1.20.3', d: '2026-12-25', items: ['حساب المستشار: اسم النظام في القائمة الجانبية «بوابة المستشار | Consultant Portal»']},
   {v: '1.20.2', d: '2026-12-25', items: ['نافذة متابعة المنافسة: زر «عرض التفاصيل» يعرض كامل بيانات المنافسة داخل النافذة، وزر لفتحها في منصة اعتماد']},
   {v: '1.20.1', d: '2026-12-25', items: ['المنافسات: صندوق تنبيهات البريد يمتد على العرض كاملاً، وقوائم الأنشطة والمناطق ونوع المنافسة بارتفاع متساوٍ']},
@@ -799,19 +800,25 @@ function heatMap(risks) {
 /* ---------- التوجيه والإطار ---------- */
 const NAV = [
   ['dashboard', 'لوحة المؤشرات'], ['executive', 'الملخص التنفيذي'], ['calendar', 'التقويم'], ['projects', 'المشاريع'], ['tenders', 'المنافسات', () => canTenders()], ['tasks', 'المهام والمعالم'],
-  ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['alerts', 'التنبيهات'], ['reports', 'تقارير الحالة'], ['kb', 'البوابة المعرفية'], ['users', 'المستخدمون', () => isPMO()], ['themes', 'الثيمات', () => isPMO()], ['trash', 'سلة المحذوفات', () => isPMO()]
+  ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['reports', 'تقارير الحالة'], ['kb', 'البوابة المعرفية'], ['settings', 'الإعدادات', () => isPMO()]
 ];
 const CNAV = [['cons', 'الجمعيات المستفيدة'], ['tenders', 'المنافسات']];
 const PNAV = [['portal', 'بوابتي'], ['tenders', 'المنافسات', () => isAssoc()], ['learn', 'مكتبة التعلّم', () => isAssoc()], ['ptasks', 'المهام المطلوبة'], ['deliveries', 'التسليمات'], ['calendar', 'التقويم'], ['kb', 'البوابة المعرفية']];
-Object.assign(NAVI, {tenders: 'megaphone', cons: 'building', portal: 'grid', ptasks: 'tasks', deliveries: 'upload', kb: 'book', learn: 'medal'});
+Object.assign(IC, {settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'});
+const SET_VIEWS = [['users', 'المستخدمون', 'users'], ['themes', 'الثيمات', 'palette'], ['trash', 'سلة المحذوفات', 'trash']];
+const setTabs = cur => `<nav class="set-tabs" aria-label="أقسام الإعدادات">${SET_VIEWS.map(([k, l, ic]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(ic, 'sm')}${l}</a>`).join('')}</nav>`;
+Object.assign(NAVI, {settings: 'settings', tenders: 'megaphone', cons: 'building', portal: 'grid', ptasks: 'tasks', deliveries: 'upload', kb: 'book', learn: 'medal'});
 function route() {
   const h0 = decodeURIComponent(location.hash.slice(1)) || (isPartner() ? 'portal' : 'dashboard'), h = h0.startsWith('tenders') ? 'tenders' : h0;
   if (h === 'tenders' && canTenders()) return {v: 'tenders'};
   if (isPartner()) return {v: PNAV.some(n => n[0] === h) ? h : 'portal'};
   if (isCons()) return h.startsWith('org-') ? {v: 'org', id: h.slice(4)} : {v: 'cons'};
+  if (h === 'settings') return {v: isPMO() ? 'users' : 'dashboard'};
   if (h.startsWith('project-')) return {v: 'project', id: h.slice(8)};
   if (h.startsWith('org-')) return {v: 'org', id: h.slice(4)};
   if (h.startsWith('register-')) return {v: 'register', id: h.slice(9)};
+  if (h === 'alerts') return {v: 'alerts'};
+  if (SET_VIEWS.some(v => v[0] === h)) return {v: isPMO() ? h : 'dashboard'};
   return {v: NAV.some(n => n[0] === h) ? h : 'dashboard'};
 }
 const assocHash = () => { const h = decodeURIComponent(location.hash.slice(1)); return h === 'assoc' ? '' : h.startsWith('assoc-') ? h.slice(6) : null; };
@@ -819,7 +826,7 @@ const go = v => { if (location.hash.slice(1) !== v) location.hash = v; };
 
 function shell(r, content) {
   const nAlerts = isPartner() || isCons() ? 0 : alerts().filter(a => a.lv === 'high').length;
-  const cur = isCons() ? (r.v === 'tenders' ? 'tenders' : 'cons') : r.v === 'project' || r.v === 'org' ? 'projects' : r.v;
+  const cur = isCons() ? (r.v === 'tenders' ? 'tenders' : 'cons') : r.v === 'project' || r.v === 'org' ? 'projects' : SET_VIEWS.some(v => v[0] === r.v) ? 'settings' : r.v;
   const nRet = isPartner() ? vis('submissions').filter(x => x.status === 'returned').length : 0;
   const links = (isPartner() ? PNAV : isCons() ? CNAV : NAV).filter(n => !n[2] || n[2]()).map(([k, l]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(NAVI[k])}<span>${l}</span>${k === 'alerts' && nAlerts ? `<span class="cnt" aria-label="${nAlerts} تنبيهات عالية">${nAlerts}</span>` : ''}${k === 'deliveries' && nRet ? `<span class="cnt" aria-label="${nRet} تسليمات معادة">${nRet}</span>` : ''}</a>`).join('');
 
@@ -827,7 +834,7 @@ function shell(r, content) {
   return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${sideLogo()}<div class="bname"><b>${isAssoc() ? 'بوابة الجمعية' : isPartner() ? 'بوابة الجهات الشريكة' : isCons() ? 'بوابة المستشار' : esc(CFG.appName || 'منصة إدارة المشاريع')}</b><small${isPartner() ? '' : ' class="en" dir="ltr"'}>${esc(isPartner() ? myOrg() : isCons() ? 'Consultant Portal' : CFG.appNameEn || CFG.orgName || '')}</small></div></div>
   <nav id="sidenav" aria-label="القائمة الرئيسية">${links}</nav>
   <div class="me"><div><b>${esc(S.me.name)}</b><small>${esc(S.me.position || ROLES[role()] || '')}${S.me.org ? ' · ' + esc(S.me.org) : ''}</small></div><button data-act="my-profile">ملفي</button><button data-act="logout">${S.mode === 'demo' ? 'تبديل المستخدم' : 'تسجيل الخروج'}</button>${isPMO() ? `<button class="ver" data-act="changelog" title="سجل التحديثات">الإصدار <span dir="ltr">v${APP_VERSION}</span></button>` : ''}</div></aside>
-  <main id="main" tabindex="-1"><div class="topbar noprint"><div class="clock" aria-label="التاريخ والوقت"><span class="ck-i">${icon('cal', 'sm')}<b class="ck-day"></b></span><span class="ck-g"></span><span class="ck-h"></span><span class="ck-t">${icon('clock', 'sm')}<span class="ck-hms" dir="ltr"></span><small class="ck-ap"></small></span></div><button class="search" data-act="palette" aria-keyshortcuts="Control+K">${icon('search')}<span>ابحث أو أضف بسرعة…</span><kbd>Ctrl K</kbd></button></div>${demo}<div class="view${S.ui.anim ? ' enter' : ''}">${content}</div></main></div>`;
+  <main id="main" tabindex="-1"><div class="topbar noprint"><div class="clock" aria-label="التاريخ والوقت"><span class="ck-i">${icon('cal', 'sm')}<b class="ck-day"></b></span><span class="ck-g"></span><span class="ck-h"></span><span class="ck-t">${icon('clock', 'sm')}<span class="ck-hms" dir="ltr"></span><small class="ck-ap"></small></span></div><div class="tb-r"><button class="search" data-act="palette" aria-keyshortcuts="Control+K">${icon('search')}<span>ابحث أو أضف بسرعة…</span><kbd>Ctrl K</kbd></button>${isPartner() || isCons() ? '' : `<a href="#alerts" class="tb-bell${r.v === 'alerts' ? ' on' : ''}"${r.v === 'alerts' ? ' aria-current="page"' : ''} aria-label="التنبيهات${nAlerts ? ': ' + nAlerts + ' عالية الأهمية' : ''}" title="التنبيهات">${icon('bell')}<span>التنبيهات</span>${nAlerts ? `<b class="tb-n">${nAlerts > 99 ? '99+' : nAlerts}</b>` : ''}</a>`}</div></div>${demo}<div class="view${S.ui.anim ? ' enter' : ''}">${content}</div></main></div>`;
 }
 
 const SKEL = `<div class="layout skel" aria-busy="true" aria-label="جارٍ التحميل"><aside class="side"><i class="sk" style="height:70px;background:#ffffff22"></i>${'<i class="sk" style="height:34px;background:#ffffff18"></i>'.repeat(7)}</aside><main><i class="sk" style="height:40px;width:40%"></i><div class="kpis" style="margin-top:20px">${'<i class="sk" style="height:96px"></i>'.repeat(5)}</div><i class="sk" style="height:300px"></i></main></div>`;
@@ -848,7 +855,8 @@ function render() {
   const V = isCons() ? {cons: consView, org: () => orgView(r.id), tenders: tendersView} : isPartner() ? {tenders: tendersView, portal: () => isAssoc() ? apHome() : portalView(), learn: () => isAssoc() ? apLearnView() : portalView(), ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView, kb: kbView} : {tenders: tendersView, kb: kbView, dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView(), themes: () => isPMO() ? themesView() : dashboardView()};
   const key = r.v + (r.id || '') + (r.v === 'project' ? S.ui.ptab : '');
   S.ui.anim = key !== S.ui.lastKey; S.ui.lastKey = key;
-  app.innerHTML = shell(r, (V[r.v] || (isPartner() ? portalView : dashboardView))());
+  const body = (V[r.v] || (isPartner() ? portalView : dashboardView))();
+  app.innerHTML = shell(r, isPMO() && SET_VIEWS.some(v => v[0] === r.v) ? setTabs(r.v) + body : body);
   decorate(app);
   if (r.v === 'tenders') tnMount();
   motionFx(app, r.v + (r.id || ''));

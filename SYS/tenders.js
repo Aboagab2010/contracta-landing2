@@ -448,7 +448,7 @@ function awardsHTML() {
   const bidders = L.filter(x => x.b && x.b.length), avgB = bidders.length ? (bidders.reduce((t, x) => t + x.b.length, 0) / bidders.length).toFixed(1) : '—';
   const total = L.reduce((t, x) => t + (x.w || []).reduce((u, y) => u + (+y[1] || 0), 0), 0);
   const acts = countBy(A, x => x.ac).map(x => x[0]), regs = countBy(A, x => x.rg).map(x => x[0]);
-  return `<div class="tn-bhead"><div class="tn-search sm">${svg('search')}<input id="tn-aq" type="search" placeholder="ابحث باسم المنافسة أو الجهة أو المورد…" value="${esc(s.q)}"></div>
+  return `<div class="tn-bhead tn-awf"><div class="tn-search sm">${svg('search')}<input id="tn-aq" type="search" placeholder="ابحث باسم المنافسة أو الجهة أو المورد…" value="${esc(s.q)}"></div>
     <select id="tn-aac" class="tn-sel"><option value="">كل الأنشطة</option>${acts.map(a => `<option${s.ac === a ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>
     <select id="tn-arg" class="tn-sel"><option value="">كل المناطق</option>${regs.map(a => `<option${s.rg === a ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>
     ${mine.size ? `<label class="tn-chk"><input type="checkbox" id="tn-amine"${s.mine ? ' checked' : ''}> متابعاتنا فقط</label>` : ''}</div>

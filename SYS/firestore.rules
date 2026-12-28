@@ -328,7 +328,9 @@ service cloud.firestore {
     match /tprefs/{uid} {
       allow read: if (signedIn() && request.auth.uid == uid) || isPMO();
       allow write: if signedIn() && request.auth.uid == uid && role() in ['pmo', 'pm', 'assoc', 'consultant']
-        && request.resource.data.keys().hasOnly(['enabled', 'filters', 'kw', 'minDays', 'remind', 'email', 'name', 'role', 'org', 'updatedAt', 'lastSentAt'])
+        && request.resource.data.keys().hasOnly(['enabled', 'filters', 'kw', 'minDays', 'remind', 'email', 'name', 'role', 'org', 'updatedAt', 'lastSentAt',
+          'freq', 'hour', 'wday', 'inApp', 'awards', 'valMin', 'valMax', 'testAt', 'log', 'lastDigest', 'awSeen'])
+        && (!('freq' in request.resource.data) || request.resource.data.freq in ['instant', 'daily', 'weekly'])
         && request.resource.data.email is string && request.resource.data.email.lower() == request.auth.token.email.lower();
     }
   }

@@ -38,6 +38,7 @@ const shortLeft = ms => { if (ms == null) return '—'; if (ms <= 0) return 'ا�
 const urgency = ms => ms == null ? '' : ms <= 0 ? 'over' : ms < 2 * DAY ? 'urgent' : ms < 7 * DAY ? 'soon' : '';
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
 const ico = {
+  send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>', chat: '<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.9-.9L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/>', mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>', filter: '<path d="M22 3H2l8 9.5V19l4 2v-8.5z"/>', clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
@@ -70,17 +71,23 @@ async function getJSON(name) {
   }
   throw last || new Error('load');
 }
-function loadIndex() {
-  if (T.all.length || T.loading) return;
-  T.loading = true; T.failed = false;
-  getJSON('index.json').then(d => {
+let idxP = null;
+function fetchIndex() {
+  return idxP ||= getJSON('index.json').then(d => {
     T.meta = d; T.all = (d.tenders || []).map(t => {
       t._d = ksa(t.d); t._p = ksa(t.p);
       t._fv = Object.fromEntries(FACETS.map(f => [f.key, f.get(t).filter(Boolean)]));
       t._hay = norm([t.t, t.r, t.n, t.a, t.b, t.ac, t.pu, t.cl, ...(t.rg || []), ...(t.ct || [])].join(' '));
       T.byRef.set(t.r, t); return t;
     });
-    T.loading = false; buildMenus(); applyURL(); apply(); paintAll();
+    return T.all;
+  }).catch(e => { idxP = null; throw e; });
+}
+function loadIndex() {
+  if ((T.all.length && T.built) || T.loading) return;
+  T.loading = true; T.failed = false;
+  fetchIndex().then(() => {
+    T.loading = false; T.built = true; buildMenus(); applyURL(); apply(); paintAll();
     (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => loadDetails());
   }).catch(() => { T.loading = false; T.failed = true; paintAll(); });
 }
@@ -465,35 +472,111 @@ function awardsHTML() {
 }
 
 /* ---------- التنبيهات ---------- */
+const FREQ = [['instant', 'فوري', 'مع كل تحديث للبيانات (3 مرات يومياً تقريباً)'], ['daily', 'يومي', 'ملخص واحد كل يوم في الوقت الذي تختاره'], ['weekly', 'أسبوعي', 'ملخص واحد كل أسبوع في اليوم والوقت المختارين']];
+const WDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const hourLbl = h => { h = +h; const ap = h < 12 ? 'صباحاً' : 'مساءً', hh = h % 12 || 12; return `${hh}:00 ${ap}`; };
+const seenKey = () => 'pmo-tn-seen-' + (me() || {}).id;
+const appSeen = () => { try { return +localStorage.getItem(seenKey()) || 0; } catch (e) { return 0; } };
 function prefsHTML() {
-  const p = T.api.prefs || {}, f = p.filters || {}, email = me().email || '';
+  const p = T.api.prefs || {}, f = p.filters || {}, email = me().email || '', freq = p.freq || 'daily', hour = p.hour == null ? 7 : +p.hour;
   const opts = key => { const m = new Map(); T.all.forEach(t => FACETS.find(x => x.key === key).get(t).filter(Boolean).forEach(v => m.set(v, (m.get(v) || 0) + 1))); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
-  const pick = (key, label) => `<div class="tn-fld"><label>${label}</label><div class="tn-pick" data-key="${key}">${opts(key).slice(0, 60).map(([v, c]) => `<label><input type="checkbox" value="${esc(v)}"${(f[key] || []).includes(v) ? ' checked' : ''}><span>${esc(v)} <small>${c}</small></span></label>`).join('')}</div></div>`;
-  return `<section class="tn-panel tn-prefs"><h4>${svg('bell')} تنبيهات البريد بالمنافسات المطابقة</h4>
-  <p class="tn-muted">رسالة يومية إلى <b dir="ltr">${esc(email)}</b> بالمنافسات الجديدة التي تطابق اهتماماتك، وتذكير قبل آخر موعد لكل منافسة تتابعها${T.api.isAssoc ? ' جمعيتك' : ''}.</p>
-  <form id="tn-pf" class="tn-form">
-    <label class="tn-switch"><input type="checkbox" id="tn-pon"${p.enabled ? ' checked' : ''}><span></span>تفعيل التنبيهات</label>
-    <div class="tn-pgrid">${pick('ac', 'الأنشطة')}${pick('rg', 'المناطق')}${pick('ty', 'نوع المنافسة')}</div>
-    <div class="tn-fld"><label for="tn-pkw">كلمات مفتاحية <small class="tn-muted">(افصل بينها بفاصلة، وتُطابق الاسم أو الغرض)</small></label><input id="tn-pkw" value="${esc((p.kw || []).join('، '))}" placeholder="مثال: تدريب، استشارات، فعاليات"></div>
-    <div class="tn-fld"><label for="tn-pmin">أقل مدة متبقية على آخر موعد</label><select id="tn-pmin">${[[0, 'بدون حد'], [3, '3 أيام'], [7, '7 أيام'], [14, '14 يوماً']].map(([v, l]) => `<option value="${v}"${(+p.minDays || 0) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
-    <label class="tn-chk"><input type="checkbox" id="tn-prem"${p.remind !== false ? ' checked' : ''}> تذكيري قبل آخر موعد للمنافسات التي نتابعها (قبل 3 أيام وقبل يوم)</label>
-    <div class="tn-pmatch" id="tn-pmatch"></div>
-    <div class="tn-mact"><button class="btn pri" type="submit">حفظ التفضيلات</button>${p.lastSentAt ? `<span class="tn-muted">آخر رسالة: ${fmtDT(new Date(p.lastSentAt))}</span>` : ''}</div>
-  </form></section>`;
+  const pick = (key, label, lim = 60, search) => { const sel = f[key] || [], all = opts(key), list = [...all.filter(([v]) => sel.includes(v)), ...all.filter(([v]) => !sel.includes(v))].slice(0, lim); return `<div class="tn-fld"><label>${label} <small class="tn-muted" data-cnt="${key}">${sel.length ? sel.length + ' مختارة' : 'الكل'}</small></label>${search ? `<input class="tn-pfind" data-for="${key}" type="search" placeholder="ابحث في ${label}…">` : ''}<div class="tn-pick" data-key="${key}">${list.map(([v, c]) => `<label><input type="checkbox" value="${esc(v)}"${sel.includes(v) ? ' checked' : ''}><span>${esc(v)} <small>${c}</small></span></label>`).join('')}</div></div>`; };
+  const log = (p.log || []).slice().reverse().slice(0, 8);
+  const newOnes = newMatches(p);
+  return `<section class="tn-panel tn-prefs">
+  <div class="tn-ph"><h4>${svg('bell')} تنبيهات المنافسات المطابقة</h4><label class="tn-switch"><input type="checkbox" id="tn-pon"${p.enabled ? ' checked' : ''}><span></span>تفعيل التنبيهات</label></div>
+  ${p.enabled && p.inApp !== false && newOnes.length ? `<div class="tn-new"><div class="tn-new-h"><b>${svg('bell')} ${n(newOnes.length)} منافسة جديدة تطابق اهتماماتك منذ آخر زيارة</b><span class="tn-mact"><button class="btn sm" type="button" data-tn="wa-copy">${svg('copy') || ''}نسخ لواتساب</button><button class="btn sm" type="button" data-tn="seen">تعليم كمقروء</button></span></div><ul>${newOnes.slice(0, 6).map(t => `<li><a href="${ETIMAD(t.i)}" target="_blank" rel="noopener">${esc(t.t)}</a><small>${esc(t.a || '')} · آخر موعد ${fmtDT(t._d)}</small></li>`).join('')}</ul>${newOnes.length > 6 ? `<small class="tn-muted">و${n(newOnes.length - 6)} أخرى في تبويب المنافسات.</small>` : ''}</div>` : ''}
+  <form id="tn-pf" class="tn-form tn-pf2">
+    <fieldset class="tn-sec"><legend>${svg('send') || svg('bell')} طريقة الاستلام والتوقيت</legend>
+      <div class="tn-ch">
+        <div class="tn-chr"><b>البريد الإلكتروني</b><span class="tn-muted" dir="ltr">${esc(email)}</span></div>
+        <div class="tn-freq" role="radiogroup" aria-label="تكرار البريد">${FREQ.map(([k, l, d]) => `<label class="tn-fq"><input type="radio" name="tn-freq" value="${k}"${freq === k ? ' checked' : ''}><span><b>${l}</b><small>${d}</small></span></label>`).join('')}</div>
+        <div class="tn-when" id="tn-when"${freq === 'instant' ? ' hidden' : ''}>
+          <label class="tn-fld tn-wd" id="tn-wdw"${freq === 'weekly' ? '' : ' hidden'}><span>يوم الإرسال</span><select id="tn-pwd">${WDAYS.map((w, i) => `<option value="${i}"${(+p.wday || 0) === i ? ' selected' : ''}>${w}</option>`).join('')}</select></label>
+          <label class="tn-fld"><span>وقت الإرسال (بتوقيت الرياض)</span><select id="tn-phr">${Array.from({length: 18}, (_, i) => i + 5).map(h => `<option value="${h}"${hour === h ? ' selected' : ''}>${hourLbl(h)}</option>`).join('')}</select></label>
+        </div>
+      </div>
+      <label class="tn-chk tn-chb"><input type="checkbox" id="tn-papp"${p.inApp !== false ? ' checked' : ''}><span><b>إشعار داخل المنصة</b><small class="tn-muted">عدّاد على تبويب «المنافسات» وقائمة بالجديد المطابق منذ آخر زيارة</small></span></label>
+      <div class="tn-chk tn-chb tn-wa"><span>${svg('chat') || ''}<b>واتساب سريع</b><small class="tn-muted">رسالة جاهزة بالمنافسات المطابقة المفتوحة الآن، تنسخها أو تفتحها في واتساب لترسلها لمن تريد</small></span><span class="tn-mact"><button class="btn sm" type="button" data-tn="wa-copy">نسخ الرسالة</button><button class="btn sm" type="button" data-tn="wa-open">فتح واتساب</button></span></div>
+    </fieldset>
+    <fieldset class="tn-sec"><legend>${svg('filter')} شروط المطابقة</legend>
+      <div class="tn-pgrid">${pick('ac', 'الأنشطة')}${pick('rg', 'المناطق')}${pick('ty', 'نوع المنافسة')}</div>
+      <div class="tn-pgrid two">${pick('a', 'الجهات الحكومية', 400, true)}
+        <div class="tn-fld"><label>قيمة الكراسة (ر.س) <small class="tn-muted">رسوم وثائق المنافسة كما تنشرها اعتماد</small></label><div class="tn-range"><input id="tn-pvmin" inputmode="numeric" placeholder="من" value="${p.valMin ? esc(p.valMin) : ''}"><span>—</span><input id="tn-pvmax" inputmode="numeric" placeholder="إلى" value="${p.valMax ? esc(p.valMax) : ''}"></div>
+          <label for="tn-pkw" style="margin-top:10px">كلمات مفتاحية <small class="tn-muted">(افصل بينها بفاصلة، وتُطابق الاسم أو الغرض)</small></label><input id="tn-pkw" value="${esc((p.kw || []).join('، '))}" placeholder="مثال: تدريب، استشارات، فعاليات">
+          <label for="tn-pmin" style="margin-top:10px">أقل مدة متبقية على آخر موعد</label><select id="tn-pmin">${[[0, 'بدون حد'], [3, '3 أيام'], [7, '7 أيام'], [14, '14 يوماً']].map(([v, l]) => `<option value="${v}"${(+p.minDays || 0) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+      </div>
+    </fieldset>
+    <fieldset class="tn-sec"><legend>${svg('clock')} التذكيرات والمتابعة</legend>
+      <label class="tn-chk tn-chb"><input type="checkbox" id="tn-prem"${p.remind !== false ? ' checked' : ''}><span><b>تذكير قبل آخر موعد</b><small class="tn-muted">للمنافسات التي نتابعها، قبل 3 أيام وقبل يوم</small></span></label>
+      <label class="tn-chk tn-chb"><input type="checkbox" id="tn-paw"${p.awards !== false ? ' checked' : ''}><span><b>نتائج الترسية</b><small class="tn-muted">عند إعلان ترسية منافسة نتابعها: من فاز وبكم، وعدد المتقدمين</small></span></label>
+    </fieldset>
+    <div class="tn-pmatch" id="tn-pmatch" aria-live="polite"></div>
+    <div class="tn-mact tn-pfoot"><button class="btn pri" type="submit">حفظ التفضيلات</button><button class="btn" type="button" data-tn="test"${p.testAt && Date.now() - Date.parse(p.testAt) < 20 * 60e3 ? ' disabled' : ''}>${svg('mail') || ''}أرسل لي رسالة تجريبية</button>
+      <span class="tn-muted" id="tn-pnext">${p.enabled ? nextSendTxt(p) : 'التنبيهات متوقفة'}</span></div>
+  </form>
+  <details class="tn-log"${log.length ? '' : ' hidden'}><summary>${svg('clock')} سجل الرسائل المرسلة <small class="tn-muted">(${(p.log || []).length})</small></summary>
+    <table class="tn-tbl"><thead><tr><th>التاريخ</th><th>النوع</th><th>جديدة</th><th>تذكيرات</th><th>ترسيات</th></tr></thead><tbody>${log.map(l => `<tr><td>${fmtDT(new Date(l.at))}</td><td>${esc({instant: 'فوري', daily: 'يومي', weekly: 'أسبوعي', test: 'تجريبية'}[l.kind] || l.kind || '')}</td><td>${n(l.fresh)}</td><td>${n(l.soon)}</td><td>${n(l.aw)}</td></tr>`).join('')}</tbody></table></details>
+  </section>`;
+}
+function nextSendTxt(p) {
+  const f = p.freq || 'daily', h = p.hour == null ? 7 : +p.hour;
+  const last = p.lastSentAt ? ` · آخر رسالة ${fmtDT(new Date(p.lastSentAt))}` : '';
+  if (f === 'instant') return 'تصلك رسالة عند نشر منافسات مطابقة جديدة' + last;
+  if (f === 'weekly') return `تصلك كل ${WDAYS[+p.wday || 0]} الساعة ${hourLbl(h)}` + last;
+  return `تصلك يومياً الساعة ${hourLbl(h)}` + last;
 }
 function prefsRead(box) {
   const filters = {}; box.querySelectorAll('.tn-pick').forEach(g => { filters[g.dataset.key] = [...g.querySelectorAll('input:checked')].map(i => i.value); });
   const kw = box.querySelector('#tn-pkw').value.split(/[,،\n]+/).map(s => s.trim()).filter(Boolean);
-  return {enabled: box.querySelector('#tn-pon').checked, filters, kw, minDays: +box.querySelector('#tn-pmin').value || 0, remind: box.querySelector('#tn-prem').checked};
+  const num = id => { const v = String(box.querySelector(id).value || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.]/g, ''); return v ? +v : null; };
+  return {enabled: box.querySelector('#tn-pon') ? box.querySelector('#tn-pon').checked : T.root.querySelector('#tn-pon').checked, filters, kw, minDays: +box.querySelector('#tn-pmin').value || 0, remind: box.querySelector('#tn-prem').checked,
+    freq: (box.querySelector('input[name=tn-freq]:checked') || {}).value || 'daily', hour: +box.querySelector('#tn-phr').value, wday: +box.querySelector('#tn-pwd').value,
+    inApp: box.querySelector('#tn-papp').checked, awards: box.querySelector('#tn-paw').checked, valMin: num('#tn-pvmin'), valMax: num('#tn-pvmax')};
 }
 function prefsMatch(p) {
   const now = Date.now(), kw = (p.kw || []).map(norm), f = p.filters || {};
-  return T.all.filter(t => (!t._d || t._d - now > (p.minDays || 0) * DAY) && Object.entries(f).every(([k, vs]) => !vs.length || t._fv[k].some(v => vs.includes(v))) && (!kw.length || kw.some(k => t._hay.includes(k))));
+  return T.all.filter(t => (!t._d || t._d - now > (p.minDays || 0) * DAY) && Object.entries(f).every(([k, vs]) => !vs || !vs.length || (t._fv[k] || []).some(v => vs.includes(v))) && (!kw.length || kw.some(k => t._hay.includes(k)))
+    && (p.valMin == null || (+t.c || 0) >= p.valMin) && (p.valMax == null || (+t.c || 0) <= p.valMax));
+}
+function newMatches(p) { if (!p || !T.all.length) return []; const s = appSeen() || (p.updatedAt ? Date.parse(p.updatedAt) : Date.now() - DAY); return prefsMatch(p).filter(t => t._p && +t._p > s).sort((a, b) => b._p - a._p); }
+function waText(list) {
+  const top = list.slice().sort((a, b) => a._d - b._d).slice(0, 10);
+  return `*منافسات مطابقة من منصة اعتماد* (${n(list.length)})\n\n` + top.map((t, i) => `${i + 1}) ${t.t}\n${t.a || ''}${t.ac ? ' · ' + t.ac : ''}\nآخر موعد: ${fmtDT(t._d)}\n${ETIMAD(t.i)}`).join('\n\n') + (list.length > 10 ? `\n\nو${n(list.length - 10)} منافسة أخرى.` : '');
 }
 function paintPrefsMatch() {
-  const box = T.root.querySelector('#tn-pf'); if (!box) return; const p = prefsRead(box), m = prefsMatch(p), el = box.querySelector('#tn-pmatch');
-  const any = Object.values(p.filters).some(v => v.length) || p.kw.length;
-  el.innerHTML = any ? `<b>${n(m.length)}</b> منافسة مفتوحة الآن تطابق هذه التفضيلات${m.length ? `، منها: ${m.slice(0, 3).map(t => `<span class="tn-badge">${esc(t.t.slice(0, 60))}</span>`).join(' ')}` : ''}` : '<span class="tn-muted">بلا فلاتر ستصلك كل المنافسات الجديدة يومياً. اختر أنشطة أو مناطق أو كلمات لتقليلها.</span>';
+  const box = T.root.querySelector('#tn-pf'); if (!box) return; const p = prefsRead(box), m = prefsMatch(p).sort((a, b) => a._d - b._d), el = box.querySelector('#tn-pmatch');
+  const any = Object.values(p.filters).some(v => v.length) || p.kw.length || p.valMin != null || p.valMax != null;
+  box.querySelectorAll('[data-cnt]').forEach(x => { const k = x.dataset.cnt, c = (p.filters[k] || []).length; x.textContent = c ? c + ' مختارة' : 'الكل'; });
+  const wk = m.filter(t => t._p && Date.now() - t._p < 7 * DAY).length;
+  el.innerHTML = `<div class="tn-pm-h"><span class="tn-pm-n"><b>${n(m.length)}</b><small>منافسة مفتوحة تطابق الآن</small></span><span class="tn-pm-n"><b>${n(wk)}</b><small>نُشرت آخر 7 أيام</small></span>${any ? '' : '<span class="tn-muted">بلا شروط ستصلك كل المنافسات الجديدة. اختر أنشطة أو مناطق أو جهات أو كلمات لتقليلها.</span>'}</div>
+  ${m.length ? `<ul class="tn-pm-l">${m.slice(0, 5).map(t => `<li><a href="${ETIMAD(t.i)}" target="_blank" rel="noopener">${esc(t.t)}</a><small>${esc(t.a || '')} · آخر موعد ${fmtDT(t._d)}${t.c ? ' · الكراسة ' + n(t.c) + ' ر.س' : ''}</small></li>`).join('')}</ul>${m.length > 5 ? `<small class="tn-muted">معاينة لأقرب 5 مواعيد من ${n(m.length)}</small>` : ''}` : '<p class="tn-muted" style="margin:6px 0 0">لا توجد منافسات مفتوحة تطابق هذه الشروط الآن، وسيصلك الجديد عند نشره.</p>'}`;
+  const fq = p.freq; const w = box.querySelector('#tn-when'); if (w) w.hidden = fq === 'instant'; const wd = box.querySelector('#tn-wdw'); if (wd) wd.hidden = fq !== 'weekly';
+  const nx = box.querySelector('#tn-pnext'); if (nx) nx.textContent = p.enabled ? nextSendTxt({...(T.api.prefs || {}), ...p}) : 'التنبيهات متوقفة';
+}
+async function prefsAct(a, btn) {
+  const box = T.root.querySelector('#tn-pf');
+  const p = box ? prefsRead(box) : (T.api.prefs || {});
+  if (a === 'wa-copy' || a === 'wa-open') {
+    const list = btn.closest('.tn-new') ? newMatches(T.api.prefs || p) : prefsMatch(p);
+    if (!list.length) { T.api.toast('لا توجد منافسات مطابقة الآن', 'err'); return; }
+    const txt = waText(list);
+    if (a === 'wa-open') { window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener'); return; }
+    try { await navigator.clipboard.writeText(txt); T.api.toast(`نُسخت رسالة واتساب بـ ${n(Math.min(10, list.length))} منافسة`); } catch (e) { T.api.toast('تعذّر النسخ، استخدم «فتح واتساب»', 'err'); }
+  } else if (a === 'seen') {
+    try { localStorage.setItem(seenKey(), String(Date.now())); } catch (e) {}
+    T.api.onSeen && T.api.onSeen(); paintTab();
+  } else if (a === 'test') {
+    if (!p.enabled) { T.api.toast('فعّل التنبيهات أولاً ثم احفظ', 'err'); return; }
+    await T.api.savePrefs({...p, testAt: nowISO(), email: me().email || '', name: me().name || '', role: T.api.role, org: me().org || '', updatedAt: nowISO()}, 'test');
+  }
+}
+/* عدد المنافسات الجديدة المطابقة، للعدّاد داخل المنصة */
+async function countNew(api) {
+  if (!T.api) T.api = api;
+  const p = api.prefs; if (!p || !p.enabled || p.inApp === false) return 0;
+  try { await fetchIndex(); } catch (e) { return 0; }
+  return newMatches(p).length;
 }
 
 /* ---------- الهيكل والتبويبات ---------- */
@@ -574,6 +657,7 @@ function bind(root) {
   root.addEventListener('click', async e => {
     const b = e.target.closest('[data-tn]'); if (!b) { const bc = e.target.closest('.tn-bcard'); if (bc) followModal(bc.dataset.ref, bc.dataset.id); return; }
     const k = b.dataset.tn, ref = b.dataset.ref || b.closest('.tn-card')?.dataset.r;
+    if (['wa-copy', 'wa-open', 'seen', 'test'].includes(k)) { prefsAct(k, b); return; }
     if (k === 'tab') { T.tab = b.dataset.id; paintTab(); }
     else if (k === 'kpi') { if (b.dataset.id === 'board') { T.tab = 'board'; paintTab(); return; } T.state.quick.clear(); if (b.dataset.id !== 'all') T.state.quick.add(b.dataset.id); T.tab = 'browse'; paintTab(); root.querySelector('.tn-tools')?.scrollIntoView({behavior: 'smooth', block: 'start'}); }
     else if (k === 'quick') { const s = T.state.quick, id = b.dataset.id; s.has(id) ? s.delete(id) : s.add(id); if (id === 'd3' && s.has('d3')) s.delete('d7'); if (id === 'd7' && s.has('d7')) s.delete('d3'); apply(); }
@@ -600,6 +684,7 @@ function bind(root) {
     if (id === 'tn-q') { clearTimeout(qt); qt = setTimeout(() => { T.state.q = e.target.value.trim(); apply(); }, 180); }
     else if (id === 'tn-bq') { clearTimeout(qt); qt = setTimeout(() => { T.board.q = e.target.value; repaintKeepFocus('tn-bq'); }, 200); }
     else if (id === 'tn-aq') { clearTimeout(qt); qt = setTimeout(() => { T.aw.q = e.target.value; T.aw.shown = 60; repaintKeepFocus('tn-aq'); }, 250); }
+    else if (e.target.classList.contains('tn-pfind')) { const q = norm(e.target.value.trim()), box = root.querySelector(`.tn-pick[data-key="${e.target.dataset.for}"]`); box && box.querySelectorAll('label').forEach(l => { l.hidden = !!q && !norm(l.textContent).includes(q) && !l.querySelector('input').checked; }); }
     else if (e.target.closest('#tn-pf')) paintPrefsMatch();
   });
   root.addEventListener('change', e => {
@@ -611,7 +696,7 @@ function bind(root) {
     else if (id === 'tn-aac') { T.aw.ac = e.target.value; T.aw.shown = 60; paintTab(); }
     else if (id === 'tn-arg') { T.aw.rg = e.target.value; T.aw.shown = 60; paintTab(); }
     else if (id === 'tn-amine') { T.aw.mine = e.target.checked; paintTab(); }
-    else if (e.target.closest('#tn-pf')) paintPrefsMatch();
+    else if (e.target.closest('#tn-pf') || e.target.id === 'tn-pon') paintPrefsMatch();
   });
   root.addEventListener('submit', async e => {
     if (e.target.id !== 'tn-pf') return; e.preventDefault();
@@ -655,7 +740,7 @@ window.TN = {
     T.api = api;
     if (!T.root) { const w = document.createElement('div'); w.innerHTML = shellHTML(); T.root = w.firstElementChild; bind(T.root); paintTab(); }
     if (T.root.parentNode !== host) host.replaceChildren(T.root);
-    if (!T.all.length && !T.loading && !T.failed) loadIndex();
+    if (!T.built && !T.loading && !T.failed) loadIndex();
     // تحديث ما يعتمد على المتابعات فقط عند تغيّرها، دون إعادة بناء القائمة
     if (prevTracks !== api.tracks) {
       if (T.tab === 'board' || T.tab === 'stats') paintTab();
@@ -667,6 +752,7 @@ window.TN = {
     if (prevPrefs !== api.prefs && T.tab === 'alerts' && !T.root.contains(document.activeElement)) paintTab();
   },
   setTab(k) { T.tab = k; if (T.root) paintTab(); },
+  countNew,
   ready: true
 };
 })();

@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.22.2';
+const APP_VERSION = '1.23.0';
 const CHANGELOG = [
+  {v: '1.23.0', d: '2026-12-28', items: ['تنبيهات المنافسات: تكرار البريد (فوري أو يومي أو أسبوعي) مع اختيار يوم ووقت الإرسال، وإشعار داخل المنصة بعدّاد على تبويب المنافسات، ورسالة واتساب جاهزة', 'شروط مطابقة جديدة: الجهات الحكومية وقيمة الكراسة، ومعاينة فورية لأقرب المنافسات المطابقة', 'تنبيه بنتائج ترسية المنافسات المتابَعة، وسجل الرسائل المرسلة، وزر «أرسل لي رسالة تجريبية»']},
   {v: '1.22.2', d: '2026-12-28', items: ['عناوين الأقسام: الأيقونة ملاصقة للعنوان، والعدادات والأزرار في الطرف المقابل، وأيقونة مناسبة لكل عنوان قسم']},
   {v: '1.22.1', d: '2026-12-28', items: ['محاذاة موحّدة: أزرار الإجراءات في الجداول على خط واحد، وأرقام بطاقات المؤشرات تصطف أفقياً حتى لو التفّ العنوان']},
   {v: '1.22.0', d: '2026-12-28', items: ['سجل التسليم: مراجعة مطابقة التسليم (مطابق/غير مطابق) مع الملاحظات وإعادته للجمعية، وكل الملفات والقرارات والرسائل محفوظة في سجل واحد داخل التسليم', 'المحادثة: محادثة محفوظة بين كل جمعية وفريق البرنامج (مدير المشروع والمستشار)، تظهر في بوابة الجمعية وصفحة الجمعية، ويطّلع عليها مدير مكتب المشاريع']},
@@ -834,7 +835,7 @@ function shell(r, content) {
   const nAlerts = isPartner() || isCons() ? 0 : alerts().filter(a => a.lv === 'high').length;
   const cur = isCons() ? (r.v === 'tenders' ? 'tenders' : 'cons') : r.v === 'project' || r.v === 'org' ? 'projects' : SET_VIEWS.some(v => v[0] === r.v) ? 'settings' : r.v;
   const nRet = isPartner() ? vis('submissions').filter(x => x.status === 'returned').length : 0;
-  const links = (isPartner() ? PNAV : isCons() ? CNAV : NAV).filter(n => !n[2] || n[2]()).map(([k, l]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(NAVI[k])}<span>${l}</span>${k === 'alerts' && nAlerts ? `<span class="cnt" aria-label="${nAlerts} تنبيهات عالية">${nAlerts}</span>` : ''}${k === 'chat' && myChatUnread() ? `<span class="cnt" aria-label="${myChatUnread()} رسائل جديدة">${myChatUnread()}</span>` : ''}${k === 'deliveries' && nRet ? `<span class="cnt" aria-label="${nRet} تسليمات معادة">${nRet}</span>` : ''}</a>`).join('');
+  const links = (isPartner() ? PNAV : isCons() ? CNAV : NAV).filter(n => !n[2] || n[2]()).map(([k, l]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(NAVI[k])}<span>${l}</span>${k === 'alerts' && nAlerts ? `<span class="cnt" aria-label="${nAlerts} تنبيهات عالية">${nAlerts}</span>` : ''}${k === 'tenders' && S.tnNew ? `<span class="cnt gold" aria-label="${S.tnNew} منافسة جديدة مطابقة">${S.tnNew > 99 ? '99+' : S.tnNew}</span>` : ''}${k === 'chat' && myChatUnread() ? `<span class="cnt" aria-label="${myChatUnread()} رسائل جديدة">${myChatUnread()}</span>` : ''}${k === 'deliveries' && nRet ? `<span class="cnt" aria-label="${nRet} تسليمات معادة">${nRet}</span>` : ''}</a>`).join('');
 
   const demo = S.mode === 'demo' ? `<div class="demo noprint"><b>وضع تجريبي</b><span>البيانات نموذجية ومحفوظة في هذا المتصفح فقط. لتشغيله فعلياً أضف إعدادات Firebase في config.js.</span><button class="btn sm" data-act="demo-reset">إعادة البيانات النموذجية</button></div>` : '';
   return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${sideLogo()}<div class="bname"><b>${isAssoc() ? 'بوابة الجمعية' : isPartner() ? 'بوابة الجهات الشريكة' : isCons() ? 'بوابة المستشار' : esc(CFG.appName || 'منصة إدارة المشاريع')}</b><small${isPartner() ? '' : ' class="en" dir="ltr"'}>${esc(isPartner() ? myOrg() : isCons() ? 'Consultant Portal' : CFG.appNameEn || CFG.orgName || '')}</small></div></div>
@@ -875,6 +876,7 @@ function render() {
   if (S.ui.openDg) { const g = S.ui.openDg; S.ui.openDg = null; setTimeout(() => delGroup(g.pid, g.key), 380); }
   bindWhatIf(app);
   $$('.ch-log').forEach(l => { l.scrollTop = l.scrollHeight; });
+  tnNewTick();
   if (S.ui.thread && $('#rt-log')) { const q = S.data.requests.find(x => x.id === S.ui.thread), l = $('#rt-log'); if (q) { const h = reqTimeline(q); if (l.dataset.h !== String(h.length)) { l.innerHTML = h; l.dataset.h = h.length; l.scrollTop = l.scrollHeight; } } }
   const gt = $('.g-today');
   if (gt && S.ui.gScroll !== key + (S.ui.gz || '')) { S.ui.gScroll = key + (S.ui.gz || ''); const w = gt.closest('.g-wrap'); w.scrollLeft = 0; const off = gt.getBoundingClientRect().left - w.getBoundingClientRect().left - w.clientWidth / 2; w.scrollLeft += off; }
@@ -3257,10 +3259,22 @@ function tnApi() {
     accessFor: sc => { const p = sc.projectId && proj(sc.projectId); return [...new Set([...(p ? projAccess(p) : sc.org ? [] : teamIds()), S.me.id])]; },
     saveTrack: (id, data, isNew, change) => run(() => isNew ? B().put('tendertrack', id, data) : B().update('tendertrack', id, data), isNew ? 'بدأت متابعة المنافسة' : change ? 'تغيّرت الحالة: ' + change : 'حُفظت المتابعة'),
     delTrack: id => run(() => B().remove('tendertrack', id), 'أُلغيت المتابعة'),
-    savePrefs: obj => run(() => B().put('tprefs', S.me.id, {...obj, lastSentAt: (tnCache.pref || {}).lastSentAt || null}), obj.enabled ? 'حُفظت التفضيلات وستصلك التنبيهات يومياً' : 'حُفظت التفضيلات (التنبيهات متوقفة)'),
+    savePrefs: (obj, kind) => { const cur = {...(tnCache.pref || {})}; delete cur.id; const keep = {lastSentAt: cur.lastSentAt || null, log: cur.log || [], lastDigest: cur.lastDigest || null, awSeen: cur.awSeen || null};
+      const fq = {instant: 'عند نشر منافسات مطابقة', daily: 'يومياً', weekly: 'أسبوعياً'}[obj.freq] || 'يومياً';
+      return run(() => B().put('tprefs', S.me.id, {...keep, testAt: cur.testAt || null, ...obj}), kind === 'test' ? 'طُلبت رسالة تجريبية، وتصل بريدك خلال 15 دقيقة تقريباً' : obj.enabled ? `حُفظت التفضيلات وستصلك التنبيهات ${fq}` : 'حُفظت التفضيلات (التنبيهات متوقفة)'); },
+    onSeen: () => { S.tnNew = 0; render(); },
     newProject: preset => saveProject(null, preset),
     confirm: (t, ok) => confirmBox(t, ok), toast
   };
+}
+/* عدّاد المنافسات الجديدة المطابقة لتفضيلات المستخدم (داخل المنصة) */
+function tnNewTick() {
+  if (!canTenders()) return;
+  const pr = (S.data.tprefs || [])[0]; if (!pr || !pr.enabled || pr.inApp === false) { if (S.tnNew) S.tnNew = 0; return; }
+  const sig = JSON.stringify([pr.filters, pr.kw, pr.minDays, pr.valMin, pr.valMax, pr.inApp]);
+  if (tnNewTick.sig === sig && Date.now() - (tnNewTick.t || 0) < 30 * 60e3) return;
+  tnNewTick.sig = sig; tnNewTick.t = Date.now();
+  setTimeout(() => loadTN().then(() => window.TN.countNew(tnApi())).then(n => { if (n !== (S.tnNew || 0)) { S.tnNew = n; render(); } }).catch(() => {}), route().v === 'tenders' ? 0 : 3500);
 }
 function tnMount() {
   const host = $('#tn-host'); if (!host || !window.TN) return;

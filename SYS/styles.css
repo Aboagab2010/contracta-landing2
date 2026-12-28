@@ -1638,3 +1638,4 @@ td .btn.sm{line-height:1.2}
 .panel h2>:is(small,.tools,a,button,select,.seg,.pill,span.tools){margin-inline-start:auto}
 .panel h2>:is(small,.tools,a,button,select,.seg,.pill,span.tools)~:is(small,.tools,a,button,select,.seg,.pill,span.tools){margin-inline-start:0}
 .panel h2 .ic.sm{margin-inline-end:2px;vertical-align:middle}
+.side nav .cnt.gold{background:var(--gold);color:#fff}

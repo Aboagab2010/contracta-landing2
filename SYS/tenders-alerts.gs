@@ -1,15 +1,18 @@
 /**
- * تنبيهات المنافسات بالبريد — منصة إدارة المشاريع
+ * تنبيهات المنافسات بالبريد — منصة إدارة المشاريع (الإصدار 2)
  * ------------------------------------------------
- * يرسل كل صباح لكل مستخدم فعّل التنبيهات (من المنصة ← المنافسات ← التنبيهات):
- *   1) المنافسات الجديدة في اعتماد التي تطابق اهتماماته (الأنشطة، المناطق، النوع، الكلمات المفتاحية).
- *   2) تذكيراً بالمنافسات التي يتابعها هو أو جمعيته وينتهي موعدها خلال 3 أيام.
+ * يعمل كل 15 دقيقة، ويرسل لكل مستخدم فعّل التنبيهات (المنصة ← المنافسات ← التنبيهات) حسب اختياره:
+ *   • فوري: عند كل تحديث لبيانات اعتماد فيه منافسات جديدة مطابقة.
+ *   • يومي: مرة كل يوم في الساعة التي اختارها (بتوقيت الرياض).
+ *   • أسبوعي: مرة كل أسبوع في اليوم والساعة المختارين.
+ * وتشمل الرسالة: المنافسات الجديدة المطابقة (الأنشطة، المناطق، النوع، الجهات، قيمة الكراسة، الكلمات)،
+ * وتذكيراً بالمنافسات المتابَعة التي تنتهي خلال 3 أيام (مرة في اليوم)، ونتائج ترسية المنافسات المتابَعة.
+ * ويرسل «رسالة تجريبية» عند طلبها من المنصة خلال 15 دقيقة.
  *
- * التركيب (مرة واحدة، من حساب Google المالك لمشروع Firebase «pmo-db15c»):
- *   1) script.google.com ← مشروع جديد ← الصق هذا الملف مكان Code.gs.
- *   2) إعدادات المشروع (الترس) ← فعّل «عرض ملف البيان appsscript.json» ← الصق محتوى tenders-alerts.appsscript.json.
- *   3) اختر الدالة setup واضغط «تشغيل» ووافق على الصلاحيات. تُنشأ جدولة يومية الساعة 7 صباحاً بتوقيت الرياض.
- *   4) للتجربة: شغّل الدالة testMe فتصلك رسالة تجريبية على بريدك بتفضيلاتك.
+ * التركيب أو التحديث (من حساب Google المالك لمشروع Firebase «pmo-db15c»):
+ *   1) افتح مشروع Apps Script الخاص بالتنبيهات، والصق هذا الملف مكان الكود القديم كاملاً، واحفظ.
+ *   2) اختر الدالة setup واضغط «تشغيل» (Run). تُحذف الجدولة القديمة وتُنشأ جدولة كل 15 دقيقة.
+ *   3) للتجربة: شغّل الدالة testMe فتصلك رسالة تجريبية على بريدك بتفضيلاتك.
  *
  * الأمان: يقرأ السكربت قاعدة البيانات بصلاحية مالك المشروع (OAuth)، ولا يملك رابطاً عاماً،
  * ولا يرسل إلا للبريد المحفوظ في تفضيلات كل مستخدم، والذي تفرض قواعد الأمان أن يطابق بريد حسابه.
@@ -17,42 +20,70 @@
 const PROJECT_ID = 'pmo-db15c';
 const APP_NAME = 'منصة إدارة المشاريع';
 const APP_URL = 'https://contracta.sa/SYS/#tenders';
-const DATA_URL = 'https://raw.githubusercontent.com/Aboagab2010/contracta-landing2/tenders-data/index.json';
+const DATA_BASE = 'https://raw.githubusercontent.com/Aboagab2010/contracta-landing2/tenders-data/';
+const DATA_URL = DATA_BASE + 'index.json';
 const FS = 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents/';
 const ACTIVE = ['watch', 'study', 'prep', 'submitted'];
 const ST = {watch: 'نتابعها', study: 'ندرسها', prep: 'نجهّز العرض', submitted: 'قدّمنا'};
 const DAY = 864e5;
 const MAX_NEW = 40;
+const TZ = 'Asia/Riyadh';
 
 function setup() {
-  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'dailyDigest').forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('dailyDigest').timeBased().atHour(7).everyDays(1).inTimezone('Asia/Riyadh').create();
-  Logger.log('تمت الجدولة: كل يوم الساعة 7 صباحاً. عدد المستخدمين المفعّلين الآن: ' + listDocs('tprefs').filter(p => p.enabled).length);
+  ScriptApp.getProjectTriggers().filter(t => ['dailyDigest', 'tick'].indexOf(t.getHandlerFunction()) >= 0).forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('tick').timeBased().everyMinutes(15).create();
+  Logger.log('تمت الجدولة: كل 15 دقيقة. عدد المستخدمين المفعّلين الآن: ' + listDocs('tprefs').filter(p => p.enabled).length);
 }
 
-/** رسالة تجريبية لصاحب السكربت فقط، بتفضيلاته المحفوظة، دون تحديث «آخر إرسال» */
+/** رسالة تجريبية لصاحب السكربت فقط، بتفضيلاته المحفوظة */
 function testMe() {
   const email = Session.getActiveUser().getEmail().toLowerCase();
   const p = listDocs('tprefs').find(x => String(x.email || '').toLowerCase() === email);
   if (!p) throw new Error('لا توجد تفضيلات محفوظة للبريد ' + email + '. احفظها أولاً من المنصة ← المنافسات ← التنبيهات.');
-  const r = buildDigest(p, loadTenders(), listDocs('tendertrack'), Date.now() - 3 * DAY, true);
+  const data = loadData(true), r = buildDigest(p, data, listDocs('tendertrack'), Date.now() - 3 * DAY, {test: true, remind: true});
   if (!r) { Logger.log('لا توجد منافسات مطابقة الآن.'); return; }
   MailApp.sendEmail({to: email, subject: '[تجربة] ' + r.subject, htmlBody: r.html, name: APP_NAME});
-  Logger.log('أُرسلت رسالة تجريبية إلى ' + email);
+  Logger.log('أُرسلت الرسالة التجريبية إلى ' + email);
 }
 
-function dailyDigest() {
-  const tenders = loadTenders(), tracks = listDocs('tendertrack'), now = Date.now();
-  let sent = 0;
-  listDocs('tprefs').filter(p => p.enabled && p.email).forEach(p => {
+/** للتوافق مع الجدولة القديمة */
+function dailyDigest() { tick(); }
+
+function tick() {
+  const prefs = listDocs('tprefs').filter(p => p.enabled && p.email);
+  if (!prefs.length) return;
+  const now = Date.now(), hr = +Utilities.formatDate(new Date(now), TZ, 'H'), wd = +Utilities.formatDate(new Date(now), TZ, 'u') % 7, today = Utilities.formatDate(new Date(now), TZ, 'yyyy-MM-dd');
+  let data = null, tracks = null, sent = 0;
+  const need = () => { if (!data) { data = loadData(prefs.some(p => p.awards !== false)); tracks = listDocs('tendertrack'); } };
+  prefs.forEach(p => {
     try {
-      const since = p.lastSentAt ? Date.parse(p.lastSentAt) : now - 1.1 * DAY;
-      const r = buildDigest(p, tenders, tracks, since, false);
-      if (r) { MailApp.sendEmail({to: p.email, subject: r.subject, htmlBody: r.html, name: APP_NAME}); sent++; }
-      patchDoc('tprefs/' + p.id, {lastSentAt: new Date(now).toISOString()});
+      const ld = String(p.lastDigest || '').split('|'), lastStamp = ld[0] || '', lastDay = ld[1] || '', remDay = ld[2] || '';
+      const testReq = !!p.testAt && now - Date.parse(p.testAt) < DAY;
+      const freq = p.freq || 'daily', hour = p.hour == null ? 7 : +p.hour;
+      let due = false;
+      if (freq === 'instant') { need(); due = data.stamp && data.stamp !== lastStamp; }
+      else if (freq === 'weekly') due = wd === (+p.wday || 0) && hr === hour && lastDay !== today;
+      else due = hr === hour && lastDay !== today;
+      if (!due && !testReq) return;
+      need();
+      const since = testReq && !due ? now - 3 * DAY : (p.lastSentAt ? Date.parse(p.lastSentAt) : now - (freq === 'weekly' ? 7.1 : 1.1) * DAY);
+      const r = buildDigest(p, data, tracks, since, {test: testReq && !due, remind: remDay !== today || (testReq && !due)});
+      const patch = {};
+      if (due) { patch.lastSentAt = new Date(now).toISOString(); patch.lastDigest = [data.stamp || '', today, r && r.soonN ? today : remDay].join('|'); }
+      if (testReq) patch.testAt = null;
+      if (r) {
+        MailApp.sendEmail({to: p.email, subject: (testReq && !due ? '[تجربة] ' : '') + r.subject, htmlBody: r.html, name: APP_NAME}); sent++;
+        const log = (Array.isArray(p.log) ? p.log : []).concat([{at: new Date(now).toISOString(), kind: testReq && !due ? 'test' : freq, fresh: r.freshN, soon: r.soonN, aw: r.awN}]).slice(-30);
+        patch.log = log;
+        if (r.awRefs.length && !(testReq && !due)) patch.awSeen = String([p.awSeen || '', r.awRefs.join(',')].filter(Boolean).join(',')).split(',').slice(-400).join(',');
+      } else if (testReq) {
+        MailApp.sendEmail({to: p.email, subject: '[تجربة] تنبيهات المنافسات تعمل', htmlBody: html(p, [], [], [], 'لا توجد الآن منافسات جديدة مطابقة لتفضيلاتك خلال آخر 3 أيام، لكن الإعداد يعمل وستصلك الرسائل عند نشر الجديد.'), name: APP_NAME}); sent++;
+        patch.log = (Array.isArray(p.log) ? p.log : []).concat([{at: new Date(now).toISOString(), kind: 'test', fresh: 0, soon: 0, aw: 0}]).slice(-30);
+      }
+      if (Object.keys(patch).length) patchDoc('tprefs/' + p.id, patch);
     } catch (e) { console.error('tprefs/' + p.id, e); }
   });
-  console.log('أُرسلت ' + sent + ' رسالة. المتبقي من حصة البريد اليوم: ' + MailApp.getRemainingDailyQuota());
+  if (sent) console.log('أُرسلت ' + sent + ' رسالة. المتبقي من حصة البريد اليوم: ' + MailApp.getRemainingDailyQuota());
 }
 
 /* ---------- المطابقة وبناء الرسالة ---------- */
@@ -60,22 +91,30 @@ function norm(s) { return String(s || '').toLowerCase().replace(/[\u064B-\u0652\
 function ksa(s) { return s ? Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + '+03:00') : NaN; }
 const FACET = {ac: t => [t.ac], rg: t => t.rg || [], ty: t => [t.ty], a: t => [t.a], cl: t => t.cl ? t.cl.split(/,\s*/) : []};
 
-function buildDigest(p, tenders, tracks, since, test) {
+function buildDigest(p, data, tracks, since, o) {
+  o = o || {};
   const now = Date.now(), f = p.filters || {}, kw = (p.kw || []).map(norm), minMs = (+p.minDays || 0) * DAY;
-  const fresh = tenders.filter(t => ksa(t.p) > since && ksa(t.d) - now > minMs
+  const vmin = p.valMin == null || p.valMin === '' ? null : +p.valMin, vmax = p.valMax == null || p.valMax === '' ? null : +p.valMax;
+  const fresh = data.tenders.filter(t => ksa(t.p) > since && ksa(t.d) - now > minMs
     && Object.keys(f).every(k => !(f[k] || []).length || (FACET[k] ? FACET[k](t) : []).some(v => f[k].indexOf(v) >= 0))
-    && (!kw.length || kw.some(k => norm([t.t, t.pu, t.ac, t.a].join(' ')).indexOf(k) >= 0)))
+    && (!kw.length || kw.some(k => norm([t.t, t.pu, t.ac, t.a].join(' ')).indexOf(k) >= 0))
+    && (vmin == null || (+t.c || 0) >= vmin) && (vmax == null || (+t.c || 0) <= vmax))
     .sort((a, b) => ksa(a.d) - ksa(b.d));
+  const mine = tracks.filter(x => visibleTo(p, x));
   let soon = [];
-  if (p.remind !== false) {
-    soon = tracks.filter(x => ACTIVE.indexOf(x.status) >= 0 && x.d && visibleTo(p, x)).filter(x => { const l = ksa(x.d) - now; return l > 0 && l <= 3 * DAY; })
-      .sort((a, b) => ksa(a.d) - ksa(b.d));
+  if (p.remind !== false && o.remind) soon = mine.filter(x => ACTIVE.indexOf(x.status) >= 0 && x.d).filter(x => { const l = ksa(x.d) - now; return l > 0 && l <= 3 * DAY; }).sort((a, b) => ksa(a.d) - ksa(b.d));
+  let aw = [];
+  if (p.awards !== false && data.awards) {
+    const seen = String(p.awSeen || '').split(','), refs = {};
+    mine.forEach(x => { refs[x.ref] = x; });
+    aw = Object.keys(data.awards).filter(r => refs[r] && (o.test || seen.indexOf(r) < 0)).map(r => Object.assign({}, data.awards[r], {r: r, track: refs[r]}));
   }
-  if (!fresh.length && !soon.length) return null;
+  if (!fresh.length && !soon.length && !aw.length) return null;
   const parts = [];
+  if (aw.length) parts.push(aw.length + ' نتيجة ترسية لمنافسات تتابعونها');
   if (soon.length) parts.push(soon.length + ' منافسة متابَعة تنتهي قريباً');
   if (fresh.length) parts.push(fresh.length + ' منافسة جديدة تطابق اهتماماتك');
-  return {subject: 'المنافسات: ' + parts.join(' و'), html: html(p, fresh, soon)};
+  return {subject: 'المنافسات: ' + parts.join(' و'), html: html(p, fresh, soon, aw), freshN: fresh.length, soonN: soon.length, awN: aw.length, awRefs: aw.map(x => x.r)};
 }
 function visibleTo(p, x) {
   if (p.role === 'assoc') return x.org && x.org === p.org;
@@ -86,7 +125,8 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'
 function fmt(s) { const d = new Date(ksa(s)); return Utilities.formatDate(d, 'Asia/Riyadh', 'yyyy/MM/dd HH:mm'); }
 function left(s) { const ms = ksa(s) - Date.now(), d = Math.floor(ms / DAY), h = Math.floor(ms % DAY / 36e5); return d > 0 ? d + ' يوم و' + h + ' ساعة' : h + ' ساعة'; }
 function etimad(i) { return 'https://tenders.etimad.sa/Tender/DetailsForVisitor?STenderId=' + encodeURIComponent(i || ''); }
-function html(p, fresh, soon) {
+function html(p, fresh, soon, aw, note) {
+  aw = aw || [];
   const row = (t, extra) => `<tr><td style="padding:10px 12px;border-bottom:1px solid #e3e6ee">
     <a href="${etimad(t.i)}" style="color:#17345e;font-weight:600;text-decoration:none">${esc(t.t)}</a>
     <div style="color:#5d6679;font-size:13px;margin-top:2px">${esc(t.a || '')}${t.ac ? ' · ' + esc(t.ac) : ''}${(t.rg || []).length ? ' · ' + esc(t.rg.join('، ')) : ''}</div>
@@ -94,7 +134,12 @@ function html(p, fresh, soon) {
     <td style="padding:10px 12px;border-bottom:1px solid #e3e6ee;white-space:nowrap;font-size:13px;color:#14223a">${fmt(t.d)}<div style="color:#b45309;font-weight:600">متبقٍ ${left(t.d)}</div></td></tr>`;
   const table = (title, rows) => `<h3 style="font-size:16px;color:#17345e;margin:22px 0 8px">${title}</h3>
     <table role="presentation" style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #e3e6ee;border-radius:10px">${rows}</table>`;
-  let body = '';
+  let body = note ? `<p style="margin:16px 0 0;padding:12px 14px;background:#f4f5f8;border-radius:10px">${esc(note)}</p>` : '';
+  const money = v => v ? Math.round(v).toLocaleString('en-US') + ' ر.س' : '—';
+  if (aw.length) body += table('🏆 نتائج ترسية منافسات تتابعونها', aw.map(x => `<tr><td style="padding:10px 12px;border-bottom:1px solid #e3e6ee" colspan="2">
+    <a href="${etimad(x.i)}" style="color:#17345e;font-weight:600;text-decoration:none">${esc(x.t || '')}</a>
+    <div style="color:#5d6679;font-size:13px;margin-top:2px">${esc(x.a || '')} · ${esc(x.track.org || 'الفريق')}</div>
+    <div style="margin-top:6px;font-size:13px">الفائز: <b>${(x.w || []).map(w => esc(w[0]) + ' (' + money(w[1]) + ')').join('، ') || '—'}</b>${(x.b || []).length ? ` · عدد المتقدمين: ${x.b.length}` : ''}</div></td></tr>`).join(''));
   if (soon.length) body += table('⏰ منافسات تتابعونها تنتهي خلال 3 أيام', soon.map(x => row(x, `<div style="font-size:12px;margin-top:4px;color:#8a6d2c">${esc(x.org || 'الفريق')} · ${esc(ST[x.status] || '')}</div>`)).join(''));
   if (fresh.length) body += table('منافسات جديدة تطابق اهتماماتك', fresh.slice(0, MAX_NEW).map(t => row(t, t.c ? `<div style="font-size:12px;margin-top:4px;color:#5d6679">قيمة الكراسة: ${Math.round(t.c).toLocaleString('en-US')} ر.س</div>` : '')).join(''))
     + (fresh.length > MAX_NEW ? `<p style="color:#5d6679;font-size:13px">و${fresh.length - MAX_NEW} منافسة أخرى في المنصة.</p>` : '');
@@ -110,10 +155,12 @@ function html(p, fresh, soon) {
 }
 
 /* ---------- البيانات ---------- */
-function loadTenders() {
+function loadData(withAwards) {
   const r = UrlFetchApp.fetch(DATA_URL, {muteHttpExceptions: true});
   if (r.getResponseCode() !== 200) throw new Error('تعذّر تحميل المنافسات: ' + r.getResponseCode());
-  return JSON.parse(r.getContentText()).tenders || [];
+  const j = JSON.parse(r.getContentText()), out = {tenders: j.tenders || [], stamp: String(j.updatedAt || ''), awards: null};
+  if (withAwards) { try { const a = UrlFetchApp.fetch(DATA_BASE + 'awards.json', {muteHttpExceptions: true}); if (a.getResponseCode() === 200) out.awards = JSON.parse(a.getContentText()).awards || {}; } catch (e) {} }
+  return out;
 }
 function auth() { return {Authorization: 'Bearer ' + ScriptApp.getOAuthToken()}; }
 function listDocs(col) {
@@ -129,9 +176,17 @@ function listDocs(col) {
 }
 function patchDoc(path, obj) {
   const fields = {}, mask = Object.keys(obj).map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
-  Object.keys(obj).forEach(k => { fields[k] = {stringValue: String(obj[k])}; });
+  Object.keys(obj).forEach(k => { fields[k] = enc(obj[k]); });
   const r = UrlFetchApp.fetch(FS + path + '?' + mask, {method: 'patch', contentType: 'application/json', headers: auth(), payload: JSON.stringify({fields}), muteHttpExceptions: true});
   if (r.getResponseCode() !== 200) throw new Error(path + ': ' + r.getResponseCode());
+}
+function enc(v) {
+  if (v == null) return {nullValue: null};
+  if (Array.isArray(v)) return {arrayValue: {values: v.map(enc)}};
+  if (typeof v === 'number') return Number.isInteger(v) ? {integerValue: String(v)} : {doubleValue: v};
+  if (typeof v === 'boolean') return {booleanValue: v};
+  if (typeof v === 'object') { const f = {}; Object.keys(v).forEach(k => { f[k] = enc(v[k]); }); return {mapValue: {fields: f}}; }
+  return {stringValue: String(v)};
 }
 function decode(v) {
   if (!v) return null;

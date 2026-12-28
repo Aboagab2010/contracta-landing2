@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.21.1';
+const APP_VERSION = '1.22.0';
 const CHANGELOG = [
+  {v: '1.22.0', d: '2026-12-28', items: ['سجل التسليم: مراجعة مطابقة التسليم (مطابق/غير مطابق) مع الملاحظات وإعادته للجمعية، وكل الملفات والقرارات والرسائل محفوظة في سجل واحد داخل التسليم', 'المحادثة: محادثة محفوظة بين كل جمعية وفريق البرنامج (مدير المشروع والمستشار)، تظهر في بوابة الجمعية وصفحة الجمعية، ويطّلع عليها مدير مكتب المشاريع']},
   {v: '1.21.1', d: '2026-12-28', items: ['تسليمات الجمعيات: حذف التسليم بالكامل (لكل الجمعيات مع ملفاتها المسلَّمة) لمدير مكتب المشاريع فقط، وينقل إلى سلة المحذوفات مع إمكانية التراجع']},
   {v: '1.21.0', d: '2026-12-26', items: ['التنبيهات: زر في الشريط العلوي بجانب البحث مع عدد التنبيهات العالية', 'تبويب «الإعدادات» يجمع المستخدمين والثيمات وسلة المحذوفات', 'المنافسات: شريط البحث والتصفية في «نتائج الترسية» مرتب ومناسب للجوال']},
   {v: '1.20.3', d: '2026-12-25', items: ['حساب المستشار: اسم النظام في القائمة الجانبية «بوابة المستشار | Consultant Portal»']},
@@ -119,7 +120,7 @@ const CHILD = ['meetings', 'tasks', 'risks', 'actions', 'reports', 'wps', 'indic
 const PARTNER_COLS = ['tasks', 'actions', 'requests', 'submissions'];
 const REQST = {open: 'مطلوب', submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
 const SUBST = {submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
-const AP_COLS = ['announcements', 'feedback', 'assocprog', 'certs', 'assessments', 'assessresp', 'stagerefs'];
+const AP_COLS = ['announcements', 'feedback', 'assocprog', 'certs', 'assessments', 'assessresp', 'stagerefs', 'chats', 'reqmsgs'];
 const TN_COLS = ['tendertrack', 'tprefs'];
 const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations', 'trash', 'activity', 'themes', 'mail', ...AP_COLS, ...TN_COLS];
 const MTYPE = {team:'اجتماع الفريق', steering:'لجنة التوجيه', partner:'مع الجهة الشريكة', other:'أخرى'};
@@ -434,6 +435,8 @@ const FB = {
       one('assocprog', me);
       listen('certs', F.query(F.collection(db, 'certs'), F.where('uid', '==', me)));
       listen('assessresp', F.query(F.collection(db, 'assessresp'), F.where('uid', '==', me)));
+      const mo = (S.me.org || '').trim();
+      if (S.me.projectId && mo) ['chats', 'reqmsgs'].forEach(c => listen(c, F.query(F.collection(db, c), F.where('projectId', '==', S.me.projectId), F.where('org', '==', mo)))); else ['chats', 'reqmsgs'].forEach(c => S.loaded.add(c));
       if (S.me.projectId) ['assessments', 'stagerefs'].forEach(c => listen(c, F.query(F.collection(db, c), F.where('projectId', '==', S.me.projectId)))); else ['assessments', 'stagerefs'].forEach(c => S.loaded.add(c));
       CHILD.filter(c => !PARTNER_COLS.includes(c) && c !== 'orgs').forEach(c => S.loaded.add(c));
       if (myOrg()) PARTNER_COLS.forEach(c => listen(c, F.query(F.collection(db, c), F.where('org', '==', myOrg()))));
@@ -804,11 +807,11 @@ const NAV = [
   ['risks', 'المخاطر والقضايا'], ['actions', 'متابعة الإجراءات'], ['reports', 'تقارير الحالة'], ['kb', 'البوابة المعرفية'], ['settings', 'الإعدادات', () => isPMO()]
 ];
 const CNAV = [['cons', 'الجمعيات المستفيدة'], ['tenders', 'المنافسات']];
-const PNAV = [['portal', 'بوابتي'], ['tenders', 'المنافسات', () => isAssoc()], ['learn', 'مكتبة التعلّم', () => isAssoc()], ['ptasks', 'المهام المطلوبة'], ['deliveries', 'التسليمات'], ['calendar', 'التقويم'], ['kb', 'البوابة المعرفية']];
+const PNAV = [['portal', 'بوابتي'], ['tenders', 'المنافسات', () => isAssoc()], ['learn', 'مكتبة التعلّم', () => isAssoc()], ['chat', 'المحادثة', () => isAssoc()], ['ptasks', 'المهام المطلوبة'], ['deliveries', 'التسليمات'], ['calendar', 'التقويم'], ['kb', 'البوابة المعرفية']];
 Object.assign(IC, {settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'});
 const SET_VIEWS = [['users', 'المستخدمون', 'users'], ['themes', 'الثيمات', 'palette'], ['trash', 'سلة المحذوفات', 'trash']];
 const setTabs = cur => `<nav class="set-tabs" aria-label="أقسام الإعدادات">${SET_VIEWS.map(([k, l, ic]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(ic, 'sm')}${l}</a>`).join('')}</nav>`;
-Object.assign(NAVI, {settings: 'settings', tenders: 'megaphone', cons: 'building', portal: 'grid', ptasks: 'tasks', deliveries: 'upload', kb: 'book', learn: 'medal'});
+Object.assign(NAVI, {chat: 'msg', settings: 'settings', tenders: 'megaphone', cons: 'building', portal: 'grid', ptasks: 'tasks', deliveries: 'upload', kb: 'book', learn: 'medal'});
 function route() {
   const h0 = decodeURIComponent(location.hash.slice(1)) || (isPartner() ? 'portal' : 'dashboard'), h = h0.startsWith('tenders') ? 'tenders' : h0;
   if (h === 'tenders' && canTenders()) return {v: 'tenders'};
@@ -829,7 +832,7 @@ function shell(r, content) {
   const nAlerts = isPartner() || isCons() ? 0 : alerts().filter(a => a.lv === 'high').length;
   const cur = isCons() ? (r.v === 'tenders' ? 'tenders' : 'cons') : r.v === 'project' || r.v === 'org' ? 'projects' : SET_VIEWS.some(v => v[0] === r.v) ? 'settings' : r.v;
   const nRet = isPartner() ? vis('submissions').filter(x => x.status === 'returned').length : 0;
-  const links = (isPartner() ? PNAV : isCons() ? CNAV : NAV).filter(n => !n[2] || n[2]()).map(([k, l]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(NAVI[k])}<span>${l}</span>${k === 'alerts' && nAlerts ? `<span class="cnt" aria-label="${nAlerts} تنبيهات عالية">${nAlerts}</span>` : ''}${k === 'deliveries' && nRet ? `<span class="cnt" aria-label="${nRet} تسليمات معادة">${nRet}</span>` : ''}</a>`).join('');
+  const links = (isPartner() ? PNAV : isCons() ? CNAV : NAV).filter(n => !n[2] || n[2]()).map(([k, l]) => `<a href="#${k}" class="${cur === k ? 'on' : ''}"${cur === k ? ' aria-current="page"' : ''}>${icon(NAVI[k])}<span>${l}</span>${k === 'alerts' && nAlerts ? `<span class="cnt" aria-label="${nAlerts} تنبيهات عالية">${nAlerts}</span>` : ''}${k === 'chat' && myChatUnread() ? `<span class="cnt" aria-label="${myChatUnread()} رسائل جديدة">${myChatUnread()}</span>` : ''}${k === 'deliveries' && nRet ? `<span class="cnt" aria-label="${nRet} تسليمات معادة">${nRet}</span>` : ''}</a>`).join('');
 
   const demo = S.mode === 'demo' ? `<div class="demo noprint"><b>وضع تجريبي</b><span>البيانات نموذجية ومحفوظة في هذا المتصفح فقط. لتشغيله فعلياً أضف إعدادات Firebase في config.js.</span><button class="btn sm" data-act="demo-reset">إعادة البيانات النموذجية</button></div>` : '';
   return `<button class="skip" data-act="skip">تخطي إلى المحتوى</button><div class="layout"><aside class="side${S.ui.navOpen ? ' open' : ''}"><button class="navtog" data-act="navtog" aria-expanded="${!!S.ui.navOpen}" aria-controls="sidenav" aria-label="القائمة">${icon(S.ui.navOpen ? 'x' : 'menu')}</button><div class="brand">${sideLogo()}<div class="bname"><b>${isAssoc() ? 'بوابة الجمعية' : isPartner() ? 'بوابة الجهات الشريكة' : isCons() ? 'بوابة المستشار' : esc(CFG.appName || 'منصة إدارة المشاريع')}</b><small${isPartner() ? '' : ' class="en" dir="ltr"'}>${esc(isPartner() ? myOrg() : isCons() ? 'Consultant Portal' : CFG.appNameEn || CFG.orgName || '')}</small></div></div>
@@ -853,7 +856,7 @@ function render() {
   if (!S.me) { const ah = assocHash(); if (ah !== null) { app.innerHTML = assocLoginView(ah); alFx(app); return; } app.innerHTML = loginView(); return; }
   if (role() === 'disabled') { app.innerHTML = disabledView(); return; }
   if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc', 'consultant'].includes(role())) { app.innerHTML = pendingView(); return; }
-  const V = isCons() ? {cons: consView, org: () => orgView(r.id), tenders: tendersView} : isPartner() ? {tenders: tendersView, portal: () => isAssoc() ? apHome() : portalView(), learn: () => isAssoc() ? apLearnView() : portalView(), ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView, kb: kbView} : {tenders: tendersView, kb: kbView, dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView(), themes: () => isPMO() ? themesView() : dashboardView()};
+  const V = isCons() ? {cons: consView, org: () => orgView(r.id), tenders: tendersView} : isPartner() ? {chat: () => isAssoc() ? assocChatView() : portalView(), tenders: tendersView, portal: () => isAssoc() ? apHome() : portalView(), learn: () => isAssoc() ? apLearnView() : portalView(), ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView, kb: kbView} : {tenders: tendersView, kb: kbView, dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView(), themes: () => isPMO() ? themesView() : dashboardView()};
   const key = r.v + (r.id || '') + (r.v === 'project' ? S.ui.ptab : '');
   S.ui.anim = key !== S.ui.lastKey; S.ui.lastKey = key;
   const body = (V[r.v] || (isPartner() ? portalView : dashboardView))();
@@ -869,6 +872,8 @@ function render() {
   if (S.ui.openTask) { const t = S.ui.openTask; S.ui.openTask = ''; setTimeout(() => taskCard(t), 380); }
   if (S.ui.openDg) { const g = S.ui.openDg; S.ui.openDg = null; setTimeout(() => delGroup(g.pid, g.key), 380); }
   bindWhatIf(app);
+  $$('.ch-log').forEach(l => { l.scrollTop = l.scrollHeight; });
+  if (S.ui.thread && $('#rt-log')) { const q = S.data.requests.find(x => x.id === S.ui.thread), l = $('#rt-log'); if (q) { const h = reqTimeline(q); if (l.dataset.h !== String(h.length)) { l.innerHTML = h; l.dataset.h = h.length; l.scrollTop = l.scrollHeight; } } }
   const gt = $('.g-today');
   if (gt && S.ui.gScroll !== key + (S.ui.gz || '')) { S.ui.gScroll = key + (S.ui.gz || ''); const w = gt.closest('.g-wrap'); w.scrollLeft = 0; const off = gt.getBoundingClientRect().left - w.getBoundingClientRect().left - w.clientWidth / 2; w.scrollLeft += off; }
   setTimeout(() => { ensureSnapshots(); syncPublic(); syncAccess(); purgeOldTrash(); }, 0);
@@ -898,7 +903,7 @@ function fitBrand(root) {
   });
 }
 function flashTarget(h) {
-  const el = h === 'tabs' ? $('.tabs') : h.startsWith('ph:') ? $(`[data-ph="${CSS.escape(h.slice(3))}"]`) : $(`[data-rid="${CSS.escape(h)}"]`);
+  const el = h === 'chat' ? $('#org-chat') : h === 'tabs' ? $('.tabs') : h.startsWith('ph:') ? $(`[data-ph="${CSS.escape(h.slice(3))}"]`) : $(`[data-rid="${CSS.escape(h)}"]`);
   if (!el) return;
   el.scrollIntoView({behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center'});
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
@@ -1534,6 +1539,7 @@ const LVL = {high: 'عاجل', medium: 'مهم', low: 'للمتابعة'};
 function decisionItems(ps) {
   const ids = new Set(ps.map(p => p.id)), t0 = todayStr(), out = [];
   const b = (a, id, l, cls = '', extra = '') => `<button class="btn sm ${cls}" data-act="${a}" data-id="${esc(id)}"${extra}>${l}</button>`;
+  ps.filter(p => canChat(p)).forEach(p => orgsOf(p.id).forEach(o => { const n = chatUnread(p.id, o.name); if (n) { const L = chatOf(p.id, o.name), m = L[L.length - 1]; out.push({lv: 'medium', ic: 'msg', kind: 'رسائل جديدة من جمعية', t: `${o.name}: ${n} ${n === 1 ? 'رسالة' : 'رسائل'}`, sub: String(m.text).slice(0, 80), pid: p.id, d: localDate(m.at) || t0, btn: b('org-chat', o.id, 'فتح المحادثة', 'pri')}); } }));
   assessQueue(ps).forEach(x => out.push({lv: x.r.status === 'reviewed' ? 'high' : 'medium', ic: 'gauge', kind: x.r.status === 'reviewed' ? 'نتيجة قياس تنتظر اعتمادك' : 'اختبار قياس ينتظر المراجعة', t: `${x.r.org}: «${x.a.title}»`, sub: x.r.status === 'reviewed' && x.r.score != null ? `الدرجة ${x.r.score} من ${x.r.max}` : '', pid: x.p.id, d: localDate(x.r.consAt || x.r.submittedAt) || t0, btn: b('as-rev', x.r.id, x.r.status === 'reviewed' ? 'اعتماد' : 'مراجعة', 'pri')}));
   (S.data.certs || []).filter(c => ids.has(c.projectId) && c.status === 'pending').forEach(c => out.push({lv: 'high', ic: 'inbox', kind: 'طلب شهادة إتمام', t: `${c.orgName} تطلب شهادة إتمام البرنامج`, sub: '', pid: c.projectId, d: localDate(c.requestedAt) || t0, btn: b('cert-ok', c.id, 'اعتماد', 'pri') + b('cert-no', c.id, 'رفض')}));
   S.data.submissions.filter(x => ids.has(x.projectId) && x.status === 'submitted').forEach(x => out.push({lv: 'high', ic: 'inbox', kind: 'تسليم ينتظر مراجعتك', t: `«${x.title}» من ${x.org}`, sub: x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}">فتح الملف</a>` : '', pid: x.projectId, d: localDate(x.createdAt) || t0, btn: b('rev-ok', x.id, 'قبول', 'pri') + b('rev-back', x.id, 'إعادة')}));
@@ -2109,6 +2115,114 @@ function assessTake(aid) {
 }
 
 const FIELD_IC = {'الصحة': 'activity', 'التقنية': 'layout', 'الثقافة': 'palette', 'السياحة': 'map', 'البيئة': 'tree', 'الترفيه': 'star', 'الرياضة': 'medal', 'الخدمات الاجتماعية': 'handshake', 'التعليم والتدريب': 'present', 'الأسرة والطفولة': 'users', 'الإسكان والتنمية': 'building', 'الدعوة والإرشاد': 'book', 'أخرى': 'grid'};
+/* ==========================================================================
+   سجل التسليم ومحادثته، والمحادثة بين الجمعية وفريق البرنامج
+   ========================================================================== */
+const roleLbl = u => !u ? '' : u.role === 'assoc' ? (u.org || 'الجمعية') : u.role === 'consultant' ? 'مستشار' : u.role === 'pmo' ? 'مدير مكتب المشاريع' : u.role === 'pm' ? 'مدير المشروع' : ROLES[u.role] || '';
+const whoOf = m => { const u = S.data.users.find(x => x.id === m.uid); return {name: m.byName || (u && u.name) || 'مستخدم', role: m.roleLbl || roleLbl(u) || (m.side === 'org' ? 'الجمعية' : 'فريق البرنامج'), side: m.side || (u && u.role === 'assoc' ? 'org' : 'team')}; };
+const tmTxt = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('ar-SA-u-nu-latn', {hour: 'numeric', minute: '2-digit'}); };
+const dayTxt = iso => { const d = localDate(iso), t = todayStr(); return d === t ? 'اليوم' : d === addDays(t, -1) ? 'أمس' : fmtD(d); };
+const nl2br = t => esc(t).replace(/\n/g, '<br>');
+/* من يكتب في محادثة الجمعية: مدير المشروع (ومن معه) والمستشار؛ مدير مكتب المشاريع يطّلع */
+const canChat = p => !!p && (canCons(p) || p.managerId === S.me.id || coMgr(p).includes(S.me.id));
+const canSeeChat = p => !!p && (canChat(p) || isPMO() || seesAll());
+
+/* ---------- سجل التسليم ---------- */
+const reqMsgs = rid => (S.data.reqmsgs || []).filter(m => m.requestId === rid);
+function reqTimeline(q) {
+  const items = [];
+  if (q.createdAt) items.push({at: q.createdAt, kind: 'req', html: `<b>طُلب التسليم</b>${q.createdBy ? ` <small class="muted">· ${esc(userName(q.createdBy))}</small>` : ''}${q.details ? `<p>${nl2br(q.details)}</p>` : ''}${fileChips(q.files, 'sm')}`});
+  subsOf('requests', q.id).forEach(x => {
+    items.push({at: x.submittedAt, kind: 'sub', side: 'org', html: `<b>أرسلت الجمعية الملف</b> <small class="muted">· ${esc(x.submittedByName || x.org)}</small>${fileChips([{url: x.link, name: x.fileName || x.title, size: x.fileSize}], 'sm')}${x.note ? `<p>${nl2br(x.note)}</p>` : ''}`});
+    if (x.reviewedAt && x.status !== 'submitted') items.push({at: x.reviewedAt, kind: x.status === 'accepted' ? 'ok' : 'back', side: 'team', html: `<b>${x.status === 'accepted' ? 'التسليم مطابق، وقُبل' : 'غير مطابق، وأُعيد للجمعية للتعديل'}</b> <small class="muted">· ${esc(userName(x.reviewedBy) || '')}</small>${x.reviewNote ? `<p>${nl2br(x.reviewNote)}</p>` : ''}`});
+  });
+  reqMsgs(q.id).forEach(m => { const w = whoOf(m); items.push({at: m.at, kind: 'msg', side: w.side, html: `<b>${esc(w.name)}</b> <small class="muted">· ${esc(w.role)}</small><p>${nl2br(m.text)}</p>`}); });
+  items.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  const IC = {req: 'inbox', sub: 'upload', ok: 'check', back: 'history', msg: 'msg'};
+  return items.length ? items.map(it => `<li class="rt-i k-${it.kind}${it.side ? ' s-' + it.side : ''}"><span class="rt-ic">${icon(IC[it.kind])}</span><div class="rt-b">${it.html}<time>${dayTxt(it.at)} · ${tmTxt(it.at)}</time></div></li>`).join('') : '<li class="muted">لا يوجد شيء بعد</li>';
+}
+function reqThread(rid) {
+  const q = S.data.requests.find(x => x.id === rid); if (!q) return;
+  const p = proj(q.projectId), staff = !isPartner(), can = staff ? canOrgs(p) : true;
+  const last = subsOf('requests', q.id)[0], st = reqSt(q), canDecide = staff && can && last && last.status === 'submitted';
+  S.ui.thread = rid;
+  openModal(`<div class="rt"><div class="rt-h"><small class="muted">${esc(staff ? q.org : (p || {}).name || '')}</small><h3>${esc(q.title)}</h3><div class="rt-meta">${subTag(st)}<span class="muted">${q.due ? 'موعد التسليم ' + fmtD(q.due) : 'بلا موعد'}</span></div></div>
+  <ol class="rt-log" id="rt-log">${reqTimeline(q)}</ol>
+  ${can ? `<div class="rt-c"><label class="muted" for="rt-in">${canDecide ? 'ملاحظات المراجعة (تُحفظ في سجل هذا التسليم وتصل للجمعية)' : staff ? 'ملاحظة أو رد للجمعية' : 'رسالة لفريق البرنامج حول هذا التسليم'}</label><textarea id="rt-in" rows="3" maxlength="4000" placeholder="${canDecide ? 'مثال: الملف مطابق للنموذج، أو: ينقص توقيع الرئيس في الصفحة الأخيرة…' : 'اكتب هنا…'}"></textarea><p class="err" id="rt-err"></p>
+  <div class="mact">${canDecide ? `<button class="btn pri" id="rt-ok">${icon('check', 'sm')}مطابق: قبول التسليم</button><button class="btn danger-o" id="rt-back">${icon('history', 'sm')}غير مطابق: إعادة للجمعية</button>` : ''}<button class="btn${canDecide ? '' : ' pri'}" id="rt-send">${icon('msg', 'sm')}إرسال ${canDecide ? 'ملاحظة فقط' : ''}</button>${!staff && ['open', 'returned'].includes(st) ? `<button class="btn pri" data-act="submit" data-col="requests" data-id="${esc(q.id)}">${icon('upload', 'sm')}${last ? 'إعادة إرسال الملف بعد التعديل' : 'رفع الملف'}</button>` : ''}<button class="btn" data-close>إغلاق</button></div></div>` : '<div class="mact"><button class="btn" data-close>إغلاق</button></div>'}</div>`, () => { S.ui.thread = null; }, true);
+  const log = $('#rt-log'); if (log) log.scrollTop = log.scrollHeight;
+  const inp = $('#rt-in'), err = t => { $('#rt-err').textContent = t; };
+  const send = async () => {
+    const text = inp.value.trim(); if (!text) return err('اكتب الرسالة أولاً');
+    await run(() => B().add('reqmsgs', {requestId: q.id, projectId: q.projectId, org: q.org, uid: S.me.id, byName: S.me.name || '', side: staff ? 'team' : 'org', roleLbl: roleLbl(S.me), text, at: nowISO(), access: projAccess(p)}));
+    inp.value = ''; err('');
+  };
+  const b1 = $('#rt-send'); if (b1) b1.onclick = send;
+  if (inp) inp.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } };
+  const decide = async ok => {
+    const note = inp.value.trim(); if (!ok && !note) { err('اكتب ملاحظة توضح ما يحتاج تعديلاً قبل الإعادة'); inp.focus(); return; }
+    if (!await confirmBox(ok ? `قبول تسليم «${q.org}» على أنه مطابق؟` : `إعادة التسليم إلى «${q.org}» للتعديل مع ملاحظتك؟`, ok ? 'قبول' : 'إعادة للجمعية')) return reqThread(rid);
+    await run(async () => {
+      await B().update('submissions', last.id, {status: ok ? 'accepted' : 'returned', reviewNote: note, reviewedBy: S.me.id, reviewedAt: nowISO()});
+      await B().update('requests', q.id, {status: ok ? 'accepted' : 'returned', updatedAt: nowISO(), updatedBy: S.me.id});
+    }, ok ? 'قُبل التسليم وسُجّل في سجله' : 'أُعيد التسليم للجمعية مع ملاحظتك');
+    setTimeout(() => reqThread(rid), 300);
+  };
+  const bo = $('#rt-ok'); if (bo) bo.onclick = () => decide(true);
+  const bb = $('#rt-back'); if (bb) bb.onclick = () => decide(false);
+}
+const threadBtn = (q, cls = 'btn sm') => { const n = reqMsgs(q.id).length + subsOf('requests', q.id).length; return `<button class="${cls}" data-act="rt-open" data-id="${esc(q.id)}" title="سجل التسليم والملاحظات">${icon('msg', 'sm')}السجل${n ? ` <span class="rt-n">${n}</span>` : ''}</button>`; };
+
+/* ---------- المحادثة بين الجمعية وفريق البرنامج ---------- */
+const chatKey = (pid, org) => pid + '|' + String(org || '').trim();
+const chatOf = (pid, org) => (S.data.chats || []).filter(m => m.projectId === pid && m.org === String(org || '').trim()).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+const chatSeen = k => { try { return localStorage.getItem('pmo-cs-' + S.me.id + '-' + k) || ''; } catch (e) { return ''; } };
+const chatMark = (k, at) => { try { if (at && at > chatSeen(k)) localStorage.setItem('pmo-cs-' + S.me.id + '-' + k, at); } catch (e) {} };
+const chatUnread = (pid, org) => { const s = chatSeen(chatKey(pid, org)); return chatOf(pid, org).filter(m => m.uid !== S.me.id && m.at > s).length; };
+function chatLog(pid, org) {
+  const L = chatOf(pid, org); if (!L.length) return '';
+  let day = '';
+  return L.map(m => { const w = whoOf(m), mine = m.uid === S.me.id, d = localDate(m.at), sep = d !== day ? `<li class="ch-day"><span>${dayTxt(m.at)}</span></li>` : ''; day = d;
+    return `${sep}<li class="ch-m ${mine ? 'me' : 's-' + w.side}"><div class="ch-bub">${mine ? '' : `<b>${esc(w.name)} <small>${esc(w.role)}</small></b>`}<p>${nl2br(m.text)}</p><time>${tmTxt(m.at)}</time></div></li>`; }).join('');
+}
+function chatBox(p, org, opts = {}) {
+  const k = chatKey(p.id, org), L = chatOf(p.id, org), write = opts.write, team = [userName(p.managerId), ...coMgr(p).map(userName), ...consOf(p).map(u => u.name + ' (مستشار)')].filter(Boolean);
+  if (L.length) chatMark(k, L[L.length - 1].at);
+  const draft = (S.ui.cdraft || {})[k] || '';
+  return `<div class="chat" data-ck="${esc(k)}">
+  <div class="ch-top">${icon('users', 'sm')}<span>${opts.assoc ? `فريق البرنامج: ${esc(team.join('، ') || 'مدير المشروع')}` : `المشاركون: ${esc(org)} · ${esc(team.join('، '))}`}</span>${!write ? `<span class="pill">${icon('eye', 'sm')}اطلاع فقط</span>` : ''}</div>
+  <ol class="ch-log" aria-live="polite">${chatLog(p.id, org) || `<li class="ch-empty">${icon('msg')}<p>${opts.assoc ? 'اكتبوا لفريق البرنامج هنا: استفسار، أو طلب دعم، أو متابعة. تُحفظ المحادثة كاملة.' : 'لا توجد رسائل بعد. ابدأ المحادثة مع الجمعية.'}</p></li>`}</ol>
+  ${write ? `<form class="ch-in" data-form="chat" data-pid="${esc(p.id)}" data-org="${esc(String(org).trim())}"><textarea id="ch-in" rows="1" maxlength="4000" placeholder="اكتب رسالة… (Enter للإرسال، Shift+Enter لسطر جديد)" aria-label="نص الرسالة">${esc(draft)}</textarea><button class="btn pri" type="submit" aria-label="إرسال">${icon('upload', 'sm')}إرسال</button></form>` : ''}</div>`;
+}
+async function chatSend(f) {
+  const ta = f.querySelector('textarea'), text = ta.value.trim(); if (!text) return;
+  const p = proj(f.dataset.pid), org = f.dataset.org; if (!p) return;
+  const k = chatKey(p.id, org); S.ui.cdraft = S.ui.cdraft || {}; S.ui.cdraft[k] = '';
+  ta.value = ''; ta.style.height = '';
+  const o = orgsOf(p.id).find(x => x.name.trim() === org);
+  const ok = await run(() => B().add('chats', {projectId: p.id, org, orgId: o ? o.id : '', uid: S.me.id, byName: S.me.name || '', side: isAssoc() ? 'org' : 'team', roleLbl: roleLbl(S.me), text, at: nowISO(), access: projAccess(p)}));
+  if (!ok) { S.ui.cdraft[k] = text; ta.value = text; }
+}
+/* لوحة المحادثات داخل تبويب الجمعيات المستفيدة */
+function chatsPanel(p) {
+  if (!canSeeChat(p)) return '';
+  const os = orgsOf(p.id).filter(o => !['excluded', 'withdrawn'].includes(o.stage));
+  const rows = os.map(o => { const L = chatOf(p.id, o.name), last = L[L.length - 1]; return {o, last, n: chatUnread(p.id, o.name), c: L.length}; }).filter(r => r.c).sort((a, b) => String(b.last.at).localeCompare(String(a.last.at)));
+  const unread = rows.reduce((t, r) => t + r.n, 0);
+  return `<section class="panel chs" style="margin-top:16px"><h2>${icon('msg', 'sm')}المحادثات مع الجمعيات <small class="muted" style="font-weight:400">${unread ? `<span class="c-amber">${unread} رسالة جديدة</span>` : `${rows.length} محادثة`}${canChat(p) ? '' : ' · اطلاع فقط'}</small></h2>
+  ${rows.length ? `<ul class="chs-l">${rows.map(r => { const w = whoOf(r.last); return `<li><a href="#org-${esc(r.o.id)}" data-act="org-chat" data-id="${esc(r.o.id)}"><span class="chs-av">${esc(r.o.name.trim().slice(0, 1))}</span><span class="chs-b"><b>${esc(r.o.name)}</b><small>${r.last.uid === S.me.id ? 'أنت: ' : esc(w.name) + ': '}${esc(String(r.last.text).slice(0, 90))}</small></span><span class="chs-t"><time>${dayTxt(r.last.at)}</time>${r.n ? `<b class="chs-n">${r.n}</b>` : ''}</span></a></li>`; }).join('')}</ul>` : `<p class="muted" style="margin:0;font-size:13px">لا توجد محادثات بعد. افتح صفحة أي جمعية من السجل وابدأ المحادثة معها، أو انتظر رسائل الجمعيات من بواباتها.</p>`}</section>`;
+}
+function orgChatPanel(o, p) {
+  if (!canSeeChat(p)) return '';
+  return `<section class="panel" id="org-chat"><h2>${icon('msg', 'sm')}المحادثة مع الجمعية</h2>${chatBox(p, o.name, {write: canChat(p)})}</section>`;
+}
+function assocChatView() {
+  const s = apState(); if (!s.p || !myOrg()) return noOrg();
+  return `<div class="head"><div><h1>${icon('msg')} المحادثة</h1><p>تواصلوا مع مدير المشروع والمستشار. المحادثة محفوظة ويطّلع عليها فريق البرنامج.</p></div></div><section class="panel ch-page">${chatBox(s.p, myOrg(), {write: true, assoc: true})}</section>`;
+}
+const myChatUnread = () => { if (!isAssoc()) return 0; const s = apState(); return s.p ? chatUnread(s.p.id, myOrg()) : 0; };
+const teamChatUnread = ps => ps.filter(p => canChat(p)).reduce((t, p) => t + orgsOf(p.id).reduce((u, o) => u + chatUnread(p.id, o.name), 0), 0);
+
 function projOrgs(p, m, can) {
   const work = canWork(p);
   let list = orgsOf(p.id);
@@ -2132,6 +2246,7 @@ function projOrgs(p, m, can) {
   ${annPanel(p)}
   ${certPanel(p)}
   ${assocDeliveriesPanel(p, can)}
+  ${chatsPanel(p)}
   ${assessPanel(p)}
   ${refsPanel(p)}
   <section class="panel" style="margin-top:16px"><h2>سجل الجمعيات (${all.length}) <span class="tools">${work ? `<button class="btn sm pri" data-act="add-org" data-id="${esc(p.id)}">جمعية جديدة</button><button class="btn sm" data-act="import-orgs" data-id="${esc(p.id)}">استيراد من جدول</button><button class="btn sm" data-act="scores" data-id="${esc(p.id)}">إدخال درجات القياس</button><button class="btn sm" data-act="promote" data-id="${esc(p.id)}">اعتماد الانتقال</button>` : ''}${can ? `<button class="btn sm" data-act="bulk-req" data-id="${esc(p.id)}">طلب تسليم من الجمعيات</button>` : ''}<button class="btn sm" data-act="export" data-k="orgs" data-id="${esc(p.id)}">تصدير Excel</button></span></h2>
@@ -2692,6 +2807,7 @@ function orgView(id) {
   <section class="panel"><h2>نتائج القياس</h2>${pair('القياس المعرفي', o.knowPre, o.knowPost)}${pair('مقياس الجاهزية', o.readyPre, o.readyPost)}</section>
   <section class="panel"><h2>الإنجازات</h2><ul class="checks2">${flags.map(([k, l, v]) => `<li class="${(v ?? o[k]) ? 'on' : ''}">${(v ?? o[k]) ? '✓' : '○'} ${l}</li>`).join('')}</ul>${o.opportunity ? `<p><b>المنافسة:</b> ${esc(o.opportunity)}</p>` : ''}</section>
   ${orgDeliveries(o, p)}
+  ${orgChatPanel(o, p)}
   <section class="panel"><h2>بيانات التواصل</h2><dl class="info"><div><dt>الممثل</dt><dd>${esc(o.contactName || '—')}</dd></div><div><dt>الجوال</dt><dd dir="ltr" style="text-align:start">${esc(o.phone || '—')}</dd></div><div><dt>البريد</dt><dd dir="ltr" style="text-align:start">${esc(o.email || '—')}</dd></div><div><dt>رقم الترخيص</dt><dd>${esc(o.regNo || '—')}</dd></div></dl>${o.notes ? `<p style="white-space:pre-wrap">${esc(o.notes)}</p>` : ''}</section></div>`;
 }
 
@@ -3252,6 +3368,8 @@ function kbCard(id) {
   $('#kb-copy').onclick = () => { navigator.clipboard?.writeText(kbView1(id)).then(() => toast('نُسخ رابط المستند'), () => toast('تعذّر النسخ', 'err')); };
   const pv = $('#kb-pv'); if (pv) pv.onclick = () => { $('#kb-prev').innerHTML = `<iframe class="kb-frame" src="https://drive.google.com/file/d/${encodeURIComponent(id)}/preview" title="معاينة ${esc(x.t)}" loading="lazy" allow="autoplay"></iframe>`; pv.remove(); };
 }
+document.addEventListener('input', e => { const t = e.target; if (t.id !== 'ch-in') return; const f = t.closest('form'); S.ui.cdraft = S.ui.cdraft || {}; S.ui.cdraft[chatKey(f.dataset.pid, f.dataset.org)] = t.value; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 180) + 'px'; });
+document.addEventListener('keydown', e => { if (e.target.id === 'ch-in' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
 document.addEventListener('input', e => { if (e.target.id === 'kb-q' && S.ui.kb) { S.ui.kb.q = e.target.value; kbRefresh(); } });
 document.addEventListener('change', e => { if (!S.ui.kb) return; if (e.target.id === 'kb-t') { S.ui.kb.t = e.target.value; kbRefresh(); } if (e.target.id === 'kb-sort') { S.ui.kb.sort = e.target.value; kbRefresh(); } });
 document.addEventListener('click', e => {
@@ -3730,7 +3848,7 @@ function delGroup(pid, key) {
     const ss = subsOf(q), last = ss[0], st = reqSt(q), o = orgsOf(pid).find(x => x.name.trim() === q.org);
     const nm = o ? `<a href="#org-${esc(o.id)}" data-close>${esc(q.org)}</a>` : esc(q.org);
     const lateOrg = ['open', 'returned'].includes(st) && late;
-    return `<li class="dg-org st-${st}"><div class="dg-o-h"><b>${nm}</b>${subTag(st)}${lateOrg ? `<span class="pill c-red">متأخرة ${diffDays(t0, due)} يوم</span>` : ''}</div>
+    return `<li class="dg-org st-${st}"><div class="dg-o-h"><b>${nm}</b>${subTag(st)}${lateOrg ? `<span class="pill c-red">متأخرة ${diffDays(t0, due)} يوم</span>` : ''}${threadBtn(q, 'btn sm dg-th')}</div>
     ${last ? `<div class="dg-o-f"><a class="btn sm" href="${esc(last.link)}" target="_blank" rel="noopener" data-pv="${esc(last.title || title)}">${icon('eye', 'sm')}معاينة الملف</a><div><small><bdi>${esc(last.fileName || last.title || '')}</bdi>${last.fileSize ? ' · <bdi>' + kbSize(last.fileSize) + '</bdi>' : ''}</small><small class="muted">سُلِّم ${fmtD(localDate(last.submittedAt))}${last.submittedByName ? ' · ' + esc(last.submittedByName) : ''}${last.reviewedAt ? ' · رُوجع ' + fmtD(localDate(last.reviewedAt)) + (last.reviewedBy ? ' (' + esc(userName(last.reviewedBy)) + ')' : '') : ''}${ss.length > 1 ? ` · ${ss.length} نسخ` : ''}</small>${last.note ? `<small>ملاحظة الجمعية: ${esc(last.note)}</small>` : ''}${last.reviewNote ? `<small class="c-red">ملاحظة المراجعة: ${esc(last.reviewNote)}</small>` : ''}</div>
       ${can && last.status === 'submitted' ? `<div class="dg-o-a"><button class="btn sm pri" data-act="dg-rev" data-id="${esc(last.id)}" data-ok="1" data-pid="${esc(pid)}" data-key="${esc(key)}">قبول</button><button class="btn sm" data-act="dg-rev" data-id="${esc(last.id)}" data-ok="" data-pid="${esc(pid)}" data-key="${esc(key)}">إعادة مع ملاحظة</button></div>` : ''}</div>` : `<p class="muted dg-none">لم تسلّم بعد</p>`}</li>`;
   };
@@ -3883,7 +4001,7 @@ function deliveriesView() {
   const target = x => { if (x.targetCol === 'general') return 'تسليم عام'; const c = {requests: S.data.requests, tasks: S.data.tasks, actions: S.data.actions}[x.targetCol]; const t = c && c.find(y => y.id === x.targetId); return t ? t.title : '—'; };
   return `<div class="head"><div><h1>التسليمات</h1><p>التسليمات المطلوبة من ${esc(myOrg())} وحالة مراجعتها</p></div><div class="tools"><button class="btn pri" data-act="submit">رفع تسليم</button></div></div>
   <section class="panel"><h2>التسليمات المطلوبة</h2>${reqs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الحالة</th><th>آخر ملاحظة</th><th></th></tr></thead><tbody>
-  ${reqs.map(q => { const last = subsOf('requests', q.id)[0]; return `<tr><td><b>${esc(q.title)}</b>${q.details ? `<br><small class="muted">${esc(q.details)}</small>` : ''}${fileChips(q.files, 'sm')}</td><td class="n">${dueTxt(q.due, reqSt(q) === 'accepted')}</td><td>${subTag(reqSt(q))}</td><td>${last && last.reviewNote ? esc(last.reviewNote) : '—'}</td><td class="acts">${reqSt(q) !== 'accepted' ? `<button class="btn sm${reqSt(q) === 'submitted' ? '' : ' pri'}" data-act="submit" data-col="requests" data-id="${esc(q.id)}">${reqSt(q) === 'open' ? 'رفع التسليم' : 'رفع نسخة جديدة'}</button>` : ''}</td></tr>`; }).join('')}
+  ${reqs.map(q => { const last = subsOf('requests', q.id)[0]; return `<tr><td><b>${esc(q.title)}</b>${q.details ? `<br><small class="muted">${esc(q.details)}</small>` : ''}${fileChips(q.files, 'sm')}</td><td class="n">${dueTxt(q.due, reqSt(q) === 'accepted')}</td><td>${subTag(reqSt(q))}</td><td>${last && last.reviewNote ? esc(last.reviewNote) : '—'}</td><td class="acts">${threadBtn(q)}${reqSt(q) !== 'accepted' ? `<button class="btn sm${reqSt(q) === 'submitted' ? '' : ' pri'}" data-act="submit" data-col="requests" data-id="${esc(q.id)}">${reqSt(q) === 'open' ? 'رفع التسليم' : 'رفع نسخة جديدة'}</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>` : empty('لا توجد تسليمات مطلوبة حالياً')}</section>
   <section class="panel" style="margin-top:16px"><h2>سجل ما رفعتموه (${subs.length})</h2>${subs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>التسليم</th><th>مرتبط بـ</th><th>أُرسل في</th><th>الحالة</th><th>ملاحظة المراجع</th></tr></thead><tbody>
   ${subs.map(x => `<tr><td><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}">${esc(x.title)}</a>${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ''}</td><td>${esc(target(x))}</td><td class="n">${fmtD(localDate(x.submittedAt))}<br><small class="muted">${esc(x.submittedByName || '')}</small></td><td>${subTag(x.status)}</td><td>${esc(x.reviewNote || '—')}</td></tr>`).join('')}
@@ -4002,7 +4120,7 @@ function assocDeliveriesPanel(p, can) {
   reqs.forEach(q => { const k = q.title + '|' + q.due; (groups[k] = groups[k] || {title: q.title, due: q.due, list: []}).list.push(q); });
   const G = Object.values(groups).sort((a, b) => String(a.due).localeCompare(String(b.due)));
   return `<section class="panel" style="margin-top:16px"><h2>تسليمات الجمعيات <small class="muted" style="font-weight:400">${pend.length ? `<span class="c-amber">${pend.length} بانتظار مراجعتك</span>` : 'لا شيء بانتظار المراجعة'}</small></h2>
-  ${pend.length ? `<h3 class="ksec">بانتظار المراجعة</h3><ul class="list">${pend.map(x => `<li data-rid="${esc(x.id)}"><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}"><b>${esc(x.title)}</b></a><small>${orgLink(x.org)} · مرتبط بـ: ${esc(target(x))} · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</li>`).join('')}</ul>` : ''}
+  ${pend.length ? `<h3 class="ksec">بانتظار المراجعة</h3><ul class="list">${pend.map(x => `<li data-rid="${esc(x.id)}"><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}"><b>${esc(x.title)}</b></a><small>${orgLink(x.org)} · مرتبط بـ: ${esc(target(x))} · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools">${x.targetCol === 'requests' ? `<button class="btn sm" data-act="rt-open" data-id="${esc(x.targetId)}">${icon('msg', 'sm')}مراجعة المطابقة</button>` : ''}<button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</li>`).join('')}</ul>` : ''}
   ${G.length ? `<h3 class="ksec">التسليمات المطلوبة <small class="muted" style="font-weight:400">· اضغط على أي تسليم لعرض تفاصيله</small></h3><div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الجمعيات</th><th>سلّمت</th><th>مقبول</th><th>لم تسلّم</th>${isPMO() ? '<th></th>' : ''}</tr></thead><tbody>
   ${G.map(g => { const st = k => g.list.filter(q => reqSt(q) === k); const notYet = g.list.filter(q => ['open', 'returned'].includes(reqSt(q))); const late = g.due && g.due < t0;
     return `<tr class="dg-row" data-act="dg-open" data-pid="${esc(p.id)}" data-key="${esc(g.title + '|' + (g.due || ''))}" tabindex="0" title="اضغط لعرض تفاصيل التسليم"><td><b>${esc(g.title)}</b> <span class="dg-more" aria-hidden="true">${icon('eye', 'sm')}</span></td><td class="n">${dueTxt(g.due, !notYet.length)}</td><td class="n">${g.list.length}</td><td class="n">${st('submitted').length}</td><td class="n c-green">${st('accepted').length}</td><td>${notYet.length ? `<span class="${late ? 'c-red' : ''}">${notYet.map(q => orgLink(q.org) + (reqSt(q) === 'returned' ? ' <small>(معاد)</small>' : '')).join('، ')}</span>` : '<span class="c-green">✓ الكل</span>'}</td>${isPMO() ? `<td class="acts"><button class="btn sm danger dg-del" data-act="dg-del" data-pid="${esc(p.id)}" data-key="${esc(g.title + '|' + (g.due || ''))}" aria-label="حذف التسليم ${esc(g.title)}" title="حذف التسليم">${icon('trash', 'sm')}</button></td>` : ''}</tr>`; }).join('')}
@@ -4024,7 +4142,7 @@ function projPartners(p, m, can) {
     const target = x => { if (x.targetCol === 'general') return 'تسليم عام'; const c = {requests: S.data.requests, tasks: S.data.tasks, actions: S.data.actions}[x.targetCol]; const t = c && c.find(y => y.id === x.targetId); return t ? t.title : '—'; };
     return `<section class="panel porg"><h2><span>${icon('team')} ${esc(o)} <small class="muted" style="font-weight:400">${users.map(u => esc(u.name)).join('، ') || 'لا يوجد مستخدم مرتبط'}</small></span>${can ? `<button class="btn sm pri" data-act="add-req" data-id="${esc(p.id)}" data-org="${esc(o)}">طلب تسليم جديد</button>` : ''}</h2>
     <div class="kpis"><div class="kpi"><small>مهام وإجراءات مفتوحة</small><b>${ts.filter(x => x.status !== 'done').length + as.filter(x => x.status !== 'done').length}</b><span>من ${ts.length + as.length}</span></div><div class="kpi${lateN ? ' warn' : ''}"><small>متأخرة</small><b>${lateN}</b><span>مهام وتسليمات</span></div><div class="kpi${pend.length ? ' warn' : ''}"><small>بانتظار مراجعتك</small><b>${pend.length}</b><span>تسليم</span></div><div class="kpi"><small>تسليمات مقبولة</small><b>${subs.filter(x => x.status === 'accepted').length}</b><span>من ${reqs.length} مطلوب</span></div></div>
-    ${pend.length ? `<h3 class="ksec">بانتظار المراجعة</h3><ul class="list">${pend.map(x => `<li><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}"><b>${esc(x.title)}</b></a><small>مرتبط بـ: ${esc(target(x))} · ${esc(x.submittedByName || '')} · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</li>`).join('')}</ul>` : ''}
+    ${pend.length ? `<h3 class="ksec">بانتظار المراجعة</h3><ul class="list">${pend.map(x => `<li><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}"><b>${esc(x.title)}</b></a><small>مرتبط بـ: ${esc(target(x))} · ${esc(x.submittedByName || '')} · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools">${x.targetCol === 'requests' ? `<button class="btn sm" data-act="rt-open" data-id="${esc(x.targetId)}">${icon('msg', 'sm')}مراجعة المطابقة</button>` : ''}<button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</li>`).join('')}</ul>` : ''}
     <h3 class="ksec">التسليمات المطلوبة (${reqs.length})</h3>${reqs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الحالة</th><th>عدد مرات الرفع</th>${can ? '<th></th>' : ''}</tr></thead><tbody>${reqs.map(q => `<tr><td><b>${esc(q.title)}</b>${q.details ? `<br><small class="muted">${esc(q.details)}</small>` : ''}</td><td class="n">${dueTxt(q.due, reqSt(q) === 'accepted')}</td><td>${subTag(reqSt(q))}</td><td class="n">${subsOf('requests', q.id).length}</td>${can ? `<td class="acts">${remBtnReq(q)}<button class="btn sm" data-act="edit-req" data-id="${esc(q.id)}">تعديل</button> <button class="btn sm del" data-act="del-req" data-id="${esc(q.id)}">حذف</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : empty('لم تُطلب تسليمات من هذه الجهة بعد')}
     <h3 class="ksec">المهام والإجراءات المسندة (${ts.length + as.length})</h3>${ts.length + as.length ? `<ul class="list">${[...ts.map(x => ['مهمة', x, TST]), ...as.map(x => ['إجراء', x, AST])].sort((a, b) => String(a[1].dueDate).localeCompare(String(b[1].dueDate))).map(([k, x, M2]) => `<li>${lvDot(x.status !== 'done' && x.dueDate < t0 ? 'high' : x.status === 'done' ? 'low' : 'medium')}<div><b>${esc(x.title)}</b><small>${k} · ${esc(M2[x.status] || '')} · ${fmtD(x.dueDate)}</small></div></li>`).join('')}</ul>` : empty('اختر «الجهة المسؤولة» عند تعديل أي مهمة أو إجراء ليظهر هنا وفي بوابة الجهة')}
     ${subs.filter(x => x.status !== 'submitted').length ? `<details style="margin-top:12px"><summary class="muted">سجل التسليمات المراجَعة (${subs.filter(x => x.status !== 'submitted').length})</summary><ul class="list" style="margin-top:8px">${subs.filter(x => x.status !== 'submitted').map(x => `<li><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}">${esc(x.title)}</a><small>${fmtD(localDate(x.submittedAt))}${x.reviewNote ? ' · ' + esc(x.reviewNote) : ''}</small></div>${subTag(x.status)}</li>`).join('')}</ul></details>` : ''}</section>`;
@@ -4068,7 +4186,7 @@ function orgDeliveries(o, p) {
   if (!reqs.length && !subs.length) return '';
   const can = canOrgs(p);
   return `<section class="panel"><h2>التسليمات</h2>
-  ${subs.filter(x => x.status === 'submitted').map(x => `<div class="pendrow"><div><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}"><b>${esc(x.title)}</b></a><small class="muted"> · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</div>`).join('')}
+  ${subs.filter(x => x.status === 'submitted').map(x => `<div class="pendrow"><div><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}"><b>${esc(x.title)}</b></a><small class="muted"> · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools">${x.targetCol === 'requests' ? `<button class="btn sm" data-act="rt-open" data-id="${esc(x.targetId)}">${icon('msg', 'sm')}مراجعة المطابقة</button>` : ''}<button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</div>`).join('')}
   ${reqs.length ? `<div class="dl-list">${reqs.map(q => { const ss = subs.filter(x => x.targetCol === 'requests' && x.targetId === q.id); return dlItem(q.title, q.due, reqSt(q), ss, q.details, q.files); }).join('')}</div>` : ''}
   ${(() => { const other = subs.filter(x => !(x.targetCol === 'requests' && reqs.some(q => q.id === x.targetId))); return other.length ? `<h3 class="dl-h">تسليمات أخرى</h3><div class="dl-list">${other.map(x => dlItem(x.title, '', x.status, [x])).join('')}</div>` : ''; })()}</section>`;
 }
@@ -4440,6 +4558,8 @@ const ACT = {
   'print-kpis': d => { const p = proj(d.id); printHtml(`مؤشرات ${p.name}`, indTable(indsOf(p.id).slice().sort((a, b) => (+a.code || 0) - (+b.code || 0)), false)); },
   'print-org': d => { const o = findIn('orgs', d.id); if (o) printHtml(`ملف جمعية: ${o.name}`, orgView(o.id).replace(/<div class="tools">[\s\S]*?<\/div><\/div>/, '</div>')); },
   'print-meet': d => { const m = findIn('meetings', d.id); if (m) printHtml('محضر اجتماع', meetingHtml(m)); },
+  'rt-open': d => { closeModal(); setTimeout(() => reqThread(d.id), 40); },
+  'org-chat': d => { closeModal(); S.ui.hl = 'chat'; go('org-' + d.id); if (route().v === 'org') render(); },
   'ptab-orgs': d => { S.ui.ptab = 'orgs'; const o = location.hash.match(/org-(.+)/); const x = o && findIn('orgs', o[1]); if (x) go('project-' + x.projectId); },
   'ptab-kpis': d => { S.ui.ptab = 'kpis'; go('project-' + d.id); render(); },
   tview: d => { S.ui.tview = d.id; if (d.id === 'board' && !['late', 'ms', ''].includes(S.ui.tst || '')) S.ui.tst = ''; render(); },
@@ -4641,6 +4761,7 @@ document.addEventListener('submit', async e => {
   const f = e.target;
   if (!f.dataset.form) return;
   e.preventDefault();
+  if (f.dataset.form === 'chat') { chatSend(f); return; }
   if (f.dataset.form === 'cert-verify') { certVerify(f.dataset.pid, ($('#cv-no') || {}).value); return; }
   if (f.dataset.form === 'register') { submitRegistration(f); return; }
   const email = ($('#l-email').value || '').trim(), pw = $('#l-pw').value, err = $('#l-err');

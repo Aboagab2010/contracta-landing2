@@ -240,6 +240,29 @@ service cloud.firestore {
       allow delete: if canOrgs(resource.data.projectId);
     }
 
+    // رسالة تخص جمعية: تكتبها الجمعية نفسها، أو مدير المشروع والمستشار
+    function orgMsgRead() { return canRead() || (role() == 'assoc' && profile().projectId == resource.data.projectId && resource.data.org == myOrg()); }
+    function orgMsgCreate() {
+      return request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 4000
+        && ((role() == 'assoc' && profile().projectId == request.resource.data.projectId && request.resource.data.org == myOrg())
+            || canOrgs(request.resource.data.projectId));
+    }
+
+    // المحادثة بين الجمعية وفريق البرنامج، ويطّلع عليها مدير مكتب المشاريع
+    match /chats/{id} {
+      allow read: if orgMsgRead();
+      allow create: if orgMsgCreate();
+      allow delete: if isPMO();
+    }
+
+    // رسائل سجل التسليم (الملاحظات والردود على طلب تسليم محدد)
+    match /reqmsgs/{id} {
+      allow read: if orgMsgRead();
+      allow create: if orgMsgCreate();
+      allow delete: if isPMO();
+    }
+
     // الجمعية المستفيدة تقرأ سجل جمعيتها فقط
     match /orgs/{oid} {
       allow read: if role() == 'assoc' && profile().orgRef == oid;

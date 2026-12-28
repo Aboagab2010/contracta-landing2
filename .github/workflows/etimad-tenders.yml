@@ -28,9 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -70,5 +70,10 @@ jobs:
           git config user.email "tenders-bot@users.noreply.github.com"
           git add -A
           git commit -qm "بيانات المنافسات $(TZ=Asia/Riyadh date '+%Y-%m-%d %H:%M')"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$DATA_BRANCH:$DATA_BRANCH"
+          # إعادة المحاولة إذا انقطع الاتصال بـ GitHub مؤقتاً
+          for i in 1 2 3 4; do
+            git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$DATA_BRANCH:$DATA_BRANCH" && break
+            [ "$i" = 4 ] && exit 1
+            echo "تعذّر النشر (محاولة $i)، إعادة المحاولة بعد $((i*30)) ثانية"; sleep $((i*30))
+          done
           echo "نُشرت البيانات: https://raw.githubusercontent.com/${{ github.repository }}/$DATA_BRANCH/index.json"

@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.21.0';
+const APP_VERSION = '1.21.1';
 const CHANGELOG = [
+  {v: '1.21.1', d: '2026-12-28', items: ['تسليمات الجمعيات: حذف التسليم بالكامل (لكل الجمعيات مع ملفاتها المسلَّمة) لمدير مكتب المشاريع فقط، وينقل إلى سلة المحذوفات مع إمكانية التراجع']},
   {v: '1.21.0', d: '2026-12-26', items: ['التنبيهات: زر في الشريط العلوي بجانب البحث مع عدد التنبيهات العالية', 'تبويب «الإعدادات» يجمع المستخدمين والثيمات وسلة المحذوفات', 'المنافسات: شريط البحث والتصفية في «نتائج الترسية» مرتب ومناسب للجوال']},
   {v: '1.20.3', d: '2026-12-25', items: ['حساب المستشار: اسم النظام في القائمة الجانبية «بوابة المستشار | Consultant Portal»']},
   {v: '1.20.2', d: '2026-12-25', items: ['نافذة متابعة المنافسة: زر «عرض التفاصيل» يعرض كامل بيانات المنافسة داخل النافذة، وزر لفتحها في منصة اعتماد']},
@@ -3742,7 +3743,7 @@ function delGroup(pid, key) {
   <div class="dg-stats"><div><b>${N}</b><small>جمعية مطلوب منها</small></div><div class="ok"><b>${acc}</b><small>مقبول</small></div><div class="wait"><b>${sub}</b><small>بانتظار مراجعتك</small></div><div class="ret"><b>${ret}</b><small>معاد للتعديل</small></div><div class="no"><b>${open}</b><small>لم تسلّم</small></div></div>
   <div class="dg-bar" aria-label="نسبة الإنجاز ${Math.round(acc / N * 100)}%">${seg(acc, 'ok', 'مقبول')}${seg(sub, 'wait', 'بانتظار المراجعة')}${seg(ret, 'ret', 'معاد')}${seg(open, 'no', 'لم تسلّم')}</div>
   <ul class="dg-orgs">${list.slice().sort((a, b) => order[reqSt(a)] - order[reqSt(b)] || a.org.localeCompare(b.org, 'ar')).map(orgRow).join('')}</ul>
-  <div class="mact">${can && open + ret ? `<button class="btn" data-act="dg-copy" data-pid="${esc(pid)}" data-key="${esc(key)}">${icon('copy', 'sm')}نسخ تذكير للمتأخرين</button>` : ''}<button class="btn" data-close>إغلاق</button></div></div>`, null, true);
+  <div class="mact">${can && open + ret ? `<button class="btn" data-act="dg-copy" data-pid="${esc(pid)}" data-key="${esc(key)}">${icon('copy', 'sm')}نسخ تذكير للمتأخرين</button>` : ''}${isPMO() ? `<button class="btn danger" data-act="dg-del" data-pid="${esc(pid)}" data-key="${esc(key)}">${icon('trash', 'sm')}حذف التسليم</button>` : ''}<button class="btn" data-close>إغلاق</button></div></div>`, null, true);
   apAnimate($('#modal-root'));
 }
 /* ---------- بطاقة المهمة: التفاصيل وأدوات التحكم ---------- */
@@ -4002,9 +4003,9 @@ function assocDeliveriesPanel(p, can) {
   const G = Object.values(groups).sort((a, b) => String(a.due).localeCompare(String(b.due)));
   return `<section class="panel" style="margin-top:16px"><h2>تسليمات الجمعيات <small class="muted" style="font-weight:400">${pend.length ? `<span class="c-amber">${pend.length} بانتظار مراجعتك</span>` : 'لا شيء بانتظار المراجعة'}</small></h2>
   ${pend.length ? `<h3 class="ksec">بانتظار المراجعة</h3><ul class="list">${pend.map(x => `<li data-rid="${esc(x.id)}"><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}"><b>${esc(x.title)}</b></a><small>${orgLink(x.org)} · مرتبط بـ: ${esc(target(x))} · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools"><button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</li>`).join('')}</ul>` : ''}
-  ${G.length ? `<h3 class="ksec">التسليمات المطلوبة <small class="muted" style="font-weight:400">· اضغط على أي تسليم لعرض تفاصيله</small></h3><div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الجمعيات</th><th>سلّمت</th><th>مقبول</th><th>لم تسلّم</th></tr></thead><tbody>
+  ${G.length ? `<h3 class="ksec">التسليمات المطلوبة <small class="muted" style="font-weight:400">· اضغط على أي تسليم لعرض تفاصيله</small></h3><div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الجمعيات</th><th>سلّمت</th><th>مقبول</th><th>لم تسلّم</th>${isPMO() ? '<th></th>' : ''}</tr></thead><tbody>
   ${G.map(g => { const st = k => g.list.filter(q => reqSt(q) === k); const notYet = g.list.filter(q => ['open', 'returned'].includes(reqSt(q))); const late = g.due && g.due < t0;
-    return `<tr class="dg-row" data-act="dg-open" data-pid="${esc(p.id)}" data-key="${esc(g.title + '|' + (g.due || ''))}" tabindex="0" title="اضغط لعرض تفاصيل التسليم"><td><b>${esc(g.title)}</b> <span class="dg-more" aria-hidden="true">${icon('eye', 'sm')}</span></td><td class="n">${dueTxt(g.due, !notYet.length)}</td><td class="n">${g.list.length}</td><td class="n">${st('submitted').length}</td><td class="n c-green">${st('accepted').length}</td><td>${notYet.length ? `<span class="${late ? 'c-red' : ''}">${notYet.map(q => orgLink(q.org) + (reqSt(q) === 'returned' ? ' <small>(معاد)</small>' : '')).join('، ')}</span>` : '<span class="c-green">✓ الكل</span>'}</td></tr>`; }).join('')}
+    return `<tr class="dg-row" data-act="dg-open" data-pid="${esc(p.id)}" data-key="${esc(g.title + '|' + (g.due || ''))}" tabindex="0" title="اضغط لعرض تفاصيل التسليم"><td><b>${esc(g.title)}</b> <span class="dg-more" aria-hidden="true">${icon('eye', 'sm')}</span></td><td class="n">${dueTxt(g.due, !notYet.length)}</td><td class="n">${g.list.length}</td><td class="n">${st('submitted').length}</td><td class="n c-green">${st('accepted').length}</td><td>${notYet.length ? `<span class="${late ? 'c-red' : ''}">${notYet.map(q => orgLink(q.org) + (reqSt(q) === 'returned' ? ' <small>(معاد)</small>' : '')).join('، ')}</span>` : '<span class="c-green">✓ الكل</span>'}</td>${isPMO() ? `<td class="acts"><button class="btn sm danger dg-del" data-act="dg-del" data-pid="${esc(p.id)}" data-key="${esc(g.title + '|' + (g.due || ''))}" aria-label="حذف التسليم ${esc(g.title)}" title="حذف التسليم">${icon('trash', 'sm')}</button></td>` : ''}</tr>`; }).join('')}
   </tbody></table></div>` : ''}</section>`;
 }
 
@@ -4488,6 +4489,25 @@ const ACT = {
     const v = await formModal({title: 'مرفقات الطلب: ' + title, submit: 'حفظ وإرسال للجمعيات', values: {files: list[0].files || []}, fields: [{k: 'files', label: `مستندات تصل إلى ${list.length} جمعية مع هذا الطلب`, type: 'files', wide: true, ctx: () => ({projectId: p.id, org: 'مرفقات الطلبات', title})}]});
     if (v) await run(async () => { for (const q of list) await B().update('requests', q.id, {files: v.files, updatedAt: nowISO(), updatedBy: S.me.id}); }, 'حُدّثت المرفقات وظهرت للجمعيات');
     setTimeout(() => delGroup(p.id, key), 350); },
+  'dg-del': async d => {
+    if (!isPMO()) return;
+    const p = proj(d.pid); if (!p) return;
+    const key = d.key, title = key.slice(0, key.lastIndexOf('|')), due = key.slice(key.lastIndexOf('|') + 1), an = assocNames(p.id);
+    const reqs = S.data.requests.filter(q => q.projectId === p.id && an.has(q.org) && q.title === title && (q.due || '') === due); if (!reqs.length) return;
+    const ids = new Set(reqs.map(q => q.id)), subs = S.data.submissions.filter(x => x.targetCol === 'requests' && ids.has(x.targetId));
+    closeModal();
+    if (!await confirmBox(`حذف التسليم «${title}» من ${reqs.length} ${reqs.length === 1 ? 'جمعية' : 'جمعيات'}${subs.length ? ` مع ${subs.length} ملف مسلَّم` : ''}؟ يختفي من بوابات الجمعيات، ويُنقل إلى سلة المحذوفات ويمكنك استعادته.`)) return;
+    let tid = null;
+    const ok = await run(async () => {
+      const [first, ...rest] = reqs;
+      const kids = [...rest.map(q => ({col: 'requests', id: q.id, data: stripId(q)})), ...subs.map(x => ({col: 'submissions', id: x.id, data: stripId(x)}))];
+      const rec = {col: 'requests', docId: first.id, title: `تسليم: ${title}`.slice(0, 200), projectId: p.id, projectName: p.name || '', data: stripId(first), kids, deletedAt: nowISO(), deletedBy: S.me.id, byName: S.me.name || ''};
+      tid = await B().add('trash', rec); TRASH_CACHE.set(tid, {...rec, id: tid});
+      for (const k of kids) await B().remove(k.col, k.id);
+      await B().remove('requests', first.id);
+    });
+    if (ok && tid) toastUndo(`حُذف التسليم «${title.slice(0, 40)}» ونُقل إلى سلة المحذوفات`, () => restoreTrash(tid));
+  },
   'dg-rev': async d => { await review(d.id, !!d.ok); setTimeout(() => delGroup(d.pid, d.key), 350); },
   'dg-copy': d => { const [title, due] = [d.key.slice(0, d.key.lastIndexOf('|')), d.key.slice(d.key.lastIndexOf('|') + 1)]; const an = assocNames(d.pid); const l = S.data.requests.filter(q => q.projectId === d.pid && an.has(q.org) && q.title === title && (q.due || '') === due && ['open', 'returned'].includes(reqSt(q))); const txt = `تذكير: نرجو من الجمعيات التالية رفع «${title}»${due ? ' قبل ' + fmtD(due) : ''} عبر بوابة الجمعيات:\n` + l.map(q => '• ' + q.org + (reqSt(q) === 'returned' ? ' (أُعيد للتعديل)' : '')).join('\n') + `\n\nرابط البوابة: ${apLink(d.pid)}`; navigator.clipboard?.writeText(txt).then(() => toast('نُسخ نص التذكير، الصقه في الواتساب أو البريد'), () => toast('تعذّر النسخ', 'err')); },
   'wl-close': () => wlClose(),

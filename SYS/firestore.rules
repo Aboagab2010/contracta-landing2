@@ -115,7 +115,8 @@ service cloud.firestore {
     // التسليمات المرفوعة: ترفعها الجهة الشريكة باسمها، ويراجعها مدير المشروع
     match /submissions/{id} {
       allow read: if canReadOrg();
-      allow create: if (isPartnerOf(request.resource.data.get('org', '')) || canManage(request.resource.data.projectId))
+      // مدير مكتب المشاريع يستطيع إعادة إنشاء التسليم عند استعادته من سلة المحذوفات
+      allow create: if isPMO() || (isPartnerOf(request.resource.data.get('org', '')) || canManage(request.resource.data.projectId))
         && request.resource.data.submittedBy == request.auth.uid && request.resource.data.status == 'submitted'
         && request.resource.data.link is string && request.resource.data.link.matches('https?://.+');
       allow update: if canOrgs(resource.data.projectId) && sameProject()

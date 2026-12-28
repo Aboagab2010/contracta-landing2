@@ -32,7 +32,7 @@ const TZ = 'Asia/Riyadh';
 function setup() {
   ScriptApp.getProjectTriggers().filter(t => ['dailyDigest', 'tick'].indexOf(t.getHandlerFunction()) >= 0).forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('tick').timeBased().everyMinutes(15).create();
-  Logger.log('تمت الجدولة: كل 15 دقيقة. عدد المستخدمين المفعّلين الآن: ' + listDocs('tprefs').filter(p => p.enabled).length);
+  Logger.log('تمت الجدولة: كل 15 دقيقة. عدد المستخدمين المفعّلين الآن: ' + listDocs('tprefs').filter(p => p.enabled && p.emailOn !== false).length);
 }
 
 /** رسالة تجريبية لصاحب السكربت فقط، بتفضيلاته المحفوظة */
@@ -59,6 +59,7 @@ function tick() {
     try {
       const ld = String(p.lastDigest || '').split('|'), lastStamp = ld[0] || '', lastDay = ld[1] || '', remDay = ld[2] || '';
       const testReq = !!p.testAt && now - Date.parse(p.testAt) < DAY;
+      if (p.emailOn === false && !testReq) return; // أوقف المستخدم الإرسال إلى البريد
       const freq = p.freq || 'daily', hour = p.hour == null ? 7 : +p.hour;
       let due = false;
       if (freq === 'instant') { need(); due = data.stamp && data.stamp !== lastStamp; }

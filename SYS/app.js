@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.23.1';
+const APP_VERSION = '1.24.0';
 const CHANGELOG = [
+  {v: '1.24.0', d: '2026-12-29', items: ['رسائل تنبيهات المنافسات بهوية المستخدم: شعار الثيم الذي يراه وألوانه، أو هوية المنصة لمن ليس له ثيم']},
   {v: '1.23.1', d: '2026-12-29', items: ['رفع التسليمات: تُحفظ الملفات الجديدة في Google Drive حساب contract.data.sa@gmail.com']},
   {v: '1.23.0', d: '2026-12-28', items: ['تنبيهات المنافسات: تكرار البريد (فوري أو يومي أو أسبوعي) مع اختيار يوم ووقت الإرسال، وإشعار داخل المنصة بعدّاد على تبويب المنافسات، ورسالة واتساب جاهزة', 'شروط مطابقة جديدة: الجهات الحكومية وقيمة الكراسة، ومعاينة فورية لأقرب المنافسات المطابقة', 'تنبيه بنتائج ترسية المنافسات المتابَعة، وسجل الرسائل المرسلة، وزر «أرسل لي رسالة تجريبية»']},
   {v: '1.22.2', d: '2026-12-28', items: ['عناوين الأقسام: الأيقونة ملاصقة للعنوان، والعدادات والأزرار في الطرف المقابل، وأيقونة مناسبة لكل عنوان قسم']},
@@ -3243,6 +3244,19 @@ function tendersView() {
   if (!window.TN) loadTN().then(() => { if (route().v === 'tenders') render(); }).catch(() => { const el = $('#tn-host'); if (el) el.innerHTML = empty('تعذّر تحميل وحدة المنافسات. تحقق من الاتصال وحدّث الصفحة.'); });
   return `<div id="tn-host">${window.TN ? '' : '<div class="head"><div><h1>المنافسات الحكومية</h1><p>جارٍ التحميل…</p></div></div>'}</div>`;
 }
+/* هوية رسائل البريد: ألوان وشعار الثيم الذي يراه المستخدم (أو هوية المنصة) */
+async function tnBrand() {
+  const t = activeTheme();
+  let src = '';
+  if (t) src = t.logoDark || (t.logo ? (logoMode(t) === 'white' ? await Promise.resolve(lightLogo(t.logo)).catch(() => '') || t.logo : t.logo) : '');
+  else src = LOGO_L || CFG.logo || '';
+  let logo = src ? await logoData(src, 360) : '';
+  if (logo.length > 180000) logo = await logoData(src, 220);
+  const b = {name: t ? (t.name || '') : (CFG.orgName || ''), side: t && t.side || '#17345e', accent: t && t.accent || '#b19452', logo: logo.length <= 180000 ? logo : ''};
+  let h = 0; const str = b.side + b.accent + b.logo; for (let i = 0; i < str.length; i += 7) h = (h * 31 + str.charCodeAt(i)) | 0;
+  b.h = String(h >>> 0);
+  return b;
+}
 function tnApi() {
   const r = role(), staff = ['pmo', 'pm', 'consultant'].includes(r), tracks = S.data.tendertrack || [];
   // نمرر نسخة جديدة من القائمة فقط عند تغيّر المتابعات، لتعيد الوحدة رسم ما يتأثر بها وحده
@@ -3260,7 +3274,8 @@ function tnApi() {
     accessFor: sc => { const p = sc.projectId && proj(sc.projectId); return [...new Set([...(p ? projAccess(p) : sc.org ? [] : teamIds()), S.me.id])]; },
     saveTrack: (id, data, isNew, change) => run(() => isNew ? B().put('tendertrack', id, data) : B().update('tendertrack', id, data), isNew ? 'بدأت متابعة المنافسة' : change ? 'تغيّرت الحالة: ' + change : 'حُفظت المتابعة'),
     delTrack: id => run(() => B().remove('tendertrack', id), 'أُلغيت المتابعة'),
-    savePrefs: (obj, kind) => { const cur = {...(tnCache.pref || {})}; delete cur.id; const keep = {lastSentAt: cur.lastSentAt || null, log: cur.log || [], lastDigest: cur.lastDigest || null, awSeen: cur.awSeen || null};
+    savePrefs: async (obj, kind) => { const cur = {...(tnCache.pref || {})}; delete cur.id; const keep = {lastSentAt: cur.lastSentAt || null, log: cur.log || [], lastDigest: cur.lastDigest || null, awSeen: cur.awSeen || null, brandImg: cur.brandImg || null};
+      try { obj = {...obj, brand: await tnBrand()}; } catch (e) { console.warn('brand', e); }
       const fq = {instant: 'عند نشر منافسات مطابقة', daily: 'يومياً', weekly: 'أسبوعياً'}[obj.freq] || 'يومياً';
       return run(() => B().put('tprefs', S.me.id, {...keep, testAt: cur.testAt || null, ...obj}), kind === 'test' ? 'طُلبت رسالة تجريبية، وتصل بريدك خلال 15 دقيقة تقريباً' : obj.enabled ? `حُفظت التفضيلات وستصلك التنبيهات ${fq}` : 'حُفظت التفضيلات (التنبيهات متوقفة)'); },
     onSeen: () => { S.tnNew = 0; render(); },
@@ -3691,12 +3706,12 @@ async function apCertReq() {
   await run(() => B().add('certs', {uid: S.me.id, projectId: p.id, org: myOrg() || s.o.name, orgId: s.o.id, orgName: s.o.name, projectName: p.name, status: 'pending', requestedAt: nowISO(), requestedByName: S.me.name || '', access: projAccess(p)}), 'أُرسل طلب الشهادة لمدير المشروع');
 }
 /* الشعار للطباعة: يُحوَّل إلى صورة PNG مضمّنة حتى يظهر في PDF مهما كان مصدره */
-async function logoData(src) {
+async function logoData(src, maxW = 900) {
   if (!src) return '';
   try {
     if (!src.startsWith('data:')) { const r = await fetch(src, {mode: 'cors'}); if (!r.ok) throw 0; const b = await r.blob(); src = await new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = rej; f.readAsDataURL(b); }); }
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
-    const w = img.naturalWidth || 600, h = img.naturalHeight || 240, k = Math.min(1, 900 / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const w = img.naturalWidth || 600, h = img.naturalHeight || 240, k = Math.min(1, maxW / w, maxW * .45 / h), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/png');
   } catch (e) { console.warn('logo', e); return ''; }
 }

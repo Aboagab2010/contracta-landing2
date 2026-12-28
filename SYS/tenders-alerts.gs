@@ -42,7 +42,7 @@ function testMe() {
   if (!p) throw new Error('لا توجد تفضيلات محفوظة للبريد ' + email + '. احفظها أولاً من المنصة ← المنافسات ← التنبيهات.');
   const data = loadData(true), r = buildDigest(p, data, listDocs('tendertrack'), Date.now() - 3 * DAY, {test: true, remind: true});
   if (!r) { Logger.log('لا توجد منافسات مطابقة الآن.'); return; }
-  MailApp.sendEmail({to: email, subject: '[تجربة] ' + r.subject, htmlBody: r.html, name: APP_NAME});
+  send(Object.assign({}, p, {email: email}), '[تجربة] ' + r.subject, r.html);
   Logger.log('أُرسلت الرسالة التجريبية إلى ' + email);
 }
 
@@ -72,12 +72,12 @@ function tick() {
       if (due) { patch.lastSentAt = new Date(now).toISOString(); patch.lastDigest = [data.stamp || '', today, r && r.soonN ? today : remDay].join('|'); }
       if (testReq) patch.testAt = null;
       if (r) {
-        MailApp.sendEmail({to: p.email, subject: (testReq && !due ? '[تجربة] ' : '') + r.subject, htmlBody: r.html, name: APP_NAME}); sent++;
+        send(p, (testReq && !due ? '[تجربة] ' : '') + r.subject, r.html); sent++;
         const log = (Array.isArray(p.log) ? p.log : []).concat([{at: new Date(now).toISOString(), kind: testReq && !due ? 'test' : freq, fresh: r.freshN, soon: r.soonN, aw: r.awN}]).slice(-30);
         patch.log = log;
         if (r.awRefs.length && !(testReq && !due)) patch.awSeen = String([p.awSeen || '', r.awRefs.join(',')].filter(Boolean).join(',')).split(',').slice(-400).join(',');
       } else if (testReq) {
-        MailApp.sendEmail({to: p.email, subject: '[تجربة] تنبيهات المنافسات تعمل', htmlBody: html(p, [], [], [], 'لا توجد الآن منافسات جديدة مطابقة لتفضيلاتك خلال آخر 3 أيام، لكن الإعداد يعمل وستصلك الرسائل عند نشر الجديد.'), name: APP_NAME}); sent++;
+        send(p, '[تجربة] تنبيهات المنافسات تعمل', html(p, [], [], [], 'لا توجد الآن منافسات جديدة مطابقة لتفضيلاتك خلال آخر 3 أيام، لكن الإعداد يعمل وستصلك الرسائل عند نشر الجديد.') ); sent++;
         patch.log = (Array.isArray(p.log) ? p.log : []).concat([{at: new Date(now).toISOString(), kind: 'test', fresh: 0, soon: 0, aw: 0}]).slice(-30);
       }
       if (Object.keys(patch).length) patchDoc('tprefs/' + p.id, patch);
@@ -125,31 +125,51 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'
 function fmt(s) { const d = new Date(ksa(s)); return Utilities.formatDate(d, 'Asia/Riyadh', 'yyyy/MM/dd HH:mm'); }
 function left(s) { const ms = ksa(s) - Date.now(), d = Math.floor(ms / DAY), h = Math.floor(ms % DAY / 36e5); return d > 0 ? d + ' يوم و' + h + ' ساعة' : h + ' ساعة'; }
 function etimad(i) { return 'https://tenders.etimad.sa/Tender/DetailsForVisitor?STenderId=' + encodeURIComponent(i || ''); }
+/* هوية الرسالة: ألوان وشعار الثيم الذي يراه المستخدم في المنصة (تحفظه المنصة في تفضيلاته) */
+function brandOf(p) {
+  const b = p.brand || {}, hex = v => /^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v) : '';
+  const side = hex(b.side) || '#17345e', accent = hex(b.accent) || '#b19452';
+  const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+  const ink = lum(side) > .45 ? '#14223a' : '#ffffff';
+  let logo = null;
+  const m = String(b.logo || '').match(/^data:image\/(png|jpeg);base64,(.+)$/);
+  if (m) { try { logo = Utilities.newBlob(Utilities.base64Decode(m[2]), 'image/' + m[1], 'logo.' + (m[1] === 'png' ? 'png' : 'jpg')); } catch (e) { logo = null; } }
+  return {side: side, accent: accent, ink: ink, name: String(b.name || ''), logo: logo};
+}
+function send(p, subject, htmlBody) {
+  const b = brandOf(p), o = {to: p.email, subject: subject, htmlBody: htmlBody, name: b.name ? b.name + ' · ' + APP_NAME : APP_NAME};
+  if (b.logo) o.inlineImages = {brandlogo: b.logo};
+  MailApp.sendEmail(o);
+}
 function html(p, fresh, soon, aw, note) {
+  const B = brandOf(p), C = B.side;
   aw = aw || [];
   const row = (t, extra) => `<tr><td style="padding:10px 12px;border-bottom:1px solid #e3e6ee">
-    <a href="${etimad(t.i)}" style="color:#17345e;font-weight:600;text-decoration:none">${esc(t.t)}</a>
+    <a href="${etimad(t.i)}" style="color:${C};font-weight:600;text-decoration:none">${esc(t.t)}</a>
     <div style="color:#5d6679;font-size:13px;margin-top:2px">${esc(t.a || '')}${t.ac ? ' · ' + esc(t.ac) : ''}${(t.rg || []).length ? ' · ' + esc(t.rg.join('، ')) : ''}</div>
     ${extra || ''}</td>
     <td style="padding:10px 12px;border-bottom:1px solid #e3e6ee;white-space:nowrap;font-size:13px;color:#14223a">${fmt(t.d)}<div style="color:#b45309;font-weight:600">متبقٍ ${left(t.d)}</div></td></tr>`;
-  const table = (title, rows) => `<h3 style="font-size:16px;color:#17345e;margin:22px 0 8px">${title}</h3>
+  const table = (title, rows) => `<h3 style="font-size:16px;color:${C};margin:22px 0 8px">${title}</h3>
     <table role="presentation" style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #e3e6ee;border-radius:10px">${rows}</table>`;
   let body = note ? `<p style="margin:16px 0 0;padding:12px 14px;background:#f4f5f8;border-radius:10px">${esc(note)}</p>` : '';
   const money = v => v ? Math.round(v).toLocaleString('en-US') + ' ر.س' : '—';
   if (aw.length) body += table('🏆 نتائج ترسية منافسات تتابعونها', aw.map(x => `<tr><td style="padding:10px 12px;border-bottom:1px solid #e3e6ee" colspan="2">
-    <a href="${etimad(x.i)}" style="color:#17345e;font-weight:600;text-decoration:none">${esc(x.t || '')}</a>
+    <a href="${etimad(x.i)}" style="color:${C};font-weight:600;text-decoration:none">${esc(x.t || '')}</a>
     <div style="color:#5d6679;font-size:13px;margin-top:2px">${esc(x.a || '')} · ${esc(x.track.org || 'الفريق')}</div>
     <div style="margin-top:6px;font-size:13px">الفائز: <b>${(x.w || []).map(w => esc(w[0]) + ' (' + money(w[1]) + ')').join('، ') || '—'}</b>${(x.b || []).length ? ` · عدد المتقدمين: ${x.b.length}` : ''}</div></td></tr>`).join(''));
-  if (soon.length) body += table('⏰ منافسات تتابعونها تنتهي خلال 3 أيام', soon.map(x => row(x, `<div style="font-size:12px;margin-top:4px;color:#8a6d2c">${esc(x.org || 'الفريق')} · ${esc(ST[x.status] || '')}</div>`)).join(''));
+  if (soon.length) body += table('⏰ منافسات تتابعونها تنتهي خلال 3 أيام', soon.map(x => row(x, `<div style="font-size:12px;margin-top:4px;color:${B.accent}">${esc(x.org || 'الفريق')} · ${esc(ST[x.status] || '')}</div>`)).join(''));
   if (fresh.length) body += table('منافسات جديدة تطابق اهتماماتك', fresh.slice(0, MAX_NEW).map(t => row(t, t.c ? `<div style="font-size:12px;margin-top:4px;color:#5d6679">قيمة الكراسة: ${Math.round(t.c).toLocaleString('en-US')} ر.س</div>` : '')).join(''))
     + (fresh.length > MAX_NEW ? `<p style="color:#5d6679;font-size:13px">و${fresh.length - MAX_NEW} منافسة أخرى في المنصة.</p>` : '');
   return `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;background:#f4f5f8;padding:24px;color:#14223a">
   <div style="max-width:680px;margin:0 auto">
-    <div style="background:#17345e;color:#fff;border-radius:12px 12px 0 0;padding:18px 22px;border-bottom:3px solid #b19452">
-      <div style="font-size:13px;opacity:.85">${APP_NAME}</div><div style="font-size:20px;font-weight:700;margin-top:4px">تنبيهات المنافسات</div></div>
+    <div style="background:${C};color:${B.ink};border-radius:12px 12px 0 0;padding:18px 22px;border-bottom:4px solid ${B.accent}">
+      <table role="presentation" style="width:100%;border-collapse:collapse"><tr>
+        <td style="vertical-align:middle"><div style="font-size:13px;opacity:.85">${esc(B.name || APP_NAME)}</div><div style="font-size:20px;font-weight:700;margin-top:4px">تنبيهات المنافسات</div></td>
+        ${B.logo ? `<td style="vertical-align:middle;text-align:left;width:190px"><img src="cid:brandlogo" alt="${esc(B.name)}" style="max-height:56px;max-width:180px;display:inline-block;border:0"></td>` : ''}
+      </tr></table></div>
     <div style="background:#fff;padding:6px 22px 22px;border-radius:0 0 12px 12px">
       <p style="margin:16px 0 0">مرحباً ${esc(p.name || '')}،</p>${body}
-      <p style="margin:22px 0 0"><a href="${APP_URL}" style="background:#17345e;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;display:inline-block">فتح المنافسات في المنصة</a></p>
+      <p style="margin:22px 0 0"><a href="${APP_URL}" style="background:${C};color:${B.ink};padding:10px 18px;border-radius:8px;text-decoration:none;display:inline-block">فتح المنافسات في المنصة</a></p>
       <p style="color:#5d6679;font-size:12px;margin-top:18px">وصلتك هذه الرسالة لأنك فعّلت التنبيهات. لتعديل اهتماماتك أو إيقافها: المنصة ← المنافسات ← التنبيهات.</p>
     </div></div></div>`;
 }

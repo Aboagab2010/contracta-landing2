@@ -1631,3 +1631,10 @@ td .btn.sm{line-height:1.2}
 .kpi.has-ic>b{min-height:1.2em}
 .kpi.has-ic>span{line-height:1.5}
 .list li>.dot:first-child{margin-top:7px;align-self:flex-start}
+
+/* عناوين الأقسام: الأيقونة ملاصقة للعنوان، والعدّادات والأدوات في الطرف المقابل */
+.panel h2{justify-content:flex-start;flex-wrap:wrap;row-gap:6px}
+.panel h2>.ic:first-child{flex:none;margin-inline-end:0}
+.panel h2>:is(small,.tools,a,button,select,.seg,.pill,span.tools){margin-inline-start:auto}
+.panel h2>:is(small,.tools,a,button,select,.seg,.pill,span.tools)~:is(small,.tools,a,button,select,.seg,.pill,span.tools){margin-inline-start:0}
+.panel h2 .ic.sm{margin-inline-end:2px;vertical-align:middle}

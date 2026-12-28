@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.22.1';
+const APP_VERSION = '1.22.2';
 const CHANGELOG = [
+  {v: '1.22.2', d: '2026-12-28', items: ['عناوين الأقسام: الأيقونة ملاصقة للعنوان، والعدادات والأزرار في الطرف المقابل، وأيقونة مناسبة لكل عنوان قسم']},
   {v: '1.22.1', d: '2026-12-28', items: ['محاذاة موحّدة: أزرار الإجراءات في الجداول على خط واحد، وأرقام بطاقات المؤشرات تصطف أفقياً حتى لو التفّ العنوان']},
   {v: '1.22.0', d: '2026-12-28', items: ['سجل التسليم: مراجعة مطابقة التسليم (مطابق/غير مطابق) مع الملاحظات وإعادته للجمعية، وكل الملفات والقرارات والرسائل محفوظة في سجل واحد داخل التسليم', 'المحادثة: محادثة محفوظة بين كل جمعية وفريق البرنامج (مدير المشروع والمستشار)، تظهر في بوابة الجمعية وصفحة الجمعية، ويطّلع عليها مدير مكتب المشاريع']},
   {v: '1.21.1', d: '2026-12-28', items: ['تسليمات الجمعيات: حذف التسليم بالكامل (لكل الجمعيات مع ملفاتها المسلَّمة) لمدير مكتب المشاريع فقط، وينقل إلى سلة المحذوفات مع إمكانية التراجع']},
@@ -1436,17 +1437,17 @@ function dashboardView() {
     <button class="kpi has-ic${P.high.length ? ' warn' : ''}" data-act="drill" data-k="risks">${icon('risk', 'kico')}<small>مخاطر عالية مفتوحة</small><b>${P.high.length}</b><span>من ${P.openRisks.length} مفتوحة</span></button>
     <button class="kpi has-ic" data-act="drill" data-k="upcoming">${icon('cal', 'kico')}<small>استحقاقات 14 يوماً</small><b>${up.length}</b><span>تقارير وفعاليات ومعالم</span></button>
   </div>
-  ${inds.length ? `<section class="panel" style="margin-bottom:16px"><h2>المؤشرات الرئيسية ${P.active.length === 1 ? `<a href="#project-${esc(P.active[0].id)}" data-act="ptab-kpis" data-id="${esc(P.active[0].id)}">كل المؤشرات</a>` : ''}</h2>${kpiGrid(inds)}</section>` : ''}
+  ${inds.length ? `<section class="panel" style="margin-bottom:16px"><h2>${icon('gauge', 'sm')}المؤشرات الرئيسية ${P.active.length === 1 ? `<a href="#project-${esc(P.active[0].id)}" data-act="ptab-kpis" data-id="${esc(P.active[0].id)}">كل المؤشرات</a>` : ''}</h2>${kpiGrid(inds)}</section>` : ''}
   <div class="grid g2">
-    ${withPhases.map(p => `<section class="panel" style="grid-column:1/-1"><h2>مراحل ${esc(p.name)} <a href="#project-${esc(p.id)}">فتح المشروع</a></h2>${timeline(p)}</section>`).join('')}
-    <section class="panel"><h2>أهم التنبيهات <a href="#alerts">الكل (${al.length})</a></h2>${alertList(al, 6)}</section>
-    <section class="panel"><h2>الاستحقاقات خلال 14 يوماً</h2>${upcomingList(up.slice(0, 10), P.active.length > 1)}</section>
-    ${withPhases.length === 1 ? `<section class="panel"><h2>مسار تصفية الجمعيات</h2>${funnel(withPhases[0].id)}</section>` : ''}
+    ${withPhases.map(p => `<section class="panel" style="grid-column:1/-1"><h2>${icon('layers', 'sm')}مراحل ${esc(p.name)} <a href="#project-${esc(p.id)}">فتح المشروع</a></h2>${timeline(p)}</section>`).join('')}
+    <section class="panel"><h2>${icon('bell', 'sm')}أهم التنبيهات <a href="#alerts">الكل (${al.length})</a></h2>${alertList(al, 6)}</section>
+    <section class="panel"><h2>${icon('calok', 'sm')}الاستحقاقات خلال 14 يوماً</h2>${upcomingList(up.slice(0, 10), P.active.length > 1)}</section>
+    ${withPhases.length === 1 ? `<section class="panel"><h2>${icon('flag', 'sm')}مسار تصفية الجمعيات</h2>${funnel(withPhases[0].id)}</section>` : ''}
 
-    <section class="panel"><h2>الإنجاز الفعلي مقابل المخطط</h2>
+    <section class="panel"><h2>${icon('chart', 'sm')}الإنجاز الفعلي مقابل المخطط</h2>
       ${pv.length ? `<div class="pv">${pv.map(p => { const m = M(p); return `<div class="row"><a href="#project-${esc(p.id)}">${ragDot(m.rag)}${esc(p.name)}</a><div class="bars"><div><span style="width:3.5em">الفعلي</span><div class="bar"><i style="width:${m.actual}%"></i></div><span>${pct(m.actual)}</span></div><div class="plan"><span style="width:3.5em">المخطط</span><div class="bar"><i style="width:${m.planned}%"></i></div><span>${pct(m.planned)}</span></div></div></div>`; }).join('')}</div>` : empty('لا توجد مشاريع نشطة')}
-      <h2 style="margin-top:20px">حالة المشاريع</h2>${ragStack(P.rag)}</section>
-    <section class="panel"><h2>خريطة المخاطر المفتوحة</h2>${heatMap(P.openRisks)}</section>
+      <h2 style="margin-top:20px">${icon('folder', 'sm')}حالة المشاريع</h2>${ragStack(P.rag)}</section>
+    <section class="panel"><h2>${icon('risk', 'sm')}خريطة المخاطر المفتوحة</h2>${heatMap(P.openRisks)}</section>
   </div>`;
 }
 /* ---------- الملخص التنفيذي ---------- */
@@ -1739,13 +1740,13 @@ function projOverview(p, m, can) {
   return `<div class="grid g2">
   ${can && p.status === 'active' ? `<div style="grid-column:1/-1">${decisionPanel([p], false, 'dqP')}</div>` : ''}
   <section class="panel" style="grid-column:1/-1"><h2>${icon('cal', 'sm')}الـ14 يوماً القادمة</h2>${upStrip(upcoming(p.id, 14))}</section>
-  ${(p.phases || []).length ? `<section class="panel" style="grid-column:1/-1"><h2>المراحل</h2>${timeline(p)}</section>` : ''}
+  ${(p.phases || []).length ? `<section class="panel" style="grid-column:1/-1"><h2>${icon('layers', 'sm')}المراحل</h2>${timeline(p)}</section>` : ''}
   ${p.status === 'active' ? blockersPanel(p, can) : ''}
   ${whatIfPanel(p, m)}
-  <section class="panel"><h2>توصيات استباقية</h2>${recList(recs(p))}</section>
-  ${hasOrgs ? `<section class="panel"><h2>مسار تصفية الجمعيات</h2>${funnel(p.id)}</section>` : ''}
-  <section class="panel"><h2>تنبيهات المشروع</h2>${alertList(alerts(p.id))}</section>
-  <section class="panel" style="grid-column:1/-1"><h2>بيانات المشروع</h2>
+  <section class="panel"><h2>${icon('info', 'sm')}توصيات استباقية</h2>${recList(recs(p))}</section>
+  ${hasOrgs ? `<section class="panel"><h2>${icon('flag', 'sm')}مسار تصفية الجمعيات</h2>${funnel(p.id)}</section>` : ''}
+  <section class="panel"><h2>${icon('bell', 'sm')}تنبيهات المشروع</h2>${alertList(alerts(p.id))}</section>
+  <section class="panel" style="grid-column:1/-1"><h2>${icon('info', 'sm')}بيانات المشروع</h2>
   ${p.description ? `<p style="margin-top:0">${esc(p.description)}</p>` : ''}
   <dl class="info"><div><dt>مدير المشروع</dt><dd>${esc(userName(p.managerId))}</dd></div><div><dt>الجهة الراعية / الممولة</dt><dd>${esc(p.sponsor || '—')}</dd></div>
   <div><dt>البداية</dt><dd>${fmtD(p.startDate)}</dd></div><div><dt>النهاية المخططة</dt><dd>${fmtD(p.endDate)}</dd></div>
@@ -1764,11 +1765,11 @@ function projPlan(p, m, can) {
   const sortT = a => a.slice().sort((x, y) => String(x.startDate || x.dueDate).localeCompare(String(y.startDate || y.dueDate)) || String(x.dueDate).localeCompare(String(y.dueDate)));
   const none = m.tasks.filter(t => !phs.some(ph => ph.id === t.phaseId));
   const open = S.ui.openPh || (phs.find(ph => phaseInfo(p, ph).current) || phs[0] || {}).id;
-  return `<section class="panel"><h2>المخطط الزمني ${`<span class="tools"><button class="btn sm" data-act="export" data-k="tasks" data-id="${esc(p.id)}">تصدير Excel</button>${can ? `<button class="btn sm" data-act="add-phase" data-id="${esc(p.id)}">مرحلة جديدة</button><button class="btn sm pri" data-act="add-task" data-id="${esc(p.id)}">مهمة جديدة</button>` : ''}</span>`}</h2>${(p.phases || []).length ? gantt(p, can) : ''}</section>
+  return `<section class="panel"><h2>${icon('cal', 'sm')}المخطط الزمني ${`<span class="tools"><button class="btn sm" data-act="export" data-k="tasks" data-id="${esc(p.id)}">تصدير Excel</button>${can ? `<button class="btn sm" data-act="add-phase" data-id="${esc(p.id)}">مرحلة جديدة</button><button class="btn sm pri" data-act="add-task" data-id="${esc(p.id)}">مهمة جديدة</button>` : ''}</span>`}</h2>${(p.phases || []).length ? gantt(p, can) : ''}</section>
   ${phs.map(ph => { const i = phaseInfo(p, ph); return `<details class="panel phase" data-ph="${esc(ph.id)}"${open === ph.id ? ' open' : ''}><summary><span><b>${esc(ph.name)}</b> <small class="muted">${fmtD(ph.start)} – ${fmtD(ph.end)} · ${i.ts.length} مهمة · ${pct(i.prog)}</small></span><span class="pill c-${i.late ? 'red' : i.st === 'done' ? 'done' : i.st === 'doing' ? 'amber' : 'hold'}">${PHST[i.st]}${i.late ? ' · متأخرة' : ''}</span></summary>
   ${can ? `<div class="tools" style="margin:10px 0"><button class="btn sm" data-act="add-task" data-id="${esc(p.id)}" data-ph="${esc(ph.id)}">مهمة في هذه المرحلة</button><button class="btn sm" data-act="edit-phase" data-id="${esc(p.id)}" data-ph="${esc(ph.id)}">تعديل المرحلة</button>${i.ts.length ? '' : `<button class="btn sm del" data-act="del-phase" data-id="${esc(p.id)}" data-ph="${esc(ph.id)}">حذف المرحلة</button>`}</div>` : ''}
   ${i.ts.length ? taskRows(sortT(i.ts), can) : empty('لا توجد مهام في هذه المرحلة')}</details>`; }).join('')}
-  ${none.length || !phs.length ? `<section class="panel"><h2>${phs.length ? 'مهام بدون مرحلة' : 'المهام'} ${!phs.length && can ? `<button class="btn sm pri" data-act="add-task" data-id="${esc(p.id)}">مهمة جديدة</button>` : ''}</h2>${none.length ? taskRows(sortT(none), can) : empty('لا توجد مهام بعد')}</section>` : ''}`;
+  ${none.length || !phs.length ? `<section class="panel"><h2>${icon('tasks', 'sm')}${phs.length ? 'مهام بدون مرحلة' : 'المهام'} ${!phs.length && can ? `<button class="btn sm pri" data-act="add-task" data-id="${esc(p.id)}">مهمة جديدة</button>` : ''}</h2>${none.length ? taskRows(sortT(none), can) : empty('لا توجد مهام بعد')}</section>` : ''}`;
 }
 function riskRows(list, showProj) {
   return `<div class="scroll"><table class="stack"><thead><tr><th>النوع</th><th>العنوان</th>${showProj ? '<th>المشروع</th>' : ''}<th>الدرجة</th><th>المسؤول</th><th>خطة المعالجة</th><th>الحالة</th><th></th></tr></thead><tbody>
@@ -1777,8 +1778,8 @@ function riskRows(list, showProj) {
 }
 function projRisks(p, m, can) {
   const list = risksOf(p.id).slice().sort((a, b) => (a.status === 'closed') - (b.status === 'closed') || score(b) - score(a));
-  return `<div class="grid g2"><section class="panel" style="grid-column:1/-1"><h2>سجل المخاطر والقضايا ${can ? `<button class="btn sm pri" data-act="add-risk" data-id="${esc(p.id)}">إضافة</button>` : ''}</h2>${list.length ? riskRows(list) : empty('لا توجد مخاطر مسجلة')}</section>
-  <section class="panel"><h2>خريطة المخاطر المفتوحة</h2>${heatMap(m.risks)}</section></div>`;
+  return `<div class="grid g2"><section class="panel" style="grid-column:1/-1"><h2>${icon('risk', 'sm')}سجل المخاطر والقضايا ${can ? `<button class="btn sm pri" data-act="add-risk" data-id="${esc(p.id)}">إضافة</button>` : ''}</h2>${list.length ? riskRows(list) : empty('لا توجد مخاطر مسجلة')}</section>
+  <section class="panel"><h2>${icon('risk', 'sm')}خريطة المخاطر المفتوحة</h2>${heatMap(m.risks)}</section></div>`;
 }
 function actionRows(list, showProj) {
   const t0 = todayStr();
@@ -1788,7 +1789,7 @@ function actionRows(list, showProj) {
 }
 function projActions(p, m, can) {
   const list = actionsOf(p.id).slice().sort((a, b) => (a.status === 'done') - (b.status === 'done') || String(a.dueDate).localeCompare(String(b.dueDate)));
-  return `<section class="panel"><h2>قائمة متابعة الإجراءات ${can ? `<button class="btn sm pri" data-act="add-action" data-id="${esc(p.id)}">إجراء جديد</button>` : ''}</h2>${list.length ? actionRows(list) : empty('لا توجد إجراءات')}</section>`;
+  return `<section class="panel"><h2>${icon('actions', 'sm')}قائمة متابعة الإجراءات ${can ? `<button class="btn sm pri" data-act="add-action" data-id="${esc(p.id)}">إجراء جديد</button>` : ''}</h2>${list.length ? actionRows(list) : empty('لا توجد إجراءات')}</section>`;
 }
 function reportRows(list, showProj) {
   return `<div class="scroll"><table class="stack"><thead><tr><th>التقرير</th>${showProj ? '<th>المشروع</th>' : ''}<th>المؤشر</th><th>الإنجاز</th><th>أعدّه</th><th></th></tr></thead><tbody>
@@ -1799,11 +1800,11 @@ function reportRows(list, showProj) {
 function projReports(p, m, can) {
   const list = S.data.reports.filter(r => r.projectId === p.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const dl = delsOf(p.id).slice().sort((a, b) => String(a.due).localeCompare(String(b.due))), t0 = todayStr(), work = canWork(p);
-  return `<section class="panel"><h2>جدول التقارير المرحلية والختامي ${can ? `<button class="btn sm" data-act="add-del" data-id="${esc(p.id)}">إضافة تقرير للجدول</button>` : ''}</h2>
+  return `<section class="panel"><h2>${icon('report', 'sm')}جدول التقارير المرحلية والختامي ${can ? `<button class="btn sm" data-act="add-del" data-id="${esc(p.id)}">إضافة تقرير للجدول</button>` : ''}</h2>
   ${dl.length ? `<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>التقرير</th><th>الفترة</th><th>موعد التسليم</th><th>الحالة</th><th></th></tr></thead><tbody>
   ${dl.map(d => { const n = d.due ? diffDays(d.due, t0) : null, late = d.status !== 'done' && n !== null && n < 0; return `<tr data-rid="${esc(d.id)}"><td class="n">${esc(d.num || '')}</td><td><b>${esc(d.title)}</b>${d.link ? ` · <a href="${esc(d.link)}" target="_blank" rel="noopener">الملف</a>` : ''}${d.notes ? `<br><small class="muted">${esc(d.notes)}</small>` : ''}</td><td>${esc(d.period || '—')}</td><td class="n${late ? ' c-red' : ''}">${fmtD(d.due)}${d.status !== 'done' && n !== null ? `<br><small>${n < 0 ? 'متأخر ' + -n + ' يوم' : n === 0 ? 'اليوم' : 'بعد ' + n + ' يوم'}</small>` : ''}</td><td>${statusTag(DST, d.status)}</td><td class="acts">${work ? `<button class="btn sm" data-act="edit-del" data-id="${esc(d.id)}">تحديث</button>` : ''}${can ? ` <button class="btn sm del" data-act="del-del" data-id="${esc(d.id)}">حذف</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>` : empty('لا يوجد جدول تقارير')}</section>
-  <section class="panel" style="margin-top:16px"><h2>تقارير الحالة الدورية ${can ? `<span class="tools"><button class="btn sm pri" data-act="new-report" data-id="${esc(p.id)}" data-type="weekly">تقرير أسبوعي</button><button class="btn sm" data-act="new-report" data-id="${esc(p.id)}" data-type="monthly">تقرير شهري</button></span>` : ''}</h2>${list.length ? reportRows(list) : empty('لم يصدر تقرير حالة بعد. يُبنى التقرير تلقائياً من بيانات المشروع ثم تكمله.')}</section>`;
+  <section class="panel" style="margin-top:16px"><h2>${icon('report', 'sm')}تقارير الحالة الدورية ${can ? `<span class="tools"><button class="btn sm pri" data-act="new-report" data-id="${esc(p.id)}" data-type="weekly">تقرير أسبوعي</button><button class="btn sm" data-act="new-report" data-id="${esc(p.id)}" data-type="monthly">تقرير شهري</button></span>` : ''}</h2>${list.length ? reportRows(list) : empty('لم يصدر تقرير حالة بعد. يُبنى التقرير تلقائياً من بيانات المشروع ثم تكمله.')}</section>`;
 }
 const PROJ_ROLES = ['مدير المشروع', 'نائب مدير المشروع', 'منسق المشروع', 'محلل أعمال', 'قائد الفريق التقني', 'مطوّر', 'مصمم تجربة المستخدم', 'مسؤول الجودة والاختبار', 'مسؤول الأمن السيبراني', 'مسؤول الامتثال', 'مستشار', 'مدرب', 'مسؤول التواصل والتسويق', 'مسؤول مالي', 'ممثل الجهة الشريكة', 'ممثل الجهة المستفيدة', 'راعي المشروع', 'عضو اللجنة التوجيهية'];
 function roleSelect(p, id, u) {
@@ -1813,7 +1814,7 @@ function roleSelect(p, id, u) {
 }
 function projTeam(p) {
   const ids = projAccess(p), can = canManage(p);
-  return `<section class="panel"><h2>فريق المشروع</h2><div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>الدور في المشروع</th><th>الدور في النظام</th><th>الجهة</th><th>مهام مفتوحة</th></tr></thead><tbody>
+  return `<section class="panel"><h2>${icon('team', 'sm')}فريق المشروع</h2><div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>الدور في المشروع</th><th>الدور في النظام</th><th>الجهة</th><th>مهام مفتوحة</th></tr></thead><tbody>
   ${ids.map(id => { const u = user(id) || {name: '—'}, r = teamRole(p, id); const open = tasksOf(p.id).filter(t => t.assigneeId === id && t.status !== 'done').length;
     return `<tr><td><b>${esc(u.name)}</b>${id === p.managerId ? ' <span class="tag">مدير المشروع</span>' : coMgr(p).includes(id) ? ' <span class="tag gold">مدير مشارك</span>' : ''}</td>
     <td>${can ? roleSelect(p, id, u)  : r ? `<span class="tag gold">${esc(r)}</span>` : '<span class="muted">—</span>'}</td>
@@ -1826,7 +1827,7 @@ function projTeam(p) {
 /* ---------- وحدات المسرعة ---------- */
 function projWps(p, m, can) {
   const list = wpsOf(p.id).slice().sort((a, b) => (+a.code || 0) - (+b.code || 0));
-  return `<section class="panel"><h2>هيكل تجزئة العمل وتوزيع المسؤوليات ${can ? `<button class="btn sm pri" data-act="add-wp" data-id="${esc(p.id)}">حزمة جديدة</button>` : ''}</h2>
+  return `<section class="panel"><h2>${icon('box', 'sm')}هيكل تجزئة العمل وتوزيع المسؤوليات ${can ? `<button class="btn sm pri" data-act="add-wp" data-id="${esc(p.id)}">حزمة جديدة</button>` : ''}</h2>
   ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>حزمة العمل</th><th>الأعمال الرئيسة</th><th>المخرج الرئيس</th><th>المسؤول</th><th>الأدوار المساندة</th><th>الحالة</th>${can ? '<th></th>' : ''}</tr></thead><tbody>
   ${list.map(w => `<tr><td class="n">${esc(w.code)}</td><td><b>${esc(w.name)}</b></td><td>${esc(w.works || '')}</td><td>${esc(w.output || '')}</td><td>${esc(userName(w.ownerId))}</td><td><small>${esc(w.support || '')}</small></td><td>${statusTag(WPST, w.status)}</td>${can ? `<td class="acts"><button class="btn sm" data-act="edit-wp" data-id="${esc(w.id)}">تعديل</button> <button class="btn sm del" data-act="del-wp" data-id="${esc(w.id)}">حذف</button></td>` : ''}</tr>`).join('')}
   </tbody></table></div>` : empty('لا توجد حزم عمل')}</section>`;
@@ -2250,7 +2251,7 @@ function projOrgs(p, m, can) {
   ${chatsPanel(p)}
   ${assessPanel(p)}
   ${refsPanel(p)}
-  <section class="panel" style="margin-top:16px"><h2>سجل الجمعيات (${all.length}) <span class="tools">${work ? `<button class="btn sm pri" data-act="add-org" data-id="${esc(p.id)}">جمعية جديدة</button><button class="btn sm" data-act="import-orgs" data-id="${esc(p.id)}">استيراد من جدول</button><button class="btn sm" data-act="scores" data-id="${esc(p.id)}">إدخال درجات القياس</button><button class="btn sm" data-act="promote" data-id="${esc(p.id)}">اعتماد الانتقال</button>` : ''}${can ? `<button class="btn sm" data-act="bulk-req" data-id="${esc(p.id)}">طلب تسليم من الجمعيات</button>` : ''}<button class="btn sm" data-act="export" data-k="orgs" data-id="${esc(p.id)}">تصدير Excel</button></span></h2>
+  <section class="panel" style="margin-top:16px"><h2>${icon('building', 'sm')}سجل الجمعيات (${all.length}) <span class="tools">${work ? `<button class="btn sm pri" data-act="add-org" data-id="${esc(p.id)}">جمعية جديدة</button><button class="btn sm" data-act="import-orgs" data-id="${esc(p.id)}">استيراد من جدول</button><button class="btn sm" data-act="scores" data-id="${esc(p.id)}">إدخال درجات القياس</button><button class="btn sm" data-act="promote" data-id="${esc(p.id)}">اعتماد الانتقال</button>` : ''}${can ? `<button class="btn sm" data-act="bulk-req" data-id="${esc(p.id)}">طلب تسليم من الجمعيات</button>` : ''}<button class="btn sm" data-act="export" data-k="orgs" data-id="${esc(p.id)}">تصدير Excel</button></span></h2>
   <div class="tools" style="margin-bottom:12px"><input id="flt-oq" data-filter="oq" type="search" placeholder="بحث بالاسم أو الممثل أو المحافظة" value="${esc(S.ui.oq || '')}">${sel('ost', OST, 'كل المراحل')}${sel('ofield', FIELDS.map(f => [f, f]), 'كل المجالات')}</div>
   ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الجمعية</th><th>المجال</th><th>الممثل والتواصل</th><th>المرحلة</th><th>الحضور</th><th>التحسن المعرفي</th><th>تحسن الجاهزية</th><th>الإنجازات</th>${work ? '<th></th>' : ''}</tr></thead><tbody>
   ${list.map(o => { const a = orgAtt(o); return `<tr><td><a href="#org-${esc(o.id)}"><b>${esc(o.name)}</b></a>${o.city ? `<br><small class="muted">${esc(o.city)}</small>` : ''}</td><td>${esc(o.field || '—')}${PRIORITY_FIELDS.includes(o.field) ? ' <span class="tag gold">أولوية</span>' : ''}</td><td>${esc(o.contactName || '—')}${o.phone ? `<br><small dir="ltr">${esc(o.phone)}</small>` : ''}</td><td>${statusTag(OST, o.stage)}</td><td class="n">${a ? `<span class="${a.pct < ATT_MIN() ? 'c-red' : 'c-green'}">${pct(a.pct)}</span><br><small class="muted">${a.a} من ${a.n}</small>` : '—'}</td><td class="n">${diff(o.knowPre, o.knowPost)}</td><td class="n">${diff(o.readyPre, o.readyPost)}</td><td>${flag(o.foundationDone || rank(o) >= 3, 'التأسيس')}${flag(o.sessionDone, 'الجلسة')}${flag(o.unitDone, 'الوحدة')}${flag(o.offerSubmitted, 'قدّمت عرضاً')}${flag(o.awarded, 'ترسية')}</td>${work ? `<td class="acts">${can && !orgAccount(o) ? `<button class="btn sm" data-act="invite-org" data-id="${esc(o.id)}" title="${o.invitedAt ? 'أُرسلت دعوة في ' + fmtD(localDate(o.invitedAt)) : ''}">${o.invitedAt ? 'إعادة الدعوة' : 'إنشاء حساب'}</button> ` : orgAccount(o) ? '<span class="tag ok" title="للجمعية حساب دخول">حساب مفعّل</span> ' : ''}<button class="btn sm" data-act="edit-org" data-id="${esc(o.id)}">تحديث</button>${can ? ` <button class="btn sm del" data-act="del-org" data-id="${esc(o.id)}">حذف</button>` : ''}</td>` : ''}</tr>`; }).join('')}
@@ -2263,7 +2264,7 @@ function projEvents(p, m, can) {
   return `<div class="kpis"><div class="kpi"><small>الورش المنفذة</small><b>${ws.filter(e => e.status === 'done').length}</b><span>من ${ws.length} مجدولة</span></div>
   <div class="kpi"><small>الاستضافات المنفذة</small><b>${hs.filter(e => e.status === 'done').length}</b><span>من ${hs.length}</span></div>
   <div class="kpi${att && att < (CFG.attendanceMin || 80) ? ' warn' : ''}"><small>متوسط الحضور</small><b>${list.some(e => e.status === 'done' && +e.invited) ? pct(att) : '—'}</b><span>المستهدف ${CFG.attendanceMin || 80}% على الأقل</span></div></div>
-  <section class="panel"><h2>الورش والاستضافات واللقاءات <span class="tools"><button class="btn sm" data-act="export" data-k="events" data-id="${esc(p.id)}">تصدير Excel</button>${work ? `<button class="btn sm pri" data-act="add-ev" data-id="${esc(p.id)}">فعالية جديدة</button>` : ''}</span></h2>
+  <section class="panel"><h2>${icon('present', 'sm')}الورش والاستضافات واللقاءات <span class="tools"><button class="btn sm" data-act="export" data-k="events" data-id="${esc(p.id)}">تصدير Excel</button>${work ? `<button class="btn sm pri" data-act="add-ev" data-id="${esc(p.id)}">فعالية جديدة</button>` : ''}</span></h2>
   <p class="muted" style="margin-top:0;font-size:13px">«سجل الحضور» يحدد الجمعيات الحاضرة، فتُحسب نسبة حضور كل جمعية تلقائياً ويُعتمد عليها في الانتقال بين المراحل.</p>
   ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الفعالية</th><th>النوع</th><th>المرحلة</th><th>التاريخ</th><th>المقدم</th><th>الحالة</th><th>الحضور</th>${work ? '<th></th>' : ''}</tr></thead><tbody>
   ${list.map(e => { const late = e.status === 'planned' && e.date && e.date < todayStr(); const a = +e.invited ? +e.attended / +e.invited * 100 : null; return `<tr data-rid="${esc(e.id)}"><td><b>${esc(e.title)}</b> ${evRatingHtml(e)}<br><small class="muted">${esc(e.audience || '')}</small></td><td>${statusTag(EVT, e.type)}</td><td>${esc(ph(e.phaseId))}</td><td class="n${late ? ' c-red' : ''}">${fmtD(e.date)}</td><td>${esc(e.presenter || '—')}</td><td>${statusTag(EVST, e.status)}</td><td class="n">${a != null ? `<span class="${a < (CFG.attendanceMin || 80) ? 'c-red' : ''}">${pct(a)}</span><br><small class="muted">${num(e.attended)} من ${num(e.invited)}</small>` : '—'}</td>${work ? `<td class="acts"><button class="btn sm${e.status !== 'done' && e.date <= todayStr() ? ' pri' : ''}" data-act="att" data-id="${esc(e.id)}">سجل الحضور</button> <button class="btn sm" data-act="edit-ev" data-id="${esc(e.id)}">تحديث</button>${can ? ` <button class="btn sm del" data-act="del-ev" data-id="${esc(e.id)}">حذف</button>` : ''}</td>` : ''}</tr>`; }).join('')}
@@ -2273,7 +2274,7 @@ function projEvents(p, m, can) {
 function projKpis(p, m, can) {
   const list = indsOf(p.id).slice().sort((a, b) => (+a.code || 0) - (+b.code || 0)), work = canWork(p), view = S.ui.kview || 'cards';
   const snaps = S.data.snapshots.filter(x => x.projectId === p.id).sort((a, b) => b.date.localeCompare(a.date));
-  return `<section class="panel"><h2>مؤشرات متابعة المشروع <span class="tools"><span class="seg"><button class="${view === 'cards' ? 'on' : ''}" data-act="kview" data-id="cards">بطاقات</button><button class="${view === 'table' ? 'on' : ''}" data-act="kview" data-id="table">جدول</button></span><button class="btn sm" data-act="print-kpis" data-id="${esc(p.id)}">طباعة / PDF</button><button class="btn sm" data-act="export" data-k="indicators" data-id="${esc(p.id)}">تصدير Excel</button>${work ? `<button class="btn sm pri" data-act="add-ind" data-id="${esc(p.id)}">مؤشر جديد</button>` : ''}</span></h2>
+  return `<section class="panel"><h2>${icon('gauge', 'sm')}مؤشرات متابعة المشروع <span class="tools"><span class="seg"><button class="${view === 'cards' ? 'on' : ''}" data-act="kview" data-id="cards">بطاقات</button><button class="${view === 'table' ? 'on' : ''}" data-act="kview" data-id="table">جدول</button></span><button class="btn sm" data-act="print-kpis" data-id="${esc(p.id)}">طباعة / PDF</button><button class="btn sm" data-act="export" data-k="indicators" data-id="${esc(p.id)}">تصدير Excel</button>${work ? `<button class="btn sm pri" data-act="add-ind" data-id="${esc(p.id)}">مؤشر جديد</button>` : ''}</span></h2>
   <p class="muted" style="margin-top:0;font-size:13px">اضغط أي مؤشر لعرض السجلات التي يتكوّن منها. تُحفظ لقطة أسبوعية للمؤشرات تلقائياً${snaps.length ? ` (آخر لقطة ${fmtD(snaps[0].date)})` : ''}، ومنها يُرسم خط الاتجاه وسهم التغير.</p>
   ${!list.length ? empty('لا توجد مؤشرات') : view === 'cards' ? `<h3 class="ksec">المؤشرات الرقمية</h3>${kpiGrid(list.filter(i => +i.target > 0))}${list.some(i => !(+i.target > 0)) ? `<h3 class="ksec">مؤشرات تُحدَّد مستهدفاتها لاحقاً</h3>${kpiGrid(list.filter(i => !(+i.target > 0)))}` : ''}` : indTable(list, work)}</section>`;
 }
@@ -2281,10 +2282,10 @@ function projLogframe(p, m, can) {
   const list = lfOf(p.id).slice().sort((a, b) => (+a.order || 0) - (+b.order || 0));
   const lv = list.filter(x => x.kind === 'level'), op = list.filter(x => x.kind === 'output');
   const act = x => can ? `<td class="acts"><button class="btn sm" data-act="edit-lf" data-id="${esc(x.id)}">تعديل</button> <button class="btn sm del" data-act="del-lf" data-id="${esc(x.id)}">حذف</button></td>` : '';
-  return `<section class="panel"><h2>الإطار المنطقي ${can ? `<button class="btn sm pri" data-act="add-lf" data-id="${esc(p.id)}">إضافة صف</button>` : ''}</h2>
+  return `<section class="panel"><h2>${icon('tree', 'sm')}الإطار المنطقي ${can ? `<button class="btn sm pri" data-act="add-lf" data-id="${esc(p.id)}">إضافة صف</button>` : ''}</h2>
   ${lv.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المستوى</th><th>وصف التغيير</th><th>مؤشر التحقق</th><th>المستهدف</th><th>وسيلة التحقق</th><th>الافتراضات</th>${can ? '<th></th>' : ''}</tr></thead><tbody>
   ${lv.map(x => `<tr><td><b>${esc(x.level)}</b></td><td>${esc(x.change)}</td><td>${esc(x.indicator)}</td><td>${esc(x.target)}</td><td>${esc(x.verification)}</td><td><small>${esc(x.assumptions)}</small></td>${act(x)}</tr>`).join('')}</tbody></table></div>` : empty('لا توجد مستويات')}</section>
-  <section class="panel" style="margin-top:16px"><h2>المخرجات والأنشطة الرئيسية</h2>
+  <section class="panel" style="margin-top:16px"><h2>${icon('box', 'sm')}المخرجات والأنشطة الرئيسية</h2>
   ${op.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الرمز</th><th>المخرج</th><th>الأنشطة الرئيسية</th><th>المستهدف</th><th>وسيلة التحقق</th>${can ? '<th></th>' : ''}</tr></thead><tbody>
   ${op.map(x => `<tr><td class="n">${esc(x.level)}</td><td><b>${esc(x.change)}</b></td><td>${esc(x.indicator)}</td><td>${esc(x.target)}</td><td>${esc(x.verification)}</td>${act(x)}</tr>`).join('')}</tbody></table></div>` : empty('لا توجد مخرجات')}</section>`;
 }
@@ -2803,13 +2804,13 @@ function orgView(id) {
   <div class="tools">${o.docsLink ? `<a class="btn" href="${esc(o.docsLink)}" target="_blank" rel="noopener">ملف المستندات</a>` : ''}${canManage(p) ? (orgAccount(o) ? '<span class="tag ok">حساب مفعّل</span>' : `<button class="btn" data-act="invite-org" data-id="${esc(o.id)}">${o.invitedAt ? 'إعادة إرسال الدعوة' : 'إنشاء حساب للجمعية'}</button>`) + `<button class="btn" data-act="add-req" data-id="${esc(p.id)}" data-org="${esc(o.name)}">طلب تسليم</button>` : ''}<button class="btn" data-act="print-org" data-id="${esc(o.id)}">طباعة / PDF</button>${work ? `<button class="btn pri" data-act="edit-org" data-id="${esc(o.id)}">تحديث البيانات</button>` : ''}</div></div>
   <section class="panel"><div class="stepper">${ORDER.map((st, k) => `<div class="${o.stage === 'excluded' ? '' : k < r ? 'done' : k === r ? 'cur' : ''}"><i>${k + 1}</i><span>${OST[st]}</span></div>`).join('')}</div>${o.stage === 'excluded' ? '<p class="c-red" style="margin:10px 0 0">الجمعية مستبعدة أو منسحبة</p>' : ''}</section>
   <div class="grid g2" style="margin-top:16px">
-  <section class="panel"><h2>الحضور</h2>${a ? `<div style="display:flex;gap:16px;align-items:center">${ring(a.pct, 84)}<div><b style="font-size:22px">${a.a} من ${a.n}</b><br><span class="muted">فعالية منفذة دُعيت إليها</span><br>${a.pct >= ATT_MIN() ? '<span class="tag ok">تستوفي شرط الانتقال</span>' : `<span class="tag" style="color:var(--red)">أقل من ${ATT_MIN()}%</span>`}</div></div>` : empty('لا يوجد سجل حضور بعد')}
+  <section class="panel"><h2>${icon('users', 'sm')}الحضور</h2>${a ? `<div style="display:flex;gap:16px;align-items:center">${ring(a.pct, 84)}<div><b style="font-size:22px">${a.a} من ${a.n}</b><br><span class="muted">فعالية منفذة دُعيت إليها</span><br>${a.pct >= ATT_MIN() ? '<span class="tag ok">تستوفي شرط الانتقال</span>' : `<span class="tag" style="color:var(--red)">أقل من ${ATT_MIN()}%</span>`}</div></div>` : empty('لا يوجد سجل حضور بعد')}
   ${evs.length ? `<ul class="list" style="margin-top:12px">${evs.map(e => { const on = (e.attendees || []).includes(o.id); return `<li><span class="dot b-${on ? 'green' : 'red'}"></span><div><b>${esc(e.title)}</b><small>${fmtD(e.date)} · ${on ? 'حضرت' : 'غابت'}</small></div></li>`; }).join('')}</ul>` : ''}</section>
-  <section class="panel"><h2>نتائج القياس</h2>${pair('القياس المعرفي', o.knowPre, o.knowPost)}${pair('مقياس الجاهزية', o.readyPre, o.readyPost)}</section>
-  <section class="panel"><h2>الإنجازات</h2><ul class="checks2">${flags.map(([k, l, v]) => `<li class="${(v ?? o[k]) ? 'on' : ''}">${(v ?? o[k]) ? '✓' : '○'} ${l}</li>`).join('')}</ul>${o.opportunity ? `<p><b>المنافسة:</b> ${esc(o.opportunity)}</p>` : ''}</section>
+  <section class="panel"><h2>${icon('chart', 'sm')}نتائج القياس</h2>${pair('القياس المعرفي', o.knowPre, o.knowPost)}${pair('مقياس الجاهزية', o.readyPre, o.readyPost)}</section>
+  <section class="panel"><h2>${icon('medal', 'sm')}الإنجازات</h2><ul class="checks2">${flags.map(([k, l, v]) => `<li class="${(v ?? o[k]) ? 'on' : ''}">${(v ?? o[k]) ? '✓' : '○'} ${l}</li>`).join('')}</ul>${o.opportunity ? `<p><b>المنافسة:</b> ${esc(o.opportunity)}</p>` : ''}</section>
   ${orgDeliveries(o, p)}
   ${orgChatPanel(o, p)}
-  <section class="panel"><h2>بيانات التواصل</h2><dl class="info"><div><dt>الممثل</dt><dd>${esc(o.contactName || '—')}</dd></div><div><dt>الجوال</dt><dd dir="ltr" style="text-align:start">${esc(o.phone || '—')}</dd></div><div><dt>البريد</dt><dd dir="ltr" style="text-align:start">${esc(o.email || '—')}</dd></div><div><dt>رقم الترخيص</dt><dd>${esc(o.regNo || '—')}</dd></div></dl>${o.notes ? `<p style="white-space:pre-wrap">${esc(o.notes)}</p>` : ''}</section></div>`;
+  <section class="panel"><h2>${icon('user', 'sm')}بيانات التواصل</h2><dl class="info"><div><dt>الممثل</dt><dd>${esc(o.contactName || '—')}</dd></div><div><dt>الجوال</dt><dd dir="ltr" style="text-align:start">${esc(o.phone || '—')}</dd></div><div><dt>البريد</dt><dd dir="ltr" style="text-align:start">${esc(o.email || '—')}</dd></div><div><dt>رقم الترخيص</dt><dd>${esc(o.regNo || '—')}</dd></div></dl>${o.notes ? `<p style="white-space:pre-wrap">${esc(o.notes)}</p>` : ''}</section></div>`;
 }
 
 /* ---------- نموذج التسجيل العام ---------- */
@@ -2827,7 +2828,7 @@ function registerView(pid) {
   if (!info) body = info === false ? '<h2>التسجيل غير متاح</h2><p class="muted">الرابط غير صحيح أو أُغلق التسجيل.</p>' : '<p class="muted">جارٍ التحميل…</p>';
   else if (!info.open) body = '<h2>أُغلق التسجيل</h2><p class="muted">شكراً لاهتمامكم، انتهت فترة التسجيل.</p>';
   else if (S.ui.regDone) body = `<h2>تم استلام طلبكم</h2><p class="muted">شكراً لتسجيل «${esc(S.ui.regDone)}». سيتواصل معكم فريق المشروع بعد مراجعة الطلب.</p><button class="linkbtn" data-act="reg-again">تسجيل جمعية أخرى</button>`;
-  else body = `<form class="lbox" data-form="register" data-pid="${esc(pid)}" novalidate><h2>بيانات الجمعية</h2>
+  else body = `<form class="lbox" data-form="register" data-pid="${esc(pid)}" novalidate><h2>${icon('building', 'sm')}بيانات الجمعية</h2>
     <label class="muted">اسم الجمعية *<input id="r-name" required maxlength="190"></label>
     <label class="muted">مجال عمل الجمعية *<select id="r-field" required><option value="">اختر</option>${FIELDS.map(f => `<option>${esc(f)}</option>`).join('')}</select></label>
     <label class="muted">المحافظة / المدينة *<input id="r-city" required maxlength="80"></label>
@@ -2871,7 +2872,7 @@ async function submitRegistration(f) {
 function regPanel(p) {
   if (!isStaff() && !canManage(p)) return '';
   const regs = S.data.registrations.filter(x => x.projectId === p.id).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-  return `<section class="panel" style="margin-top:16px"><h2>طلبات التسجيل الواردة (${regs.length}) <span class="tools"><button class="btn sm" data-act="reg-link" data-id="${esc(p.id)}">رابط التسجيل</button>${canManage(p) ? `<button class="btn sm" data-act="reg-toggle" data-id="${esc(p.id)}">${p.regOpen ? 'إغلاق التسجيل' : 'فتح التسجيل'}</button>` : ''}</span></h2>
+  return `<section class="panel" style="margin-top:16px"><h2>${icon('inbox', 'sm')}طلبات التسجيل الواردة (${regs.length}) <span class="tools"><button class="btn sm" data-act="reg-link" data-id="${esc(p.id)}">رابط التسجيل</button>${canManage(p) ? `<button class="btn sm" data-act="reg-toggle" data-id="${esc(p.id)}">${p.regOpen ? 'إغلاق التسجيل' : 'فتح التسجيل'}</button>` : ''}</span></h2>
   <p class="muted" style="margin-top:0;font-size:13px">التسجيل العام ${p.regOpen ? '<b class="c-green">مفتوح</b>' : '<b class="c-red">مغلق</b>'}. ترسل رابط النموذج لجمعية أفق لتنشره، وتصل الطلبات هنا لتقبلها في سجل الجمعيات أو ترفضها.</p>
   ${regs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الجمعية</th><th>المجال</th><th>المحافظة</th><th>الممثل والتواصل</th><th>وصل في</th><th></th></tr></thead><tbody>
   ${regs.map(x => `<tr><td><b>${esc(x.name)}</b>${x.regNo ? `<br><small class="muted">ترخيص ${esc(x.regNo)}</small>` : ''}${orgsOf(p.id).some(o => o.name.trim() === String(x.name).trim()) ? '<br><span class="tag" style="color:var(--red)">مسجلة مسبقاً</span>' : ''}</td><td>${esc(x.field)}</td><td>${esc(x.city)}</td><td>${esc(x.contactName)}<br><small dir="ltr">${esc(x.phone)}</small><br><small dir="ltr">${esc(x.email)}</small></td><td class="n">${fmtD(localDate(x.createdAt))}</td><td class="acts">${canWork(p) ? `<button class="btn sm pri" data-act="reg-accept" data-id="${esc(x.id)}">قبول في السجل</button> <button class="btn sm del" data-act="reg-reject" data-id="${esc(x.id)}">رفض</button>` : ''}</td></tr>`).join('')}
@@ -2983,7 +2984,7 @@ async function addMeetItems(id) {
 }
 function projMeetings(p, m, can) {
   const list = S.data.meetings.filter(x => x.projectId === p.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  return `<section class="panel"><h2>الاجتماعات والمحاضر ${can ? `<button class="btn sm pri" data-act="add-meet" data-id="${esc(p.id)}">اجتماع جديد</button>` : ''}</h2>
+  return `<section class="panel"><h2>${icon('chats', 'sm')}الاجتماعات والمحاضر ${can ? `<button class="btn sm pri" data-act="add-meet" data-id="${esc(p.id)}">اجتماع جديد</button>` : ''}</h2>
   <p class="muted" style="margin-top:0;font-size:13px">بنود المتابعة في كل اجتماع تتحول تلقائياً إلى إجراءات بمسؤول وموعد، وتظهر نسبة إنجازها هنا وفي المحضر المطبوع.</p>
   ${list.length ? `<div class="mcards">${list.map(x => { const a = meetActs(x), d = a.filter(y => y.status === 'done').length, late = a.filter(y => y.status !== 'done' && y.dueDate < todayStr()).length; return `<button class="mcard" data-act="view-meet" data-id="${esc(x.id)}"><span class="md"><b>${new Date(parseD(x.date)).getDate()}</b><small>${['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'][parseD(x.date).getMonth()]}</small></span><span class="mb"><b>${esc(x.title)}</b><small>${esc(MTYPE[x.type] || '')} · ${String(x.decisions || '').split(/\r?\n/).filter(Boolean).length} قرارات</small><span class="bar" style="margin-top:6px"><i style="width:${a.length ? d / a.length * 100 : 0}%"></i></span><small>${d} من ${a.length} بنود منجزة${late ? ` · <span class="c-red">${late} متأخرة</span>` : ''}</small></span></button>`; }).join('')}</div>` : empty('لا توجد اجتماعات مسجلة')}</section>`;
 }
@@ -3013,7 +3014,7 @@ function projLog(p) {
   const people = [...new Map(S.data.logs.filter(l => l.projectId === p.id).map(l => [l.by, l.byName || userName(l.by)])).entries()];
   const verb = {create: 'أضاف', update: 'عدّل', delete: 'حذف'};
   const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${fmtD(dstr(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-  return `<section class="panel"><h2>سجل التغييرات <button class="btn sm" data-act="export" data-k="logs" data-id="${esc(p.id)}">تصدير Excel</button></h2>
+  return `<section class="panel"><h2>${icon('history', 'sm')}سجل التغييرات <button class="btn sm" data-act="export" data-k="logs" data-id="${esc(p.id)}">تصدير Excel</button></h2>
   <div class="tools" style="margin-bottom:12px">${sel('lcol', Object.entries(COLL), 'كل الأنواع')}${sel('lby', people, 'كل المستخدمين')}</div>
   ${list.length ? `<ul class="loglist">${list.map(l => `<li class="lk-${l.kind}"><span class="lt">${when(l.at)}</span><div><b>${esc(l.byName || userName(l.by))}</b> ${verb[l.kind] || ''} ${esc(COLL[l.col] || l.col)} <b>«${esc(l.title || '')}»</b>${(l.changes || []).length ? `<ul>${l.changes.map(c => `<li>${esc(KEYL[c.k] || c.k)}: <del>${esc(c.from || '—')}</del> ← <ins>${esc(c.to || '—')}</ins></li>`).join('')}</ul>` : ''}</div></li>`).join('')}</ul>` : empty('لا توجد تغييرات مسجلة بعد. كل إضافة أو تعديل أو حذف يظهر هنا.')}</section>`;
 }
@@ -3127,7 +3128,7 @@ function calBody(pid) {
   const nav = `<div class="tools"><button class="btn" data-act="cal-m" data-id="${prev}" aria-label="الشهر السابق">→</button><b style="min-width:9em;text-align:center;font-size:18px">${MONTHS[mo - 1]} ${y}</b><button class="btn" data-act="cal-m" data-id="${next}" aria-label="الشهر التالي">←</button><button class="btn" data-act="cal-m" data-id="${t0.slice(0, 7)}">اليوم</button></div>`;
   const body = `<div class="calk">${Object.entries(CALK).filter(([k]) => k !== 'tender' || canTenders()).map(([k, [l, c]]) => `<button class="ck-${c}${off[k] ? ' off' : ''}" data-act="cal-k" data-id="${k}" aria-pressed="${!off[k]}"><i></i>${l}</button>`).join('')}</div>
   <section class="panel cal"><div class="cgrid">${['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'].map(d => `<div class="chd">${d}</div>`).join('')}${cells}</div></section>
-  <section class="panel" style="margin-top:16px"><h2>بنود ${MONTHS[mo - 1]} (${monthItems.length})</h2>${monthItems.length ? `<ul class="list">${monthItems.map(x => `<li><span class="dot k-${CALK[x.k][1]}"></span><div><a href="#${esc(x.href)}" data-act="cal-item" data-key="${esc(calKey(x))}"${P}>${esc(x.t)}</a><small>${fmtD(x.d)} · ${CALK[x.k][0]}${x.sub ? ' · ' + esc(x.sub) : ''}${!pid && x.pid && !isPartner() ? ' · ' + esc((proj(x.pid) || {}).code || (proj(x.pid) || {}).name || '') : ''}</small></div></li>`).join('')}</ul>` : empty('لا توجد بنود في هذا الشهر')}</section>`;
+  <section class="panel" style="margin-top:16px"><h2>${icon('tasks', 'sm')}بنود ${MONTHS[mo - 1]} (${monthItems.length})</h2>${monthItems.length ? `<ul class="list">${monthItems.map(x => `<li><span class="dot k-${CALK[x.k][1]}"></span><div><a href="#${esc(x.href)}" data-act="cal-item" data-key="${esc(calKey(x))}"${P}>${esc(x.t)}</a><small>${fmtD(x.d)} · ${CALK[x.k][0]}${x.sub ? ' · ' + esc(x.sub) : ''}${!pid && x.pid && !isPartner() ? ' · ' + esc((proj(x.pid) || {}).code || (proj(x.pid) || {}).name || '') : ''}</small></div></li>`).join('')}</ul>` : empty('لا توجد بنود في هذا الشهر')}</section>`;
   return {nav, body};
 }
 function calendarView() {
@@ -3598,8 +3599,8 @@ function apHome() {
   ${apCertSection(s)}
 
   <div class="grid g2">
-  <section class="panel ap-rise ap-rv"${R()}><h2>المطلوب منكم حسب الموعد <a href="#ptasks">الكل</a></h2>${items.filter(x => x.open).length ? `<ul class="list">${items.filter(x => x.open).slice(0, 6).map(x => { const n = x.due ? diffDays(x.due, t0) : 99; return `<li>${lvDot(n < 0 ? 'high' : n <= 3 ? 'medium' : 'low')}<div style="flex:1"><b>${esc(x.title)}</b><small>${esc(x.kind)} · ${x.due ? fmtD(x.due) + (n < 0 ? ` · <span class="c-red">متأخر ${-n} يوم</span>` : n === 0 ? ' · اليوم' : ` · بعد ${n} يوم`) : 'بلا موعد'}</small></div></li>`; }).join('')}</ul>` : empty('لا يوجد مطلوب مفتوح الآن')}</section>
-  <section class="panel ap-rise ap-rv"${R()}><h2>للتواصل</h2>${pm ? `<dl class="info"><div><dt>مدير البرنامج</dt><dd>${esc(pm.name)}${pm.email ? `<br><small dir="ltr">${esc(pm.email)}</small>` : ''}${pm.phone ? `<br><small dir="ltr">${esc(pm.phone)}</small>` : ''}</dd></div></dl>` : empty('—')}<p class="muted" style="font-size:13px">${CFG.driveHook ? 'اضغطوا «رفع تسليم» واختاروا الملف من جهازكم، فيُحفظ مباشرة لدى فريق البرنامج.' : 'ارفعوا الملفات على Google Drive أو OneDrive، واجعلوا الرابط متاحاً لمن لديه الرابط، ثم الصقوه في «رفع تسليم».'}</p><button class="btn pri" data-act="submit">${icon('upload', 'sm')}رفع تسليم</button></section>
+  <section class="panel ap-rise ap-rv"${R()}><h2>${icon('tasks', 'sm')}المطلوب منكم حسب الموعد <a href="#ptasks">الكل</a></h2>${items.filter(x => x.open).length ? `<ul class="list">${items.filter(x => x.open).slice(0, 6).map(x => { const n = x.due ? diffDays(x.due, t0) : 99; return `<li>${lvDot(n < 0 ? 'high' : n <= 3 ? 'medium' : 'low')}<div style="flex:1"><b>${esc(x.title)}</b><small>${esc(x.kind)} · ${x.due ? fmtD(x.due) + (n < 0 ? ` · <span class="c-red">متأخر ${-n} يوم</span>` : n === 0 ? ' · اليوم' : ` · بعد ${n} يوم`) : 'بلا موعد'}</small></div></li>`; }).join('')}</ul>` : empty('لا يوجد مطلوب مفتوح الآن')}</section>
+  <section class="panel ap-rise ap-rv"${R()}><h2>${icon('chats', 'sm')}للتواصل</h2>${pm ? `<dl class="info"><div><dt>مدير البرنامج</dt><dd>${esc(pm.name)}${pm.email ? `<br><small dir="ltr">${esc(pm.email)}</small>` : ''}${pm.phone ? `<br><small dir="ltr">${esc(pm.phone)}</small>` : ''}</dd></div></dl>` : empty('—')}<p class="muted" style="font-size:13px">${CFG.driveHook ? 'اضغطوا «رفع تسليم» واختاروا الملف من جهازكم، فيُحفظ مباشرة لدى فريق البرنامج.' : 'ارفعوا الملفات على Google Drive أو OneDrive، واجعلوا الرابط متاحاً لمن لديه الرابط، ثم الصقوه في «رفع تسليم».'}</p><button class="btn pri" data-act="submit">${icon('upload', 'sm')}رفع تسليم</button></section>
   </div></div>`;
 }
 function apJourney(s) {
@@ -3981,9 +3982,9 @@ function portalView() {
   </div>
   ${journey}
   <div class="grid g2">
-  <section class="panel" style="grid-column:1/-1"><h2>المطلوب منكم حسب الموعد</h2>${items.length ? `<ul class="list">${items.slice(0, 12).map(i => { const n = i.due ? diffDays(i.due, t0) : 99; return `<li>${lvDot(n < 0 ? 'high' : n <= 3 ? 'medium' : 'low')}<div style="flex:1"><b>${esc(i.title)}</b><small>${esc(i.kind)} · ${esc(i.st)} · ${i.due ? fmtD(i.due) + (n < 0 ? ` · <span class="c-red">متأخر ${-n} يوم</span>` : n === 0 ? ' · اليوم' : ` · بعد ${n} يوم`) : 'بلا موعد'}</small></div><div class="tools">${itemActs(i)}</div></li>`; }).join('')}</ul>` : empty('لا يوجد مطلوب منكم حالياً')}</section>
-  <section class="panel"><h2>آخر التسليمات <a href="#deliveries">الكل</a></h2>${subs.length ? `<ul class="list">${subs.slice(0, 6).map(x => `<li><div style="flex:1"><b>${esc(x.title)}</b><small>${fmtD(localDate(x.submittedAt))}${x.reviewNote ? ' · ملاحظة المراجع: ' + esc(x.reviewNote) : ''}</small></div>${subTag(x.status)}</li>`).join('')}</ul>` : empty('لم ترفعوا أي تسليم بعد')}</section>
-  <section class="panel"><h2>للتواصل</h2>${pm.length ? `<dl class="info">${pm.map((u, k) => `<div><dt>مدير المشروع · ${esc(ps[k].name)}</dt><dd>${esc(u.name)}${u.email ? `<br><small dir="ltr">${esc(u.email)}</small>` : ''}${u.phone ? `<br><small dir="ltr">${esc(u.phone)}</small>` : ''}</dd></div>`).join('')}</dl>` : empty('—')}<p class="muted" style="font-size:13px">ارفعوا الملفات على Google Drive أو OneDrive، واجعلوا الرابط متاحاً للعرض، ثم الصقوه في نموذج «رفع تسليم».</p></section></div>`;
+  <section class="panel" style="grid-column:1/-1"><h2>${icon('tasks', 'sm')}المطلوب منكم حسب الموعد</h2>${items.length ? `<ul class="list">${items.slice(0, 12).map(i => { const n = i.due ? diffDays(i.due, t0) : 99; return `<li>${lvDot(n < 0 ? 'high' : n <= 3 ? 'medium' : 'low')}<div style="flex:1"><b>${esc(i.title)}</b><small>${esc(i.kind)} · ${esc(i.st)} · ${i.due ? fmtD(i.due) + (n < 0 ? ` · <span class="c-red">متأخر ${-n} يوم</span>` : n === 0 ? ' · اليوم' : ` · بعد ${n} يوم`) : 'بلا موعد'}</small></div><div class="tools">${itemActs(i)}</div></li>`; }).join('')}</ul>` : empty('لا يوجد مطلوب منكم حالياً')}</section>
+  <section class="panel"><h2>${icon('inbox', 'sm')}آخر التسليمات <a href="#deliveries">الكل</a></h2>${subs.length ? `<ul class="list">${subs.slice(0, 6).map(x => `<li><div style="flex:1"><b>${esc(x.title)}</b><small>${fmtD(localDate(x.submittedAt))}${x.reviewNote ? ' · ملاحظة المراجع: ' + esc(x.reviewNote) : ''}</small></div>${subTag(x.status)}</li>`).join('')}</ul>` : empty('لم ترفعوا أي تسليم بعد')}</section>
+  <section class="panel"><h2>${icon('chats', 'sm')}للتواصل</h2>${pm.length ? `<dl class="info">${pm.map((u, k) => `<div><dt>مدير المشروع · ${esc(ps[k].name)}</dt><dd>${esc(u.name)}${u.email ? `<br><small dir="ltr">${esc(u.email)}</small>` : ''}${u.phone ? `<br><small dir="ltr">${esc(u.phone)}</small>` : ''}</dd></div>`).join('')}</dl>` : empty('—')}<p class="muted" style="font-size:13px">ارفعوا الملفات على Google Drive أو OneDrive، واجعلوا الرابط متاحاً للعرض، ثم الصقوه في نموذج «رفع تسليم».</p></section></div>`;
 }
 function ptasksView() {
   if (!myOrg()) return noOrg();
@@ -4001,10 +4002,10 @@ function deliveriesView() {
   const subs = vis('submissions').sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
   const target = x => { if (x.targetCol === 'general') return 'تسليم عام'; const c = {requests: S.data.requests, tasks: S.data.tasks, actions: S.data.actions}[x.targetCol]; const t = c && c.find(y => y.id === x.targetId); return t ? t.title : '—'; };
   return `<div class="head"><div><h1>التسليمات</h1><p>التسليمات المطلوبة من ${esc(myOrg())} وحالة مراجعتها</p></div><div class="tools"><button class="btn pri" data-act="submit">رفع تسليم</button></div></div>
-  <section class="panel"><h2>التسليمات المطلوبة</h2>${reqs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الحالة</th><th>آخر ملاحظة</th><th></th></tr></thead><tbody>
+  <section class="panel"><h2>${icon('upload', 'sm')}التسليمات المطلوبة</h2>${reqs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الحالة</th><th>آخر ملاحظة</th><th></th></tr></thead><tbody>
   ${reqs.map(q => { const last = subsOf('requests', q.id)[0]; return `<tr><td><b>${esc(q.title)}</b>${q.details ? `<br><small class="muted">${esc(q.details)}</small>` : ''}${fileChips(q.files, 'sm')}</td><td class="n">${dueTxt(q.due, reqSt(q) === 'accepted')}</td><td>${subTag(reqSt(q))}</td><td>${last && last.reviewNote ? esc(last.reviewNote) : '—'}</td><td class="acts">${threadBtn(q)}${reqSt(q) !== 'accepted' ? `<button class="btn sm${reqSt(q) === 'submitted' ? '' : ' pri'}" data-act="submit" data-col="requests" data-id="${esc(q.id)}">${reqSt(q) === 'open' ? 'رفع التسليم' : 'رفع نسخة جديدة'}</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>` : empty('لا توجد تسليمات مطلوبة حالياً')}</section>
-  <section class="panel" style="margin-top:16px"><h2>سجل ما رفعتموه (${subs.length})</h2>${subs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>التسليم</th><th>مرتبط بـ</th><th>أُرسل في</th><th>الحالة</th><th>ملاحظة المراجع</th></tr></thead><tbody>
+  <section class="panel" style="margin-top:16px"><h2>${icon('history', 'sm')}سجل ما رفعتموه (${subs.length})</h2>${subs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>التسليم</th><th>مرتبط بـ</th><th>أُرسل في</th><th>الحالة</th><th>ملاحظة المراجع</th></tr></thead><tbody>
   ${subs.map(x => `<tr><td><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}">${esc(x.title)}</a>${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ''}</td><td>${esc(target(x))}</td><td class="n">${fmtD(localDate(x.submittedAt))}<br><small class="muted">${esc(x.submittedByName || '')}</small></td><td>${subTag(x.status)}</td><td>${esc(x.reviewNote || '—')}</td></tr>`).join('')}
   </tbody></table></div>` : empty('لم ترفعوا أي تسليم بعد')}</section>`;
 }
@@ -4100,12 +4101,12 @@ function assocJourney() {
   const r = rank(o), a = o.attN ? {n: +o.attN, a: +o.attA, pct: +o.attA / +o.attN * 100} : (S.mode === 'demo' ? orgAtt(o) : null), t0 = todayStr();
   const up = scheduleOf(o.projectId).filter(e => e.status === 'planned' && e.date >= t0 && rank({stage: e.minStage || 'accepted'}) <= Math.max(r, 0)).slice(0, 5);
   const flags = [['أتمت ورش التأسيس', o.foundationDone || r >= 3], ['الجلسة الاستشارية', o.sessionDone], ['وحدة الإسناد', o.unitDone], ['تقديم عرض عبر اعتماد', o.offerSubmitted], ['ترسية', o.awarded]];
-  return `<section class="panel"><h2>مسيرة ${esc(o.name)} في المسرعة</h2><div class="stepper">${ORDER.map((st, k) => `<div class="${o.stage === 'excluded' ? '' : k < r ? 'done' : k === r ? 'cur' : ''}"><i>${k + 1}</i><span>${OST[st]}</span></div>`).join('')}</div>${o.stage === 'excluded' ? '<p class="c-red">الجمعية خارج المسار حالياً، تواصلوا مع مدير المشروع.</p>' : ''}</section>
+  return `<section class="panel"><h2>${icon('map', 'sm')}مسيرة ${esc(o.name)} في المسرعة</h2><div class="stepper">${ORDER.map((st, k) => `<div class="${o.stage === 'excluded' ? '' : k < r ? 'done' : k === r ? 'cur' : ''}"><i>${k + 1}</i><span>${OST[st]}</span></div>`).join('')}</div>${o.stage === 'excluded' ? '<p class="c-red">الجمعية خارج المسار حالياً، تواصلوا مع مدير المشروع.</p>' : ''}</section>
   <div class="grid g2" style="margin:16px 0">
-  <section class="panel"><h2>الحضور</h2>${a ? `<div style="display:flex;gap:16px;align-items:center">${ring(a.pct, 84)}<div><b style="font-size:22px">${a.a} من ${a.n}</b><br><span class="muted">فعالية حضرتموها</span><br>${a.pct >= ATT_MIN() ? '<span class="tag ok">تستوفون شرط الانتقال</span>' : `<span class="tag" style="color:var(--red)">الانتقال للمرحلة التالية يتطلب ${ATT_MIN()}% حضوراً</span>`}</div></div>` : empty('يظهر بعد أول ورشة')}</section>
-  <section class="panel"><h2>الورش والفعاليات القادمة</h2>${up.length ? `<ul class="list">${up.map(e => `<li><span class="dot k-ev"></span><div><b>${esc(e.title)}</b><small>${fmtD(e.date)} · ${esc(EVT[e.type] || '')}${e.presenter ? ' · ' + esc(e.presenter) : ''}</small></div></li>`).join('')}</ul>` : empty('لا توجد فعاليات قادمة لمرحلتكم الآن')}</section>
-  <section class="panel"><h2>نتائج القياس</h2>${scorePair('القياس المعرفي', o.knowPre, o.knowPost)}${scorePair('مقياس الجاهزية', o.readyPre, o.readyPost)}</section>
-  <section class="panel"><h2>الإنجازات</h2><ul class="checks2">${flags.map(([l, v]) => `<li class="${v ? 'on' : ''}">${v ? '✓' : '○'} ${l}</li>`).join('')}</ul></section></div>`;
+  <section class="panel"><h2>${icon('users', 'sm')}الحضور</h2>${a ? `<div style="display:flex;gap:16px;align-items:center">${ring(a.pct, 84)}<div><b style="font-size:22px">${a.a} من ${a.n}</b><br><span class="muted">فعالية حضرتموها</span><br>${a.pct >= ATT_MIN() ? '<span class="tag ok">تستوفون شرط الانتقال</span>' : `<span class="tag" style="color:var(--red)">الانتقال للمرحلة التالية يتطلب ${ATT_MIN()}% حضوراً</span>`}</div></div>` : empty('يظهر بعد أول ورشة')}</section>
+  <section class="panel"><h2>${icon('present', 'sm')}الورش والفعاليات القادمة</h2>${up.length ? `<ul class="list">${up.map(e => `<li><span class="dot k-ev"></span><div><b>${esc(e.title)}</b><small>${fmtD(e.date)} · ${esc(EVT[e.type] || '')}${e.presenter ? ' · ' + esc(e.presenter) : ''}</small></div></li>`).join('')}</ul>` : empty('لا توجد فعاليات قادمة لمرحلتكم الآن')}</section>
+  <section class="panel"><h2>${icon('chart', 'sm')}نتائج القياس</h2>${scorePair('القياس المعرفي', o.knowPre, o.knowPost)}${scorePair('مقياس الجاهزية', o.readyPre, o.readyPost)}</section>
+  <section class="panel"><h2>${icon('medal', 'sm')}الإنجازات</h2><ul class="checks2">${flags.map(([l, v]) => `<li class="${v ? 'on' : ''}">${v ? '✓' : '○'} ${l}</li>`).join('')}</ul></section></div>`;
 }
 
 
@@ -4120,7 +4121,7 @@ function assocDeliveriesPanel(p, can) {
   const groups = {};
   reqs.forEach(q => { const k = q.title + '|' + q.due; (groups[k] = groups[k] || {title: q.title, due: q.due, list: []}).list.push(q); });
   const G = Object.values(groups).sort((a, b) => String(a.due).localeCompare(String(b.due)));
-  return `<section class="panel" style="margin-top:16px"><h2>تسليمات الجمعيات <small class="muted" style="font-weight:400">${pend.length ? `<span class="c-amber">${pend.length} بانتظار مراجعتك</span>` : 'لا شيء بانتظار المراجعة'}</small></h2>
+  return `<section class="panel" style="margin-top:16px"><h2>${icon('upload', 'sm')}تسليمات الجمعيات <small class="muted" style="font-weight:400">${pend.length ? `<span class="c-amber">${pend.length} بانتظار مراجعتك</span>` : 'لا شيء بانتظار المراجعة'}</small></h2>
   ${pend.length ? `<h3 class="ksec">بانتظار المراجعة</h3><ul class="list">${pend.map(x => `<li data-rid="${esc(x.id)}"><div style="flex:1"><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}"><b>${esc(x.title)}</b></a><small>${orgLink(x.org)} · مرتبط بـ: ${esc(target(x))} · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools">${x.targetCol === 'requests' ? `<button class="btn sm" data-act="rt-open" data-id="${esc(x.targetId)}">${icon('msg', 'sm')}مراجعة المطابقة</button>` : ''}<button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</li>`).join('')}</ul>` : ''}
   ${G.length ? `<h3 class="ksec">التسليمات المطلوبة <small class="muted" style="font-weight:400">· اضغط على أي تسليم لعرض تفاصيله</small></h3><div class="scroll"><table class="stack"><thead><tr><th>المطلوب</th><th>الموعد</th><th>الجمعيات</th><th>سلّمت</th><th>مقبول</th><th>لم تسلّم</th>${isPMO() ? '<th></th>' : ''}</tr></thead><tbody>
   ${G.map(g => { const st = k => g.list.filter(q => reqSt(q) === k); const notYet = g.list.filter(q => ['open', 'returned'].includes(reqSt(q))); const late = g.due && g.due < t0;
@@ -4133,7 +4134,7 @@ function projPartners(p, m, can) {
   const an = assocNames(p.id);
   const orgs = [...new Set([...partnerOrgs().filter(o => !an.has(o)).filter(o => S.data.users.some(u => u.role === 'partner' && (u.org || '').trim() === o && projAccess(p).includes(u.id)) || [...S.data.tasks, ...S.data.actions, ...S.data.requests].some(x => x.projectId === p.id && x.org === o))])];
   const t0 = todayStr();
-  if (!orgs.length) return `<section class="panel"><h2>الجهات الشريكة</h2>${empty('لا توجد جهات شريكة مرتبطة بالمشروع. أضف مستخدماً بدور «جهة شريكة» واكتب اسم جهته، ثم أضفه لفريق المشروع.')}</section>`;
+  if (!orgs.length) return `<section class="panel"><h2>${icon('handshake', 'sm')}الجهات الشريكة</h2>${empty('لا توجد جهات شريكة مرتبطة بالمشروع. أضف مستخدماً بدور «جهة شريكة» واكتب اسم جهته، ثم أضفه لفريق المشروع.')}</section>`;
   return orgs.map(o => {
     const ts = S.data.tasks.filter(x => x.projectId === p.id && x.org === o), as = S.data.actions.filter(x => x.projectId === p.id && x.org === o);
     const reqs = S.data.requests.filter(x => x.projectId === p.id && x.org === o).sort((a, b) => String(a.due).localeCompare(String(b.due)));
@@ -4186,7 +4187,7 @@ function orgDeliveries(o, p) {
   const subs = S.data.submissions.filter(x => x.projectId === p.id && x.org === name).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
   if (!reqs.length && !subs.length) return '';
   const can = canOrgs(p);
-  return `<section class="panel"><h2>التسليمات</h2>
+  return `<section class="panel"><h2>${icon('upload', 'sm')}التسليمات</h2>
   ${subs.filter(x => x.status === 'submitted').map(x => `<div class="pendrow"><div><a href="${esc(x.link)}" target="_blank" rel="noopener" data-pv="${esc(x.title || '')}"><b>${esc(x.title)}</b></a><small class="muted"> · ${fmtD(localDate(x.submittedAt))}${x.note ? ' · ' + esc(x.note) : ''}</small></div>${can ? `<div class="tools">${x.targetCol === 'requests' ? `<button class="btn sm" data-act="rt-open" data-id="${esc(x.targetId)}">${icon('msg', 'sm')}مراجعة المطابقة</button>` : ''}<button class="btn sm pri" data-act="rev-ok" data-id="${esc(x.id)}">قبول</button><button class="btn sm" data-act="rev-back" data-id="${esc(x.id)}">إعادة مع ملاحظة</button></div>` : ''}</div>`).join('')}
   ${reqs.length ? `<div class="dl-list">${reqs.map(q => { const ss = subs.filter(x => x.targetCol === 'requests' && x.targetId === q.id); return dlItem(q.title, q.due, reqSt(q), ss, q.details, q.files); }).join('')}</div>` : ''}
   ${(() => { const other = subs.filter(x => !(x.targetCol === 'requests' && reqs.some(q => q.id === x.targetId))); return other.length ? `<h3 class="dl-h">تسليمات أخرى</h3><div class="dl-list">${other.map(x => dlItem(x.title, '', x.status, [x])).join('')}</div>` : ''; })()}</section>`;
@@ -4236,7 +4237,7 @@ function risksView() {
   <div class="tools"><select id="flt-rst" data-filter="rst"><option value="open"${st === 'open' ? ' selected' : ''}>المفتوحة</option><option value="closed"${st === 'closed' ? ' selected' : ''}>المغلقة</option><option value=""${st === '' ? ' selected' : ''}>الكل</option></select>
   ${sel('rtype', RTYPE, 'المخاطر والقضايا')}${sel('rproj', projOpts(), 'كل المشاريع')}<button class="btn" data-act="export" data-k="risks">تصدير Excel</button>${addable.length ? '<button class="btn pri" data-act="add-risk">إضافة</button>' : ''}</div></div>
   <div class="grid g2"><section class="panel" style="grid-column:1/-1">${list.length ? riskRows(list, true) : empty('لا توجد سجلات مطابقة')}</section>
-  <section class="panel"><h2>خريطة المخاطر (حسب التصفية)</h2>${heatMap(list.filter(r => r.status !== 'closed'))}</section></div>`;
+  <section class="panel"><h2>${icon('risk', 'sm')}خريطة المخاطر (حسب التصفية)</h2>${heatMap(list.filter(r => r.status !== 'closed'))}</section></div>`;
 }
 function actionsView() {
   const t0 = todayStr();
@@ -4261,9 +4262,9 @@ function alertsView() {
   allRecs.sort((a, b) => o[a.lv] - o[b.lv]);
   return `<div class="head"><div><h1>التنبيهات والتوصيات</h1><p>تُحسب تلقائياً من بيانات المشاريع عند كل تحديث</p></div></div>
   <div class="grid g2">
-  <section class="panel"><h2>تنبيهات عالية (${g('high').length})</h2>${alertList(g('high'))}</section>
-  <section class="panel"><h2>تنبيهات متوسطة ومنخفضة (${g('medium').length + g('low').length})</h2>${alertList([...g('medium'), ...g('low')])}</section>
-  <section class="panel" style="grid-column:1/-1"><h2>توصيات استباقية</h2>${allRecs.length ? `<ul class="list">${allRecs.map(r => `<li>${lvDot(r.lv)}<div>${esc(r.t)}<small><a href="#project-${esc(r.p.id)}">${esc(r.p.name)}</a></small></div></li>`).join('')}</ul>` : empty('لا توجد توصيات')}</section></div>`;
+  <section class="panel"><h2>${icon('alarm', 'sm')}تنبيهات عالية (${g('high').length})</h2>${alertList(g('high'))}</section>
+  <section class="panel"><h2>${icon('bell', 'sm')}تنبيهات متوسطة ومنخفضة (${g('medium').length + g('low').length})</h2>${alertList([...g('medium'), ...g('low')])}</section>
+  <section class="panel" style="grid-column:1/-1"><h2>${icon('info', 'sm')}توصيات استباقية</h2>${allRecs.length ? `<ul class="list">${allRecs.map(r => `<li>${lvDot(r.lv)}<div>${esc(r.t)}<small><a href="#project-${esc(r.p.id)}">${esc(r.p.name)}</a></small></div></li>`).join('')}</ul>` : empty('لا توجد توصيات')}</section></div>`;
 }
 function reportsView() {
   const list = vis('reports').slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));

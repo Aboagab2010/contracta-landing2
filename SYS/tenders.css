@@ -323,3 +323,13 @@
 .tn-log .tn-tbl{margin-top:8px}
 @media(max-width:760px){.tn-freq{grid-template-columns:1fr}.tn-when{grid-template-columns:1fr 1fr}.tn-pgrid.two{grid-template-columns:1fr}.tn-pfoot #tn-pnext{flex-basis:100%;margin:0}}
 .tn-wa>.tn-mact{flex-direction:row;flex:none;margin:0}
+
+.tn-chr{justify-content:flex-start}
+.tn-eon{margin:0 auto 0 0!important;font-weight:500;font-size:13px}
+.tn-eon em{font-style:normal;color:var(--muted)}
+.tn-eon input:checked~em{color:var(--ink)}
+.tn-switch.sm span{width:36px;height:20px}
+.tn-switch.sm span::after{width:14px;height:14px}
+.tn-switch.sm input:checked+span::after{inset-inline-start:19px}
+.tn-mailopts{display:flex;flex-direction:column;gap:10px}
+.tn-mailopts[hidden]{display:none}

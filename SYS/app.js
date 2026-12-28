@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.24.0';
+const APP_VERSION = '1.24.1';
 const CHANGELOG = [
+  {v: '1.24.1', d: '2026-12-29', items: ['تنبيهات المنافسات: مفتاح لتفعيل الإرسال إلى البريد أو إيقافه مع بقاء الإشعارات داخل المنصة، وزر الرسالة التجريبية لمدير مكتب المشاريع فقط']},
   {v: '1.24.0', d: '2026-12-29', items: ['رسائل تنبيهات المنافسات بهوية المستخدم: شعار الثيم الذي يراه وألوانه، أو هوية المنصة لمن ليس له ثيم']},
   {v: '1.23.1', d: '2026-12-29', items: ['رفع التسليمات: تُحفظ الملفات الجديدة في Google Drive حساب contract.data.sa@gmail.com']},
   {v: '1.23.0', d: '2026-12-28', items: ['تنبيهات المنافسات: تكرار البريد (فوري أو يومي أو أسبوعي) مع اختيار يوم ووقت الإرسال، وإشعار داخل المنصة بعدّاد على تبويب المنافسات، ورسالة واتساب جاهزة', 'شروط مطابقة جديدة: الجهات الحكومية وقيمة الكراسة، ومعاينة فورية لأقرب المنافسات المطابقة', 'تنبيه بنتائج ترسية المنافسات المتابَعة، وسجل الرسائل المرسلة، وزر «أرسل لي رسالة تجريبية»']},
@@ -3277,7 +3278,7 @@ function tnApi() {
     savePrefs: async (obj, kind) => { const cur = {...(tnCache.pref || {})}; delete cur.id; const keep = {lastSentAt: cur.lastSentAt || null, log: cur.log || [], lastDigest: cur.lastDigest || null, awSeen: cur.awSeen || null, brandImg: cur.brandImg || null};
       try { obj = {...obj, brand: await tnBrand()}; } catch (e) { console.warn('brand', e); }
       const fq = {instant: 'عند نشر منافسات مطابقة', daily: 'يومياً', weekly: 'أسبوعياً'}[obj.freq] || 'يومياً';
-      return run(() => B().put('tprefs', S.me.id, {...keep, testAt: cur.testAt || null, ...obj}), kind === 'test' ? 'طُلبت رسالة تجريبية، وتصل بريدك خلال 15 دقيقة تقريباً' : obj.enabled ? `حُفظت التفضيلات وستصلك التنبيهات ${fq}` : 'حُفظت التفضيلات (التنبيهات متوقفة)'); },
+      return run(() => B().put('tprefs', S.me.id, {...keep, testAt: cur.testAt || null, ...obj}), kind === 'test' ? 'طُلبت رسالة تجريبية، وتصل بريدك خلال 15 دقيقة تقريباً' : obj.enabled ? (obj.emailOn === false ? 'حُفظت التفضيلات (البريد متوقف، والإشعارات داخل المنصة فقط)' : `حُفظت التفضيلات وستصلك التنبيهات ${fq}`) : 'حُفظت التفضيلات (التنبيهات متوقفة)'); },
     onSeen: () => { S.tnNew = 0; render(); },
     newProject: preset => saveProject(null, preset),
     confirm: (t, ok) => confirmBox(t, ok), toast

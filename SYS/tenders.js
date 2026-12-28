@@ -489,12 +489,13 @@ function prefsHTML() {
   <form id="tn-pf" class="tn-form tn-pf2">
     <fieldset class="tn-sec"><legend>${svg('send') || svg('bell')} طريقة الاستلام والتوقيت</legend>
       <div class="tn-ch">
-        <div class="tn-chr"><b>البريد الإلكتروني</b><span class="tn-muted" dir="ltr">${esc(email)}</span></div>
+        <div class="tn-chr"><b>البريد الإلكتروني</b><span class="tn-muted" dir="ltr">${esc(email)}</span><label class="tn-switch sm tn-eon"><input type="checkbox" id="tn-pmail"${p.emailOn !== false ? ' checked' : ''}><span></span><em id="tn-pmail-t">${p.emailOn !== false ? 'الإرسال إلى البريد مفعّل' : 'الإرسال إلى البريد متوقف'}</em></label></div>
+        <div class="tn-mailopts" id="tn-mailopts"${p.emailOn !== false ? '' : ' hidden'}>
         <div class="tn-freq" role="radiogroup" aria-label="تكرار البريد">${FREQ.map(([k, l, d]) => `<label class="tn-fq"><input type="radio" name="tn-freq" value="${k}"${freq === k ? ' checked' : ''}><span><b>${l}</b><small>${d}</small></span></label>`).join('')}</div>
         <div class="tn-when" id="tn-when"${freq === 'instant' ? ' hidden' : ''}>
           <label class="tn-fld tn-wd" id="tn-wdw"${freq === 'weekly' ? '' : ' hidden'}><span>يوم الإرسال</span><select id="tn-pwd">${WDAYS.map((w, i) => `<option value="${i}"${(+p.wday || 0) === i ? ' selected' : ''}>${w}</option>`).join('')}</select></label>
           <label class="tn-fld"><span>وقت الإرسال (بتوقيت الرياض)</span><select id="tn-phr">${Array.from({length: 18}, (_, i) => i + 5).map(h => `<option value="${h}"${hour === h ? ' selected' : ''}>${hourLbl(h)}</option>`).join('')}</select></label>
-        </div>
+        </div></div>
       </div>
       <label class="tn-chk tn-chb"><input type="checkbox" id="tn-papp"${p.inApp !== false ? ' checked' : ''}><span><b>إشعار داخل المنصة</b><small class="tn-muted">عدّاد على تبويب «المنافسات» وقائمة بالجديد المطابق منذ آخر زيارة</small></span></label>
       <div class="tn-chk tn-chb tn-wa"><span>${svg('chat') || ''}<b>واتساب سريع</b><small class="tn-muted">رسالة جاهزة بالمنافسات المطابقة المفتوحة الآن، تنسخها أو تفتحها في واتساب لترسلها لمن تريد</small></span><span class="tn-mact"><button class="btn sm" type="button" data-tn="wa-copy">نسخ الرسالة</button><button class="btn sm" type="button" data-tn="wa-open">فتح واتساب</button></span></div>
@@ -512,7 +513,7 @@ function prefsHTML() {
       <label class="tn-chk tn-chb"><input type="checkbox" id="tn-paw"${p.awards !== false ? ' checked' : ''}><span><b>نتائج الترسية</b><small class="tn-muted">عند إعلان ترسية منافسة نتابعها: من فاز وبكم، وعدد المتقدمين</small></span></label>
     </fieldset>
     <div class="tn-pmatch" id="tn-pmatch" aria-live="polite"></div>
-    <div class="tn-mact tn-pfoot"><button class="btn pri" type="submit">حفظ التفضيلات</button><button class="btn" type="button" data-tn="test"${p.testAt && Date.now() - Date.parse(p.testAt) < 20 * 60e3 ? ' disabled' : ''}>${svg('mail') || ''}أرسل لي رسالة تجريبية</button>
+    <div class="tn-mact tn-pfoot"><button class="btn pri" type="submit">حفظ التفضيلات</button>${T.api.isPMO ? `<button class="btn" type="button" data-tn="test" title="لمدير مكتب المشاريع: لاختبار عمل نظام البريد"${p.testAt && Date.now() - Date.parse(p.testAt) < 20 * 60e3 ? ' disabled' : ''}>${svg('mail') || ''}أرسل لي رسالة تجريبية</button>` : ''}
       <span class="tn-muted" id="tn-pnext">${p.enabled ? nextSendTxt(p) : 'التنبيهات متوقفة'}</span></div>
   </form>
   <details class="tn-log"${log.length ? '' : ' hidden'}><summary>${svg('clock')} سجل الرسائل المرسلة <small class="tn-muted">(${(p.log || []).length})</small></summary>
@@ -520,6 +521,7 @@ function prefsHTML() {
   </section>`;
 }
 function nextSendTxt(p) {
+  if (p.emailOn === false) return 'الإرسال إلى البريد متوقف' + (p.inApp !== false ? '، وتصلك الإشعارات داخل المنصة' : '');
   const f = p.freq || 'daily', h = p.hour == null ? 7 : +p.hour;
   const last = p.lastSentAt ? ` · آخر رسالة ${fmtDT(new Date(p.lastSentAt))}` : '';
   if (f === 'instant') return 'تصلك رسالة عند نشر منافسات مطابقة جديدة' + last;
@@ -532,7 +534,7 @@ function prefsRead(box) {
   const num = id => { const v = String(box.querySelector(id).value || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.]/g, ''); return v ? +v : null; };
   return {enabled: box.querySelector('#tn-pon') ? box.querySelector('#tn-pon').checked : T.root.querySelector('#tn-pon').checked, filters, kw, minDays: +box.querySelector('#tn-pmin').value || 0, remind: box.querySelector('#tn-prem').checked,
     freq: (box.querySelector('input[name=tn-freq]:checked') || {}).value || 'daily', hour: +box.querySelector('#tn-phr').value, wday: +box.querySelector('#tn-pwd').value,
-    inApp: box.querySelector('#tn-papp').checked, awards: box.querySelector('#tn-paw').checked, valMin: num('#tn-pvmin'), valMax: num('#tn-pvmax')};
+    emailOn: box.querySelector('#tn-pmail').checked, inApp: box.querySelector('#tn-papp').checked, awards: box.querySelector('#tn-paw').checked, valMin: num('#tn-pvmin'), valMax: num('#tn-pvmax')};
 }
 function prefsMatch(p) {
   const now = Date.now(), kw = (p.kw || []).map(norm), f = p.filters || {};
@@ -551,6 +553,7 @@ function paintPrefsMatch() {
   const wk = m.filter(t => t._p && Date.now() - t._p < 7 * DAY).length;
   el.innerHTML = `<div class="tn-pm-h"><span class="tn-pm-n"><b>${n(m.length)}</b><small>منافسة مفتوحة تطابق الآن</small></span><span class="tn-pm-n"><b>${n(wk)}</b><small>نُشرت آخر 7 أيام</small></span>${any ? '' : '<span class="tn-muted">بلا شروط ستصلك كل المنافسات الجديدة. اختر أنشطة أو مناطق أو جهات أو كلمات لتقليلها.</span>'}</div>
   ${m.length ? `<ul class="tn-pm-l">${m.slice(0, 5).map(t => `<li><a href="${ETIMAD(t.i)}" target="_blank" rel="noopener">${esc(t.t)}</a><small>${esc(t.a || '')} · آخر موعد ${fmtDT(t._d)}${t.c ? ' · الكراسة ' + n(t.c) + ' ر.س' : ''}</small></li>`).join('')}</ul>${m.length > 5 ? `<small class="tn-muted">معاينة لأقرب 5 مواعيد من ${n(m.length)}</small>` : ''}` : '<p class="tn-muted" style="margin:6px 0 0">لا توجد منافسات مفتوحة تطابق هذه الشروط الآن، وسيصلك الجديد عند نشره.</p>'}`;
+  const mo = box.querySelector('#tn-mailopts'); if (mo) mo.hidden = !p.emailOn; const mt = box.querySelector('#tn-pmail-t'); if (mt) mt.textContent = p.emailOn ? 'الإرسال إلى البريد مفعّل' : 'الإرسال إلى البريد متوقف';
   const fq = p.freq; const w = box.querySelector('#tn-when'); if (w) w.hidden = fq === 'instant'; const wd = box.querySelector('#tn-wdw'); if (wd) wd.hidden = fq !== 'weekly';
   const nx = box.querySelector('#tn-pnext'); if (nx) nx.textContent = p.enabled ? nextSendTxt({...(T.api.prefs || {}), ...p}) : 'التنبيهات متوقفة';
 }
@@ -567,6 +570,7 @@ async function prefsAct(a, btn) {
     try { localStorage.setItem(seenKey(), String(Date.now())); } catch (e) {}
     T.api.onSeen && T.api.onSeen(); paintTab();
   } else if (a === 'test') {
+    if (!T.api.isPMO) return;
     if (!p.enabled) { T.api.toast('فعّل التنبيهات أولاً ثم احفظ', 'err'); return; }
     await T.api.savePrefs({...p, testAt: nowISO(), email: me().email || '', name: me().name || '', role: T.api.role, org: me().org || '', updatedAt: nowISO()}, 'test');
   }

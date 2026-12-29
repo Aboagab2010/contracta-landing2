@@ -14,6 +14,11 @@ h1,h2,h3{line-height:1.25;margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 .boot{display:grid;place-items:center;min-height:100vh;color:var(--muted)}
+.ap-page .boot,.ap-boot{background:#f5f6f8}
+.ap-page #app>.boot{font-size:0}
+.ap-spin{width:34px;height:34px;border-radius:50%;border:3px solid #dfe2e8;border-top-color:#9aa1ad;animation:ap-spin .8s linear infinite}
+@keyframes ap-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ap-spin{animation-duration:2.4s}}
 
 /* layout */
 .layout{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}

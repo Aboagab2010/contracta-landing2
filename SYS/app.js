@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.26.0';
+const APP_VERSION = '1.26.1';
 const CHANGELOG = [
+  {v: '1.26.1', d: '2026-12-29', items: ['رابط دخول الجمعيات ونموذج التسجيل يظهران بهوية الجهة صاحبة المشروع من أول لحظة، دون ظهور هوية الشركة قبلها']},
   {v: '1.26.0', d: '2026-12-29', items: ['تقليل استهلاك قاعدة البيانات: تخزين محلي يجعل إعادة تحميل الصفحة تقرأ المتغيّر فقط، وتحميل سجل التغييرات وسلة المحذوفات وسجل البريد عند فتحها فقط']},
   {v: '1.25.0', d: '2026-12-29', items: ['تنبيهات المنافسات عبر تليجرام: ربط الحساب ببوت @ContractAwardBot بضغطة، ووصول التنبيهات نفسها بنفس التوقيت والشروط، مع مفتاح تفعيل وإيقاف وإلغاء الربط']},
   {v: '1.24.1', d: '2026-12-29', items: ['تنبيهات المنافسات: مفتاح لتفعيل الإرسال إلى البريد أو إيقافه مع بقاء الإشعارات داخل المنصة، وزر الرسالة التجريبية لمدير مكتب المشاريع فقط']},
@@ -391,6 +392,7 @@ const FB = {
       try { this.db = Fs.initializeFirestore(app, {localCache: Fs.persistentLocalCache({tabManager: Fs.persistentMultipleTabManager()})}); }
       catch (e) { console.warn('cache', e); this.db = Fs.getFirestore(app); }
       Au.onAuthStateChanged(this.auth, u => this.onUser(u));
+      setTimeout(() => { const ph = pubHash(); if (ph) pubInfo(ph); }, 0); // جلب هوية المشروع مبكراً دون انتظار تسجيل الدخول
     } catch (e) {
       console.error(e);
       $('#app').innerHTML = `<div class="boot"><div><b>تعذّر الاتصال بـ Firebase</b><p class="muted">${esc(e.message)}</p><p class="muted">تأكد من إعدادات config.js ومن اتصال الإنترنت.</p></div></div>`;
@@ -837,6 +839,23 @@ function route() {
   if (SET_VIEWS.some(v => v[0] === h)) return {v: isPMO() ? h : 'dashboard'};
   return {v: NAV.some(n => n[0] === h) ? h : 'dashboard'};
 }
+/* هوية المشروع لصفحات الجمعيات (الدخول والتسجيل): تُحفظ على الجهاز لتظهر من أول لحظة، وتُحدَّث من الخادم في الخلفية */
+const pubHash = () => { const m = decodeURIComponent(location.hash.slice(1)).match(/^(?:assoc|register)-(.+)$/); return m ? m[1] : null; };
+const PUBK = pid => 'pmo-pub-' + pid, PUBF = {};
+const APBOOT = '<div class="boot ap-boot" aria-busy="true" aria-label="جارٍ التحميل"><span class="ap-spin"></span></div>';
+function pubInfo(pid) {
+  if (!pid) return null;
+  if (!PUBF[pid]) {
+    PUBF[pid] = 1;
+    if (S.pub[pid] == null) { try { const c = JSON.parse(localStorage.getItem(PUBK(pid)) || 'null'); if (c && c.info) S.pub[pid] = c.info; else delete S.pub[pid]; } catch (e) {} }
+    Promise.resolve(B().publicInfo(pid)).then(x => {
+      S.pub[pid] = x || false;
+      try { if (x) localStorage.setItem(PUBK(pid), JSON.stringify({info: x, vars: x.theme ? themeVars(x.theme) : null})); else localStorage.removeItem(PUBK(pid)); } catch (e) {}
+      render();
+    }).catch(() => { if (S.pub[pid] == null) S.pub[pid] = false; render(); });
+  }
+  return S.pub[pid];
+}
 const assocHash = () => { const h = decodeURIComponent(location.hash.slice(1)); return h === 'assoc' ? '' : h.startsWith('assoc-') ? h.slice(6) : null; };
 const go = v => { if (location.hash.slice(1) !== v) location.hash = v; };
 
@@ -862,10 +881,11 @@ function render() {
   const app = $('#app'), ae = document.activeElement, fid = ae && ae.id && app.contains(ae) ? ae.id : null;
   let caret = null; try { caret = fid ? ae.selectionStart : null; } catch (e) {}
   MC.clear();
-  if (!S.ready) { app.innerHTML = SKEL; return; }
+  if (!S.ready) { app.innerHTML = pubHash() ? APBOOT : SKEL; return; }
   const r = route();
+  if (r.v === 'register' && pubInfo(r.id) === undefined) { app.innerHTML = APBOOT; return; }
   if (r.v === 'register') { app.innerHTML = registerView(r.id); regRestore(r.id); const pt = S.pub[r.id] && S.pub[r.id].theme, k = pt ? 'reg:' + pt.id + (pt.updatedAt || '') : 'reg:'; if (themeKey !== k) { themeKey = k; setVars(pt ? themeVars(pt) : null); } return; }
-  if (!S.me) { const ah = assocHash(); if (ah !== null) { app.innerHTML = assocLoginView(ah); alFx(app); return; } app.innerHTML = loginView(); return; }
+  if (!S.me) { const ah = assocHash(); if (ah !== null) { if (ah && pubInfo(ah) === undefined) { app.innerHTML = APBOOT; return; } app.innerHTML = assocLoginView(ah); alFx(app); return; } app.innerHTML = loginView(); return; }
   if (role() === 'disabled') { app.innerHTML = disabledView(); return; }
   if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc', 'consultant'].includes(role())) { app.innerHTML = pendingView(); return; }
   const V = isCons() ? {cons: consView, org: () => orgView(r.id), tenders: tendersView} : isPartner() ? {chat: () => isAssoc() ? assocChatView() : portalView(), tenders: tendersView, portal: () => isAssoc() ? apHome() : portalView(), learn: () => isAssoc() ? apLearnView() : portalView(), ptasks: ptasksView, deliveries: deliveriesView, calendar: calendarView, kb: kbView} : {tenders: tendersView, kb: kbView, dashboard: dashboardView, executive: executiveView, calendar: calendarView, projects: projectsView, project: () => projectView(r.id), org: () => orgView(r.id), tasks: tasksView, risks: risksView, actions: actionsView, alerts: alertsView, reports: reportsView, users: () => isPMO() ? usersView() : dashboardView(), trash: () => isPMO() ? trashView() : dashboardView(), themes: () => isPMO() ? themesView() : dashboardView()};
@@ -2831,11 +2851,7 @@ function orgView(id) {
 /* ---------- نموذج التسجيل العام ---------- */
 const regLink = pid => location.href.split('#')[0] + '#register-' + pid;
 function registerView(pid) {
-  const info = S.pub[pid];
-  if (info === undefined) {
-    S.pub[pid] = null;
-    Promise.resolve(B().publicInfo(pid)).then(x => { S.pub[pid] = x || false; render(); }).catch(() => { S.pub[pid] = false; render(); });
-  }
+  const info = pubInfo(pid);
   const pt = info && info.theme;
   const rlogo = hasLogo(pt) ? darkSrc(pt) : '';
   const art = `<div class="art">${hasLogo(pt) ? (logoMode(pt) === 'card' ? `<div class="logocard th big"><img src="${esc(pt.logo)}" alt="${esc(pt.name)}"></div>` : rlogo ? `<img class="logo-plain big" src="${esc(rlogo)}" alt="${esc(pt.name)}">` : '') : LOGO_L ? `<img class="logo-plain big" src="${esc(LOGO_L)}" alt="${esc(CFG.orgName || '')}">` : ''}<h1>${esc(info && info.title || 'التسجيل')}</h1><p>نموذج تسجيل الجمعيات. تُراجع الطلبات وفق شروط الأهلية ومعايير القبول، ويُبلَّغ الممثل بالنتيجة.</p></div>`;
@@ -3780,8 +3796,7 @@ function certVerify(pid, no) {
 
 /* ---------- صفحة دخول الجمعيات ---------- */
 function assocLoginView(pid) {
-  if (pid && !(pid in S.pub)) { S.pub[pid] = undefined; Promise.resolve(B().publicInfo(pid)).then(x => { S.pub[pid] = x || false; render(); }).catch(() => { S.pub[pid] = false; render(); }); }
-  const info = pid ? S.pub[pid] : null, pt = info && info.theme;
+  const info = pid ? pubInfo(pid) : null, pt = info && info.theme;
   const k = pt ? 'reg:' + pt.id + (pt.updatedAt || '') : 'reg:';
   if (themeKey !== k) { themeKey = k; setVars(pt ? themeVars(pt) : null); }
   const lg = hasLogo(pt) ? (logoMode(pt) === 'card' ? pt.logo : darkSrc(pt)) : LOGO_L;

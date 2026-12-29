@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.25.0';
+const APP_VERSION = '1.26.0';
 const CHANGELOG = [
+  {v: '1.26.0', d: '2026-12-29', items: ['تقليل استهلاك قاعدة البيانات: تخزين محلي يجعل إعادة تحميل الصفحة تقرأ المتغيّر فقط، وتحميل سجل التغييرات وسلة المحذوفات وسجل البريد عند فتحها فقط']},
   {v: '1.25.0', d: '2026-12-29', items: ['تنبيهات المنافسات عبر تليجرام: ربط الحساب ببوت @ContractAwardBot بضغطة، ووصول التنبيهات نفسها بنفس التوقيت والشروط، مع مفتاح تفعيل وإيقاف وإلغاء الربط']},
   {v: '1.24.1', d: '2026-12-29', items: ['تنبيهات المنافسات: مفتاح لتفعيل الإرسال إلى البريد أو إيقافه مع بقاء الإشعارات داخل المنصة، وزر الرسالة التجريبية لمدير مكتب المشاريع فقط']},
   {v: '1.24.0', d: '2026-12-29', items: ['رسائل تنبيهات المنافسات بهوية المستخدم: شعار الثيم الذي يراه وألوانه، أو هوية المنصة لمن ليس له ثيم']},
@@ -138,7 +139,7 @@ const opts = o => Object.entries(o);
 /* ---------- الحالة ---------- */
 const S = {
   mode: CFG.firebase && CFG.firebase.apiKey ? 'firebase' : 'demo',
-  me: null, ready: false, loaded: new Set(), pub: {},
+  me: null, ready: false, loaded: new Set(), srv: new Set(), pub: {},
   data: Object.fromEntries(COLS.map(c => [c, []])),
   ui: {ptab: 'overview'}
 };
@@ -386,14 +387,18 @@ const FB = {
       const app = Ap.initializeApp(CFG.firebase);
       this.auth = Au.getAuth(app);
       this.auth.languageCode = 'ar';
-      this.db = Fs.getFirestore(app);
+      // تخزين محلي دائم مشترك بين التبويبات: عند إعادة التحميل تُقرأ المستندات المتغيرة فقط بدل قراءة كل شيء من جديد
+      try { this.db = Fs.initializeFirestore(app, {localCache: Fs.persistentLocalCache({tabManager: Fs.persistentMultipleTabManager()})}); }
+      catch (e) { console.warn('cache', e); this.db = Fs.getFirestore(app); }
       Au.onAuthStateChanged(this.auth, u => this.onUser(u));
     } catch (e) {
       console.error(e);
       $('#app').innerHTML = `<div class="boot"><div><b>تعذّر الاتصال بـ Firebase</b><p class="muted">${esc(e.message)}</p><p class="muted">تأكد من إعدادات config.js ومن اتصال الإنترنت.</p></div></div>`;
     }
   },
-  stop() { this.unsubs.forEach(f => { try { f(); } catch (e) {} }); this.unsubs = []; },
+  stop() { this.unsubs.forEach(f => { try { f(); } catch (e) {} }); this.unsubs = []; this.lazyQ = {}; this.lazyOn = new Set(); S.srv = new Set(); },
+  /* مجموعات تُحمَّل عند فتح شاشتها فقط (سجل التغييرات، سلة المحذوفات، سجل البريد) */
+  need(col) { if (!this.lazyQ || !this.lazyQ[col] || this.lazyOn.has(col)) return; this.lazyOn.add(col); this.lazyQ[col](); },
   async onUser(u) {
     this.stop(); if (this.meUnsub) { this.meUnsub(); this.meUnsub = null; }
     COLS.forEach(c => { S.data[c] = []; }); S.loaded.clear();
@@ -422,8 +427,8 @@ const FB = {
     this.stop();
     const F = this.F, db = this.db, r = role(), me = S.me.id;
     if (!['pmo', 'pm', 'exec', 'member', 'partner', 'assoc', 'consultant'].includes(r)) return;
-    const listen = (col, q) => this.unsubs.push(F.onSnapshot(q, snap => {
-      S.data[col] = snap.docs.map(d => ({id: d.id, ...d.data()})); S.loaded.add(col); scheduleRender();
+    const listen = (col, q) => this.unsubs.push(F.onSnapshot(q, {includeMetadataChanges: true}, snap => {
+      S.data[col] = snap.docs.map(d => ({id: d.id, ...d.data()})); S.loaded.add(col); if (!snap.metadata.fromCache) S.srv.add(col); scheduleRender();
     }, e => { if (AP_COLS.includes(col) || TN_COLS.includes(col)) { console.warn(col, e); S.loaded.add(col); } else toast(errMsg(e), 'err'); }));
     if (r === 'assoc') {
       const one = (col, id) => this.unsubs.push(F.onSnapshot(F.doc(db, col, id), d => { S.data[col] = d.exists() ? [{id: d.id, ...d.data()}] : []; S.loaded.add(col); scheduleRender(); }, e => console.warn(col, e)));
@@ -453,17 +458,17 @@ const FB = {
     }
     listen('users', F.collection(db, 'users'));
     if (isStaff()) {
-      listen('logs', F.query(F.collection(db, 'logs'), F.orderBy('at', 'desc'), F.limit(500)));
+      this.lazyQ.logs = () => listen('logs', F.query(F.collection(db, 'logs'), F.orderBy('at', 'desc'), F.limit(500)));
       listen('registrations', F.collection(db, 'registrations'));
     }
-    if (r === 'pmo') { listen('themes', F.collection(db, 'themes')); if (CFG.mailVia === 'firebase') listen('mail', F.query(F.collection(db, 'mail'), F.orderBy('createdAt', 'desc'), F.limit(300))); }
+    if (r === 'pmo') { listen('themes', F.collection(db, 'themes')); if (CFG.mailVia === 'firebase') this.lazyQ.mail = () => listen('mail', F.query(F.collection(db, 'mail'), F.orderBy('createdAt', 'desc'), F.limit(300))); }
     else if (r !== 'pending') {
       const tp = {u: [], o: []}, tm = () => { const m = new Map(); [...tp.u, ...tp.o].forEach(x => m.set(x.id, x)); S.data.themes = [...m.values()]; S.loaded.add('themes'); scheduleRender(); };
       this.unsubs.push(F.onSnapshot(F.query(F.collection(db, 'themes'), F.where('users', 'array-contains', me)), sn => { tp.u = sn.docs.map(d => ({id: d.id, ...d.data()})); tm(); }, e => console.warn('themes', e)));
       if (myOrg()) this.unsubs.push(F.onSnapshot(F.query(F.collection(db, 'themes'), F.where('orgs', 'array-contains', myOrg())), sn => { tp.o = sn.docs.map(d => ({id: d.id, ...d.data()})); tm(); }, e => console.warn('themes', e)));
     }
     if (r === 'pmo') {
-      listen('trash', F.collection(db, 'trash'));
+      this.lazyQ.trash = () => listen('trash', F.collection(db, 'trash'));
       listen('activity', F.query(F.collection(db, 'activity'), F.where('date', '>=', addDays(todayStr(), -31))));
     }
     // المنافسات: مدير المكتب يرى كل المتابعات، ومدير المشروع والمستشار ما يخص مشاريعهما وما أُضيفا إليه
@@ -530,7 +535,7 @@ const FB = {
   async signup(name, email, pw) { this.pendingName = name; const c = await this.A.createUserWithEmailAndPassword(this.auth, email, pw); try { await this.A.updateProfile(c.user, {displayName: name}); } catch (e) {} },
   google() { return this.A.signInWithPopup(this.auth, new this.A.GoogleAuthProvider()); },
   reset(email) { return this.A.sendPasswordResetEmail(this.auth, email); },
-  logout() { return this.A.signOut(this.auth); }
+  async logout() { await this.A.signOut(this.auth); try { this.stop(); await this.F.terminate(this.db); await this.F.clearIndexedDbPersistence(this.db); } catch (e) { console.warn('cache-clear', e); } location.reload(); }
 };
 const B = () => S.mode === 'firebase' ? FB : Demo;
 
@@ -1150,7 +1155,7 @@ function approvalHtml(name, role) {
   const url = location.origin + location.pathname, app = CFG.appName || 'منصة إدارة المشاريع';
   return `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #e3e6ee;border-radius:14px;overflow:hidden"><div style="background:#17345e;color:#fff;padding:18px 22px;border-bottom:4px solid #b19452"><b style="font-size:18px">${esc(app)}</b><br><span style="opacity:.8;font-size:13px">${esc(CFG.appNameEn || '')}</span></div><div style="padding:22px;color:#14223a;line-height:1.9;font-size:15px"><p style="margin-top:0">مرحباً ${esc(name)}،</p><p>يسعدنا إبلاغك بأن حسابك في <b>${esc(app)}</b> قد فُعّل، وصلاحيتك: <b>${esc(role)}</b>.</p><p>تستطيع الدخول الآن بنفس الطريقة التي سجّلت بها:</p><p style="text-align:center;margin:24px 0"><a href="${esc(url)}" style="background:#17345e;color:#fff;text-decoration:none;padding:12px 28px;border-radius:10px;font-weight:bold;display:inline-block">الدخول إلى المنصة</a></p><p style="color:#5d6679;font-size:13px">إن لم تطلب هذا الحساب، تجاهل هذه الرسالة.</p></div><div style="background:#f4f5f8;color:#5d6679;font-size:12px;padding:12px 22px;text-align:center">${esc(CFG.orgName || '')}</div></div>`;
 }
-const mailOf = uid => S.data.mail.filter(m => m.uid === uid).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+const mailOf = uid => (need('mail'), S.data.mail).filter(m => m.uid === uid).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
 function mailBadge(u) {
   if (u.role === 'pending' || u.role === 'disabled' || (S.me && u.id === S.me.id)) return '';
   if (CFG.mailVia !== 'firebase') return u.notifiedAt
@@ -1241,12 +1246,16 @@ function toastUndo(msg, fn) {
   b.onclick = async () => { b.disabled = true; clearTimeout(t); el.querySelector('span').textContent = 'جارٍ الاستعادة…'; try { busy(1); await fn(); el.remove(); toast('تم التراجع واستُعيد العنصر'); } catch (e) { el.remove(); toast(errMsg(e), 'err'); } finally { busy(-1); } };
   b.focus({preventScroll: true});
 }
+/* بيانات مؤكدة من الخادم (لا من التخزين المحلي) قبل أي كتابة تلقائية مبنية عليها */
+const fresh = (...c) => S.mode !== 'firebase' || c.every(x => S.srv.has(x));
+const need = c => { const b = B(); if (b && b.need) b.need(c); };
 function purgeOldTrash() {
-  if (!isPMO() || !S.loaded.has('trash') || purgeOldTrash.done) return; purgeOldTrash.done = 1;
+  if (!isPMO() || !S.loaded.has('trash') || !fresh('trash') || purgeOldTrash.done) return; purgeOldTrash.done = 1;
   const lim = addDays(todayStr(), -TRASH_DAYS);
   S.data.trash.filter(t => (t.deletedAt || '').slice(0, 10) < lim).forEach(t => B().remove('trash', t.id).catch(e => console.warn('purge', e)));
 }
 function trashView() {
+  need('trash'); if (!S.loaded.has('trash')) return `<div class="head"><div><h1>سلة المحذوفات</h1></div></div><div class="empty">جارٍ تحميل سلة المحذوفات…</div>`;
   const list = S.data.trash.slice().sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)));
   const age = t => diffDays(todayStr(), (t.deletedAt || '').slice(0, 10));
   return `<div class="head"><div><h1>سلة المحذوفات</h1><p>كل ما حُذف من المنصة. يبقى العنصر هنا ${TRASH_DAYS} يوماً ثم يُحذف نهائياً.</p></div></div>
@@ -2427,7 +2436,7 @@ let snapBusy = false;
 /* إصلاح صلاحيات بيانات المشاريع: يضمن أن كل بند يحمل فريق مشروعه الحالي (يعمل لمدير المكتب فقط) */
 let accBusy = false; const accDone = new Set();
 function syncAccess() {
-  if (accBusy || S.mode !== 'firebase' || !isPMO() || !CHILD.every(c => S.loaded.has(c)) || !S.loaded.has('projects')) return;
+  if (accBusy || S.mode !== 'firebase' || !isPMO() || !CHILD.every(c => S.loaded.has(c)) || !S.loaded.has('projects') || !fresh(...CHILD, 'projects')) return;
   const ops = [];
   S.data.projects.forEach(p => { const want = projAccess(p).sort().join(); CHILD.forEach(col => S.data[col].filter(x => x.projectId === p.id && (x.access || []).slice().sort().join() !== want && !accDone.has(col + x.id)).forEach(x => ops.push({col, id: x.id, patch: {access: projAccess(p)}}))); });
   if (!ops.length) return;
@@ -2435,7 +2444,7 @@ function syncAccess() {
   B().batchEach(ops).then(n => { if (n.fail) console.warn('access sync: تعذّر تحديث', n.fail); }).finally(() => { accBusy = false; });
 }
 function ensureSnapshots() {
-  if (snapBusy || !S.me || !S.loaded.has('snapshots') || !S.loaded.has('indicators') || !S.loaded.has('tasks')) return;
+  if (snapBusy || !S.me || !S.loaded.has('snapshots') || !S.loaded.has('indicators') || !S.loaded.has('tasks') || !fresh('snapshots', 'indicators', 'tasks')) return;
   const t0 = todayStr();
   const due = visibleProjects().filter(p => p.status === 'active' && canManage(p) && !S.data.snapshots.some(x => x.projectId === p.id && diffDays(t0, x.date) < 7));
   if (!due.length) return;
@@ -2924,7 +2933,7 @@ function publicData(p) {
 async function publishPublic(p) { try { await B().set('public', p.id, {...publicData(proj(p.id) ? {...proj(p.id), ...p} : p), updatedAt: nowISO()}); } catch (e) { console.warn('public', e); } }
 const pubSync = {};
 function syncPublic() {
-  if (S.mode !== 'firebase' || !S.me || !S.loaded.has('events') || !S.loaded.has('users')) return;
+  if (S.mode !== 'firebase' || !S.me || !S.loaded.has('events') || !S.loaded.has('users') || !fresh('events', 'users')) return;
   visibleProjects().filter(canManage).forEach(p => { const h = JSON.stringify(publicData(p)); if (pubSync[p.id] !== h) { pubSync[p.id] = h; publishPublic(p); } });
 }
 const scheduleOf = pid => S.mode === 'demo' || isStaff() ? publicData(proj(pid) || {id: pid}).schedule : ((S.pub[pid] || {}).schedule || []);
@@ -3013,6 +3022,7 @@ const remBtn = (col, x) => x.status !== 'done' && (x.assigneeId || x.ownerId) &&
 
 /* ---------- سجل التغييرات ---------- */
 function projLog(p) {
+  need('logs'); if (!S.loaded.has('logs')) return `<section class="panel"><h2>${icon('history', 'sm')}سجل التغييرات</h2><div class="empty">جارٍ تحميل السجل…</div></section>`;
   let list = S.data.logs.filter(l => l.projectId === p.id);
   if (S.ui.lcol) list = list.filter(l => l.col === S.ui.lcol);
   if (S.ui.lby) list = list.filter(l => l.by === S.ui.lby);

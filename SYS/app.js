@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.26.1';
+const APP_VERSION = '1.26.2';
 const CHANGELOG = [
+  {v: '1.26.2', d: '2026-12-29', items: ['تنظيم قسم «يظهر لـ» في الثيمات: بطاقات اختيار مرتبة مع بحث وعدّاد وتحديد الكل، وعدد مستخدمي كل جهة، وتنبيه لمن هو مرتبط بثيم آخر']},
   {v: '1.26.1', d: '2026-12-29', items: ['رابط دخول الجمعيات ونموذج التسجيل يظهران بهوية الجهة صاحبة المشروع من أول لحظة، دون ظهور هوية الشركة قبلها']},
   {v: '1.26.0', d: '2026-12-29', items: ['تقليل استهلاك قاعدة البيانات: تخزين محلي يجعل إعادة تحميل الصفحة تقرأ المتغيّر فقط، وتحميل سجل التغييرات وسلة المحذوفات وسجل البريد عند فتحها فقط']},
   {v: '1.25.0', d: '2026-12-29', items: ['تنبيهات المنافسات عبر تليجرام: ربط الحساب ببوت @ContractAwardBot بضغطة، ووصول التنبيهات نفسها بنفس التوقيت والشروط، مع مفتاح تفعيل وإيقاف وإلغاء الربط']},
@@ -1121,6 +1122,38 @@ function themesView() {
   : `<section class="panel"><div class="empty">${icon('palette', 'big')}<p>لا توجد ثيمات بعد. أنشئ ثيماً وارفع شعار الجهة، فتُستخرج ألوانها تلقائياً.</p></div></section>`}`;
 }
 const dropIn = (src, k) => (src ? `<img src="${esc(src)}" alt=""><button type="button" class="th-x" aria-label="إزالة الشعار" title="إزالة">${icon('x', 'sm')}</button><small class="th-chg">اضغط للتغيير</small>` : `${icon('upload', 'big')}<b>${k === 'lt' ? 'ارفع الشعار الأساسي' : 'ارفع النسخة البيضاء'}</b><small class="muted">SVG أو PNG أو JPG${k === 'lt' ? '، وتُستخرج الألوان منه' : ''}</small>`) + `<input type="file" accept="image/svg+xml,image/png,image/jpeg,image/webp" aria-label="${k === 'lt' ? 'شعار الخلفية الفاتحة' : 'شعار الخلفية الغامقة'}">`;
+/* «يظهر لـ»: بطاقات قابلة للاختيار مع بحث وعدّاد وتحديد الكل، وتنبيه لمن هو مرتبط بثيم آخر */
+function thAudience(v, orgs, us, t) {
+  const other = S.data.themes.filter(x => !t || x.id !== t.id), takenO = o => (other.find(x => (x.orgs || []).includes(o)) || {}).name, takenU = u => (other.find(x => (x.users || []).includes(u)) || {}).name;
+  const nOrg = o => S.data.users.filter(u => (u.org || '').trim() === o && u.role !== 'pending').length;
+  const ini = n => String(n || '؟').replace(/^(م|د|أ|ا)\.\s*/, '').trim().split(/\s+/).filter(w => !/^[—\-–·]$/.test(w)).slice(0, 2).map(w => (w.length > 3 && w.startsWith('ال') ? w.slice(2) : w)[0]).join('');
+  const item = (name, val, on, title, sub, lead, tk) => `<label class="tha-it${on ? ' on' : ''}" data-q="${esc((title + ' ' + sub).toLowerCase())}"><input type="checkbox" name="${name}" value="${esc(val)}"${on ? ' checked' : ''}><span class="tha-box" aria-hidden="true">${icon('check', 'sm')}</span>${lead}<span class="tha-tx"><b>${esc(title)}</b><small>${sub ? esc(sub) : ''}${tk ? `<em class="tha-tk" title="سيظهر لهم أول ثيم يطابقهم">مرتبط بثيم «${esc(tk)}»</em>` : ''}</small></span></label>`;
+  const grp = (k, ic, title, hint, items) => `<div class="tha-g" data-g="${k}"><div class="tha-gh"><span class="tha-gt">${icon(ic, 'sm')}<b>${title}</b><span class="tha-n" data-n="${k}">0</span></span><small class="muted">${hint}</small><span class="tha-ga"><button type="button" class="linkbtn" data-tha-all="${k}">تحديد الكل</button><button type="button" class="linkbtn" data-tha-none="${k}">إلغاء</button></span></div><div class="tha-list">${items}</div></div>`;
+  const oh = orgs.map(o => { const n = nOrg(o); return item('th-org', o, v.orgs.includes(o), o, n ? cnt(n, 'مستخدم واحد', 'مستخدمان', 'مستخدمين', 'مستخدماً') : 'لا يوجد مستخدمون بعد', `<span class="tha-av org">${icon('building', 'sm')}</span>`, takenO(o)); }).join('');
+  const uh = us.map(u => item('th-user', u.id, v.users.includes(u.id), u.name || u.email || '', [ROLES[u.role] || '', u.org || ''].filter(Boolean).join(' · '), `<span class="tha-av">${esc(ini(u.name))}</span>`, takenU(u.id))).join('');
+  return `<fieldset class="wide tha" id="tha"><legend>${icon('users', 'sm')}يظهر لـ</legend>
+  <div class="tha-top"><p class="muted">اختر جهة فيظهر الثيم لكل من يطابق حقل «الجهة» في ملفه اسمها، أو اختر مستخدمين بعينهم.</p><span class="tha-sum" id="tha-sum" aria-live="polite"></span></div>
+  <label class="tha-find">${icon('search', 'sm')}<input type="search" id="tha-q" placeholder="ابحث باسم جهة أو مستخدم…" autocomplete="off" aria-label="بحث في الجهات والمستخدمين"></label>
+  ${orgs.length ? grp('org', 'building', 'الجهات', 'يشمل كل مستخدمي الجهة الحاليين والقادمين', oh) : ''}
+  ${grp('user', 'users', 'المستخدمون', 'لمستخدمين محددين بغض النظر عن جهتهم', uh || '<p class="muted tha-empty0">لا يوجد مستخدمون</p>')}
+  <p class="muted tha-none" id="tha-none" hidden>لا توجد نتائج مطابقة للبحث</p></fieldset>`;
+}
+const cnt = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : n + ' ' + (n <= 10 ? few : many);
+function thAudienceBind() {
+  const box = $('#tha'); if (!box) return;
+  const paint = () => {
+    const c = {}; ['org', 'user'].forEach(k => { c[k] = box.querySelectorAll(`[data-g="${k}"] input:checked`).length; const n = box.querySelector(`[data-n="${k}"]`); if (n) { n.textContent = c[k]; n.classList.toggle('z', !c[k]); } });
+    box.querySelectorAll('.tha-it').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+    $('#tha-sum').innerHTML = c.org || c.user ? `${icon('check', 'sm')}مختار: ${[c.org ? cnt(c.org, 'جهة واحدة', 'جهتان', 'جهات', 'جهة') : '', c.user ? cnt(c.user, 'مستخدم واحد', 'مستخدمان', 'مستخدمين', 'مستخدماً') : ''].filter(Boolean).join(' و')}` : '<span class="muted">لم يُختر أحد بعد: الثيم لن يظهر لأحد</span>';
+  };
+  box.addEventListener('change', paint);
+  box.addEventListener('click', e => { const a = e.target.closest('[data-tha-all],[data-tha-none]'); if (!a) return; const k = a.dataset.thaAll || a.dataset.thaNone, on = !!a.dataset.thaAll;
+    box.querySelectorAll(`[data-g="${k}"] .tha-it:not([hidden]) input`).forEach(i => { i.checked = on; }); paint(); });
+  $('#tha-q').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); let any = 0;
+    box.querySelectorAll('.tha-g').forEach(g => { let n = 0; g.querySelectorAll('.tha-it').forEach(l => { const h = !!q && !l.dataset.q.includes(q); l.hidden = h; if (!h) n++; }); g.hidden = !!q && !n; any += n; });
+    $('#tha-none').hidden = !q || !!any; });
+  paint();
+}
 async function themeForm(t) {
   const orgs = [...new Set([...S.data.users.map(u => (u.org || '').trim()), ...S.data.orgs.map(o => (o.name || '').trim())].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
   const us = S.data.users.filter(u => u.role !== 'pending' && u.id !== S.me.id).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
@@ -1134,11 +1167,9 @@ async function themeForm(t) {
   <label id="th-card-l">طريقة عرض الشعار في القائمة <small class="muted">(عند عدم رفع شعار للخلفية الغامقة)</small><select id="th-card"><option value="white"${logoMode(v) === 'white' ? ' selected' : ''}>نسخة بيضاء تلقائية بلا خلفية (مستحسن)</option><option value="plain"${logoMode(v) === 'plain' ? ' selected' : ''}>الشعار كما هو بلا خلفية (للشعارات البيضاء أصلاً)</option><option value="card"${logoMode(v) === 'card' ? ' selected' : ''}>داخل بطاقة بيضاء</option></select></label>
   <button type="button" class="btn sm" id="th-auto"${v.logo || v.logoDark ? '' : ' disabled'}>${icon('palette', 'sm')}إعادة استخراج الألوان من الشعار</button></div></div>
   <div class="wide th-live" id="th-live"></div>
-  <fieldset class="wide th-as"><legend>يظهر لـ</legend>
-  <p class="muted">اختر جهة، فيظهر الثيم لكل مستخدم حقل «الجهة» في ملفه يطابق اسمها، أو اختر مستخدمين بعينهم.</p>
-  ${orgs.length ? `<div class="th-ck"><b>الجهات</b>${orgs.map(o => `<label class="chk"><input type="checkbox" name="th-org" value="${esc(o)}"${v.orgs.includes(o) ? ' checked' : ''}>${esc(o)}</label>`).join('')}</div>` : ''}
-  <div class="th-ck"><b>المستخدمون</b>${us.map(u => `<label class="chk"><input type="checkbox" name="th-user" value="${esc(u.id)}"${v.users.includes(u.id) ? ' checked' : ''}>${esc(u.name)} <small class="muted">${esc(ROLES[u.role] || '')}${u.org ? ' · ' + esc(u.org) : ''}</small></label>`).join('') || '<span class="muted">لا يوجد مستخدمون</span>'}</div></fieldset>
+  ${thAudience(v, orgs, us, t)}
   <div class="mact wide"><button class="btn pri" type="submit">حفظ الثيم</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`, null, true);
+  thAudienceBind();
   let logo = v.logo || '', logoDk = v.logoDark || '', img = logo ? await readImg(logo).catch(() => null) : logoDk ? await readImg(logoDk).catch(() => null) : null;
   const side = $('#th-side'), acc = $('#th-acc');
   const live = () => { const tv = themeVars({side: side.value, accent: acc.value}); [[side, '#th-side-t'], [acc, '#th-acc-t']].forEach(([c, h]) => { const el = $(h); if (el && document.activeElement !== el) { el.value = c.value; el.classList.remove('bad'); } });

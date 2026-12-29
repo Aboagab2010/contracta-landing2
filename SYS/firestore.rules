@@ -329,7 +329,10 @@ service cloud.firestore {
       allow read: if (signedIn() && request.auth.uid == uid) || isPMO();
       allow write: if signedIn() && request.auth.uid == uid && role() in ['pmo', 'pm', 'assoc', 'consultant']
         && request.resource.data.keys().hasOnly(['enabled', 'filters', 'kw', 'minDays', 'remind', 'email', 'name', 'role', 'org', 'updatedAt', 'lastSentAt',
-          'freq', 'hour', 'wday', 'inApp', 'awards', 'valMin', 'valMax', 'testAt', 'log', 'lastDigest', 'awSeen', 'brand', 'brandImg', 'emailOn'])
+          'freq', 'hour', 'wday', 'inApp', 'awards', 'valMin', 'valMax', 'testAt', 'log', 'lastDigest', 'awSeen', 'brand', 'brandImg', 'emailOn',
+          'tgOn', 'tgCode', 'tgCodeAt', 'tgChat', 'tgName', 'tgAt'])
+        // رقم محادثة تليجرام يكتبه سكربت التنبيهات فقط؛ المستخدم يستطيع إبقاءه أو حذفه (إلغاء الربط) لا تغييره
+        && (request.resource.data.get('tgChat', null) == null || (resource != null && request.resource.data.get('tgChat', null) == resource.data.get('tgChat', null)))
         && (!('freq' in request.resource.data) || request.resource.data.freq in ['instant', 'daily', 'weekly'])
         && request.resource.data.email is string && request.resource.data.email.lower() == request.auth.token.email.lower();
     }

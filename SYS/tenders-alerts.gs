@@ -1,5 +1,5 @@
 /**
- * تنبيهات المنافسات بالبريد — منصة إدارة المشاريع (الإصدار 2)
+ * تنبيهات المنافسات بالبريد وتليجرام — منصة إدارة المشاريع (الإصدار 3)
  * ------------------------------------------------
  * يعمل كل 15 دقيقة، ويرسل لكل مستخدم فعّل التنبيهات (المنصة ← المنافسات ← التنبيهات) حسب اختياره:
  *   • فوري: عند كل تحديث لبيانات اعتماد فيه منافسات جديدة مطابقة.
@@ -8,6 +8,12 @@
  * وتشمل الرسالة: المنافسات الجديدة المطابقة (الأنشطة، المناطق، النوع، الجهات، قيمة الكراسة، الكلمات)،
  * وتذكيراً بالمنافسات المتابَعة التي تنتهي خلال 3 أيام (مرة في اليوم)، ونتائج ترسية المنافسات المتابَعة.
  * ويرسل «رسالة تجريبية» عند طلبها من المنصة خلال 15 دقيقة.
+ *
+ * تليجرام (بوت @ContractAwardBot):
+ *   • ضع توكن البوت مرة واحدة: إعدادات المشروع (⚙) ← خصائص السكربت ← أضف خاصية باسم TG_TOKEN وقيمتها التوكن من BotFather.
+ *   • ثم شغّل setup. تُنشأ جدولة tgPoll كل دقيقة لاستقبال طلبات الربط (/start) والإلغاء (/stop).
+ *   • يربط المستخدم حسابه من المنصة بزر «ربط حسابي»، فيفتح البوت برمز خاص به، ويضغط Start.
+ *   • تصله التنبيهات نفسها (بنفس التكرار والوقت والشروط) إذا كان مفتاح تليجرام مفعّلاً، حتى لو أوقف البريد.
  *
  * التركيب أو التحديث (من حساب Google المالك لمشروع Firebase «pmo-db15c»):
  *   1) افتح مشروع Apps Script الخاص بالتنبيهات، والصق هذا الملف مكان الكود القديم كاملاً، واحفظ.
@@ -28,11 +34,22 @@ const ST = {watch: 'نتابعها', study: 'ندرسها', prep: 'نجهّز ا
 const DAY = 864e5;
 const MAX_NEW = 40;
 const TZ = 'Asia/Riyadh';
+const TG_BOT = 'ContractAwardBot';
+const TG_MAX = 15;
 
 function setup() {
   ScriptApp.getProjectTriggers().filter(t => ['dailyDigest', 'tick'].indexOf(t.getHandlerFunction()) >= 0).forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'tgPoll').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('tick').timeBased().everyMinutes(15).create();
-  Logger.log('تمت الجدولة: كل 15 دقيقة. عدد المستخدمين المفعّلين الآن: ' + listDocs('tprefs').filter(p => p.enabled && p.emailOn !== false).length);
+  const prefs = listDocs('tprefs');
+  Logger.log('تمت الجدولة: كل 15 دقيقة. المفعّلون بالبريد الآن: ' + prefs.filter(p => p.enabled && p.emailOn !== false).length + '، وبتليجرام: ' + prefs.filter(p => p.enabled && p.tgChat && p.tgOn !== false).length);
+  if (!tgToken()) { Logger.log('تليجرام غير مفعّل: أضف خاصية السكربت TG_TOKEN ثم شغّل setup مرة أخرى.'); return; }
+  const me = tg('getMe', {});
+  if (!me.ok) throw new Error('توكن تليجرام غير صحيح: ' + (me.description || ''));
+  tg('deleteWebhook', {drop_pending_updates: false});
+  tg('setMyCommands', {commands: [{command: 'start', description: 'ربط حسابك (افتح الرابط من المنصة)'}, {command: 'stop', description: 'إيقاف التنبيهات وإلغاء الربط'}]});
+  ScriptApp.newTrigger('tgPoll').timeBased().everyMinutes(1).create();
+  Logger.log('تليجرام يعمل: @' + me.result.username + '، واستقبال طلبات الربط كل دقيقة.');
 }
 
 /** رسالة تجريبية لصاحب السكربت فقط، بتفضيلاته المحفوظة */
@@ -59,7 +76,8 @@ function tick() {
     try {
       const ld = String(p.lastDigest || '').split('|'), lastStamp = ld[0] || '', lastDay = ld[1] || '', remDay = ld[2] || '';
       const testReq = !!p.testAt && now - Date.parse(p.testAt) < DAY;
-      if (p.emailOn === false && !testReq) return; // أوقف المستخدم الإرسال إلى البريد
+      const mailOn = p.emailOn !== false, tgOn = !!(p.tgChat && p.tgOn !== false && tgToken());
+      if (!mailOn && !tgOn && !testReq) return; // أوقف المستخدم البريد وتليجرام
       const freq = p.freq || 'daily', hour = p.hour == null ? 7 : +p.hour;
       let due = false;
       if (freq === 'instant') { need(); due = data.stamp && data.stamp !== lastStamp; }
@@ -72,14 +90,22 @@ function tick() {
       const patch = {};
       if (due) { patch.lastSentAt = new Date(now).toISOString(); patch.lastDigest = [data.stamp || '', today, r && r.soonN ? today : remDay].join('|'); }
       if (testReq) patch.testAt = null;
+      const isTest = testReq && !due, toMail = mailOn || (isTest && !tgOn);
+      const deliver = (subject, htmlBody, text) => {
+        const ch = [];
+        if (toMail) { send(p, subject, htmlBody); ch.push('mail'); }
+        if (tgOn) { const ok = tgSendText(p.tgChat, text); if (ok === 'blocked') { patch.tgChat = null; patch.tgOn = false; patch.tgName = null; } else if (ok) ch.push('tg'); }
+        return ch.join('+');
+      };
       if (r) {
-        send(p, (testReq && !due ? '[تجربة] ' : '') + r.subject, r.html); sent++;
-        const log = (Array.isArray(p.log) ? p.log : []).concat([{at: new Date(now).toISOString(), kind: testReq && !due ? 'test' : freq, fresh: r.freshN, soon: r.soonN, aw: r.awN}]).slice(-30);
+        const ch = deliver((isTest ? '[تجربة] ' : '') + r.subject, r.html, tgText(p, r.fresh, r.soon, r.aw, '', isTest)); sent++;
+        const log = (Array.isArray(p.log) ? p.log : []).concat([{at: new Date(now).toISOString(), kind: isTest ? 'test' : freq, ch: ch, fresh: r.freshN, soon: r.soonN, aw: r.awN}]).slice(-30);
         patch.log = log;
         if (r.awRefs.length && !(testReq && !due)) patch.awSeen = String([p.awSeen || '', r.awRefs.join(',')].filter(Boolean).join(',')).split(',').slice(-400).join(',');
       } else if (testReq) {
-        send(p, '[تجربة] تنبيهات المنافسات تعمل', html(p, [], [], [], 'لا توجد الآن منافسات جديدة مطابقة لتفضيلاتك خلال آخر 3 أيام، لكن الإعداد يعمل وستصلك الرسائل عند نشر الجديد.') ); sent++;
-        patch.log = (Array.isArray(p.log) ? p.log : []).concat([{at: new Date(now).toISOString(), kind: 'test', fresh: 0, soon: 0, aw: 0}]).slice(-30);
+        const note = 'لا توجد الآن منافسات جديدة مطابقة لتفضيلاتك خلال آخر 3 أيام، لكن الإعداد يعمل وستصلك الرسائل عند نشر الجديد.';
+        const ch = deliver('[تجربة] تنبيهات المنافسات تعمل', html(p, [], [], [], note), tgText(p, [], [], [], note, true)); sent++;
+        patch.log = (Array.isArray(p.log) ? p.log : []).concat([{at: new Date(now).toISOString(), kind: 'test', ch: ch, fresh: 0, soon: 0, aw: 0}]).slice(-30);
       }
       if (Object.keys(patch).length) patchDoc('tprefs/' + p.id, patch);
     } catch (e) { console.error('tprefs/' + p.id, e); }
@@ -115,7 +141,7 @@ function buildDigest(p, data, tracks, since, o) {
   if (aw.length) parts.push(aw.length + ' نتيجة ترسية لمنافسات تتابعونها');
   if (soon.length) parts.push(soon.length + ' منافسة متابَعة تنتهي قريباً');
   if (fresh.length) parts.push(fresh.length + ' منافسة جديدة تطابق اهتماماتك');
-  return {subject: 'المنافسات: ' + parts.join(' و'), html: html(p, fresh, soon, aw), freshN: fresh.length, soonN: soon.length, awN: aw.length, awRefs: aw.map(x => x.r)};
+  return {subject: 'المنافسات: ' + parts.join(' و'), html: html(p, fresh, soon, aw), fresh: fresh, soon: soon, aw: aw, freshN: fresh.length, soonN: soon.length, awN: aw.length, awRefs: aw.map(x => x.r)};
 }
 function visibleTo(p, x) {
   if (p.role === 'assoc') return x.org && x.org === p.org;
@@ -173,6 +199,76 @@ function html(p, fresh, soon, aw, note) {
       <p style="margin:22px 0 0"><a href="${APP_URL}" style="background:${C};color:${B.ink};padding:10px 18px;border-radius:8px;text-decoration:none;display:inline-block">فتح المنافسات في المنصة</a></p>
       <p style="color:#5d6679;font-size:12px;margin-top:18px">وصلتك هذه الرسالة لأنك فعّلت التنبيهات. لتعديل اهتماماتك أو إيقافها: المنصة ← المنافسات ← التنبيهات.</p>
     </div></div></div>`;
+}
+
+/* ---------- تليجرام ---------- */
+function tgToken() { return PropertiesService.getScriptProperties().getProperty('TG_TOKEN') || ''; }
+function tg(method, payload) {
+  const r = UrlFetchApp.fetch('https://api.telegram.org/bot' + tgToken() + '/' + method, {method: 'post', contentType: 'application/json', payload: JSON.stringify(payload), muteHttpExceptions: true});
+  try { return JSON.parse(r.getContentText()); } catch (e) { return {ok: false, error_code: r.getResponseCode(), description: 'bad response'}; }
+}
+function tgEsc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]); }
+/** يرسل نصاً (يُقسَّم إن طال). يعيد true عند النجاح، و'blocked' إن حظر المستخدم البوت */
+function tgSendText(chat, text) {
+  const chunks = [], lines = String(text).split('\n'); let cur = '';
+  lines.forEach(l => { if ((cur + '\n' + l).length > 3800) { chunks.push(cur); cur = l; } else cur = cur ? cur + '\n' + l : l; });
+  if (cur) chunks.push(cur);
+  for (let i = 0; i < chunks.length; i++) {
+    const last = i === chunks.length - 1, o = {chat_id: chat, text: chunks[i], parse_mode: 'HTML', link_preview_options: {is_disabled: true}};
+    if (last) o.reply_markup = {inline_keyboard: [[{text: 'فتح المنافسات في المنصة', url: APP_URL}]]};
+    const r = tg('sendMessage', o);
+    if (!r.ok) { console.error('telegram', chat, r.error_code, r.description); return r.error_code === 403 || r.error_code === 400 && /chat not found/i.test(r.description || '') ? 'blocked' : false; }
+  }
+  return true;
+}
+function tgText(p, fresh, soon, aw, note, test) {
+  const B = brandOf(p), money = v => v ? Math.round(v).toLocaleString('en-US') + ' ر.س' : '—', a = t => `<a href="${etimad(t.i)}">${tgEsc(t.t || '')}</a>`;
+  const out = [(test ? '🧪 <b>[تجربة]</b> ' : '🔔 ') + '<b>تنبيهات المنافسات</b>' + (B.name ? ' · ' + tgEsc(B.name) : ''), 'مرحباً ' + tgEsc(p.name || '') + '،'];
+  if (note) out.push('', tgEsc(note));
+  if (aw.length) { out.push('', `🏆 <b>نتائج ترسية منافسات تتابعونها</b> (${aw.length})`); aw.forEach(x => out.push('• ' + a(x), '   الفائز: ' + ((x.w || []).map(w => tgEsc(w[0]) + ' (' + money(w[1]) + ')').join('، ') || '—') + ((x.b || []).length ? ' · المتقدمون: ' + x.b.length : ''))); }
+  if (soon.length) { out.push('', `⏰ <b>منافسات تتابعونها تنتهي خلال 3 أيام</b> (${soon.length})`); soon.forEach(x => out.push('• ' + a(x), '   ' + tgEsc(x.org || 'الفريق') + ' · ينتهي ' + fmt(x.d) + ' (متبقٍ ' + left(x.d) + ')')); }
+  if (fresh.length) {
+    out.push('', `🆕 <b>منافسات جديدة تطابق اهتماماتك</b> (${fresh.length})`);
+    fresh.slice(0, TG_MAX).forEach((t, i) => out.push((i + 1) + '. ' + a(t), '   ' + tgEsc(t.a || '') + ' · ينتهي ' + fmt(t.d) + (t.c ? ' · الكراسة ' + money(t.c) : '')));
+    if (fresh.length > TG_MAX) out.push('', 'و' + (fresh.length - TG_MAX) + ' منافسة أخرى في المنصة.');
+  }
+  return out.join('\n');
+}
+/** يعمل كل دقيقة: يستقبل /start <رمز> لربط الحساب، و/stop لإلغائه */
+function tgPoll() {
+  if (!tgToken()) return;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
+  try {
+    const props = PropertiesService.getScriptProperties(), offset = +(props.getProperty('TG_OFFSET') || 0);
+    const r = tg('getUpdates', {offset: offset, timeout: 0, allowed_updates: ['message']});
+    if (!r.ok || !(r.result || []).length) return;
+    let prefs = null; const all = () => prefs || (prefs = listDocs('tprefs'));
+    r.result.forEach(u => {
+      props.setProperty('TG_OFFSET', String(u.update_id + 1));
+      const m = u.message; if (!m || !m.chat || !m.text) return;
+      const chat = String(m.chat.id), txt = m.text.trim();
+      if (m.chat.type !== 'private') return;
+      try {
+        const st = txt.match(/^\/start(?:@\w+)?\s+([a-z0-9]{8,32})$/i);
+        if (st) {
+          const p = all().find(x => x.tgCode === st[1] && x.tgCodeAt && Date.now() - Date.parse(x.tgCodeAt) < DAY);
+          if (!p) { tg('sendMessage', {chat_id: chat, text: 'رابط الربط غير صالح أو انتهت صلاحيته. افتح المنصة ← المنافسات ← التنبيهات واضغط «ربط حسابي» مرة أخرى.'}); return; }
+          all().filter(x => x.id !== p.id && x.tgChat === chat).forEach(x => patchDoc('tprefs/' + x.id, {tgChat: null, tgOn: false, tgName: null}));
+          const nm = [m.from && m.from.first_name, m.from && m.from.last_name].filter(Boolean).join(' ') + (m.from && m.from.username ? ' (@' + m.from.username + ')' : '');
+          patchDoc('tprefs/' + p.id, {tgChat: chat, tgName: nm || null, tgAt: new Date().toISOString(), tgCode: null, tgCodeAt: null, tgOn: true});
+          p.tgChat = chat; p.tgCode = null;
+          tg('sendMessage', {chat_id: chat, parse_mode: 'HTML', text: '✅ تم ربط حسابك في ' + tgEsc(APP_NAME) + (p.name ? ' باسم <b>' + tgEsc(p.name) + '</b>' : '') + '.\nستصلك هنا تنبيهات المنافسات المطابقة لتفضيلاتك' + (p.enabled ? '' : ' بعد تفعيل التنبيهات من المنصة') + '.\nلإيقافها أرسل /stop أو عطّل مفتاح تليجرام في المنصة.', reply_markup: {inline_keyboard: [[{text: 'فتح التنبيهات في المنصة', url: APP_URL}]]}});
+        } else if (/^\/stop/i.test(txt)) {
+          const mine = all().filter(x => x.tgChat === chat);
+          mine.forEach(x => { patchDoc('tprefs/' + x.id, {tgChat: null, tgOn: false, tgName: null}); x.tgChat = null; });
+          tg('sendMessage', {chat_id: chat, text: mine.length ? 'تم إيقاف التنبيهات وإلغاء ربط حسابك. يمكنك الربط مجدداً من المنصة متى شئت.' : 'هذه المحادثة غير مرتبطة بأي حساب.'});
+        } else {
+          const linked = all().some(x => x.tgChat === chat);
+          tg('sendMessage', {chat_id: chat, text: linked ? 'حسابك مرتبط، وستصلك التنبيهات هنا تلقائياً. لإيقافها أرسل /stop.' : 'لربط حسابك: افتح المنصة ← المنافسات ← التنبيهات، واضغط «ربط حسابي» بجانب تليجرام.'});
+        }
+      } catch (e) { console.error('tgPoll', chat, e); }
+    });
+  } finally { lock.releaseLock(); }
 }
 
 /* ---------- البيانات ---------- */

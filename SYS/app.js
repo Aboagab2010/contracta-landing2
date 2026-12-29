@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.24.1';
+const APP_VERSION = '1.25.0';
 const CHANGELOG = [
+  {v: '1.25.0', d: '2026-12-29', items: ['تنبيهات المنافسات عبر تليجرام: ربط الحساب ببوت @ContractAwardBot بضغطة، ووصول التنبيهات نفسها بنفس التوقيت والشروط، مع مفتاح تفعيل وإيقاف وإلغاء الربط']},
   {v: '1.24.1', d: '2026-12-29', items: ['تنبيهات المنافسات: مفتاح لتفعيل الإرسال إلى البريد أو إيقافه مع بقاء الإشعارات داخل المنصة، وزر الرسالة التجريبية لمدير مكتب المشاريع فقط']},
   {v: '1.24.0', d: '2026-12-29', items: ['رسائل تنبيهات المنافسات بهوية المستخدم: شعار الثيم الذي يراه وألوانه، أو هوية المنصة لمن ليس له ثيم']},
   {v: '1.23.1', d: '2026-12-29', items: ['رفع التسليمات: تُحفظ الملفات الجديدة في Google Drive حساب contract.data.sa@gmail.com']},
@@ -3275,10 +3276,10 @@ function tnApi() {
     accessFor: sc => { const p = sc.projectId && proj(sc.projectId); return [...new Set([...(p ? projAccess(p) : sc.org ? [] : teamIds()), S.me.id])]; },
     saveTrack: (id, data, isNew, change) => run(() => isNew ? B().put('tendertrack', id, data) : B().update('tendertrack', id, data), isNew ? 'بدأت متابعة المنافسة' : change ? 'تغيّرت الحالة: ' + change : 'حُفظت المتابعة'),
     delTrack: id => run(() => B().remove('tendertrack', id), 'أُلغيت المتابعة'),
-    savePrefs: async (obj, kind) => { const cur = {...(tnCache.pref || {})}; delete cur.id; const keep = {lastSentAt: cur.lastSentAt || null, log: cur.log || [], lastDigest: cur.lastDigest || null, awSeen: cur.awSeen || null, brandImg: cur.brandImg || null};
+    savePrefs: async (obj, kind) => { const cur = {...(tnCache.pref || {})}; delete cur.id; const keep = {lastSentAt: cur.lastSentAt || null, log: cur.log || [], lastDigest: cur.lastDigest || null, awSeen: cur.awSeen || null, brandImg: cur.brandImg || null, tgChat: cur.tgChat || null, tgName: cur.tgName || null, tgAt: cur.tgAt || null, tgCode: cur.tgCode || null, tgCodeAt: cur.tgCodeAt || null};
       try { obj = {...obj, brand: await tnBrand()}; } catch (e) { console.warn('brand', e); }
       const fq = {instant: 'عند نشر منافسات مطابقة', daily: 'يومياً', weekly: 'أسبوعياً'}[obj.freq] || 'يومياً';
-      return run(() => B().put('tprefs', S.me.id, {...keep, testAt: cur.testAt || null, ...obj}), kind === 'test' ? 'طُلبت رسالة تجريبية، وتصل بريدك خلال 15 دقيقة تقريباً' : obj.enabled ? (obj.emailOn === false ? 'حُفظت التفضيلات (البريد متوقف، والإشعارات داخل المنصة فقط)' : `حُفظت التفضيلات وستصلك التنبيهات ${fq}`) : 'حُفظت التفضيلات (التنبيهات متوقفة)'); },
+      return run(() => B().put('tprefs', S.me.id, {...keep, testAt: cur.testAt || null, ...obj}), kind === 'test' ? 'طُلبت رسالة تجريبية، وتصلك خلال 15 دقيقة تقريباً' : kind === 'tg' ? 'افتح البوت في تليجرام واضغط «Start» لإكمال الربط' : kind === 'tgoff' ? 'أُلغي ربط تليجرام' : obj.enabled ? (obj.emailOn === false && !(cur.tgChat && obj.tgOn !== false) ? 'حُفظت التفضيلات (البريد متوقف، والإشعارات داخل المنصة فقط)' : `حُفظت التفضيلات وستصلك التنبيهات ${fq}`) : 'حُفظت التفضيلات (التنبيهات متوقفة)'); },
     onSeen: () => { S.tnNew = 0; render(); },
     newProject: preset => saveProject(null, preset),
     confirm: (t, ok) => confirmBox(t, ok), toast

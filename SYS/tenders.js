@@ -490,8 +490,9 @@ function prefsHTML() {
     <fieldset class="tn-sec"><legend>${svg('send') || svg('bell')} طريقة الاستلام والتوقيت</legend>
       <div class="tn-ch">
         <div class="tn-chr"><b>البريد الإلكتروني</b><span class="tn-muted" dir="ltr">${esc(email)}</span><label class="tn-switch sm tn-eon"><input type="checkbox" id="tn-pmail"${p.emailOn !== false ? ' checked' : ''}><span></span><em id="tn-pmail-t">${p.emailOn !== false ? 'الإرسال إلى البريد مفعّل' : 'الإرسال إلى البريد متوقف'}</em></label></div>
-        <div class="tn-mailopts" id="tn-mailopts"${p.emailOn !== false ? '' : ' hidden'}>
-        <div class="tn-freq" role="radiogroup" aria-label="تكرار البريد">${FREQ.map(([k, l, d]) => `<label class="tn-fq"><input type="radio" name="tn-freq" value="${k}"${freq === k ? ' checked' : ''}><span><b>${l}</b><small>${d}</small></span></label>`).join('')}</div>
+        ${tgRowHTML(p)}
+        <div class="tn-mailopts" id="tn-mailopts"${p.emailOn !== false || (p.tgChat && p.tgOn !== false) ? '' : ' hidden'}>
+        <div class="tn-freq" role="radiogroup" aria-label="تكرار الإرسال">${FREQ.map(([k, l, d]) => `<label class="tn-fq"><input type="radio" name="tn-freq" value="${k}"${freq === k ? ' checked' : ''}><span><b>${l}</b><small>${d}</small></span></label>`).join('')}</div>
         <div class="tn-when" id="tn-when"${freq === 'instant' ? ' hidden' : ''}>
           <label class="tn-fld tn-wd" id="tn-wdw"${freq === 'weekly' ? '' : ' hidden'}><span>يوم الإرسال</span><select id="tn-pwd">${WDAYS.map((w, i) => `<option value="${i}"${(+p.wday || 0) === i ? ' selected' : ''}>${w}</option>`).join('')}</select></label>
           <label class="tn-fld"><span>وقت الإرسال (بتوقيت الرياض)</span><select id="tn-phr">${Array.from({length: 18}, (_, i) => i + 5).map(h => `<option value="${h}"${hour === h ? ' selected' : ''}>${hourLbl(h)}</option>`).join('')}</select></label>
@@ -517,16 +518,28 @@ function prefsHTML() {
       <span class="tn-muted" id="tn-pnext">${p.enabled ? nextSendTxt(p) : 'التنبيهات متوقفة'}</span></div>
   </form>
   <details class="tn-log"${log.length ? '' : ' hidden'}><summary>${svg('clock')} سجل الرسائل المرسلة <small class="tn-muted">(${(p.log || []).length})</small></summary>
-    <table class="tn-tbl"><thead><tr><th>التاريخ</th><th>النوع</th><th>جديدة</th><th>تذكيرات</th><th>ترسيات</th></tr></thead><tbody>${log.map(l => `<tr><td>${fmtDT(new Date(l.at))}</td><td>${esc({instant: 'فوري', daily: 'يومي', weekly: 'أسبوعي', test: 'تجريبية'}[l.kind] || l.kind || '')}</td><td>${n(l.fresh)}</td><td>${n(l.soon)}</td><td>${n(l.aw)}</td></tr>`).join('')}</tbody></table></details>
+    <table class="tn-tbl"><thead><tr><th>التاريخ</th><th>النوع</th><th>جديدة</th><th>تذكيرات</th><th>ترسيات</th></tr></thead><tbody>${log.map(l => `<tr><td>${fmtDT(new Date(l.at))}</td><td>${esc({instant: 'فوري', daily: 'يومي', weekly: 'أسبوعي', test: 'تجريبية'}[l.kind] || l.kind || '')}${l.ch ? ` <small class="tn-muted">· ${esc(l.ch === 'tg' ? 'تليجرام' : l.ch === 'mail+tg' ? 'بريد وتليجرام' : 'بريد')}</small>` : ''}</td><td>${n(l.fresh)}</td><td>${n(l.soon)}</td><td>${n(l.aw)}</td></tr>`).join('')}</tbody></table></details>
   </section>`;
 }
+const TG_BOT = 'ContractAwardBot';
+function tgPending(p) { return !!(p.tgCode && !p.tgChat && p.tgCodeAt && Date.now() - Date.parse(p.tgCodeAt) < DAY); }
+function tgRowHTML(p) {
+  const tgic = '<svg class="tn-tgi" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.4 4.3 18.3 19c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.3-4.7 8.6-7.8c.4-.3-.1-.5-.6-.2L6.5 13 2 11.6c-1-.3-1-1 .2-1.5L20 3.3c.8-.3 1.6.2 1.4 1Z"/></svg>';
+  let body;
+  if (p.tgChat) body = `<span class="tn-muted">مرتبط${p.tgName ? ': <b dir="auto">' + esc(p.tgName) + '</b>' : ''}</span><span class="tn-tgact"><label class="tn-switch sm tn-eon"><input type="checkbox" id="tn-ptg"${p.tgOn !== false ? ' checked' : ''}><span></span><em id="tn-ptg-t">${p.tgOn !== false ? 'الإرسال إلى تليجرام مفعّل' : 'الإرسال إلى تليجرام متوقف'}</em></label><button class="btn sm" type="button" data-tn="tg-unlink">إلغاء الربط</button></span>`;
+  else if (tgPending(p)) body = `<span class="tn-muted tn-tgwait">بانتظار الضغط على «Start» في البوت، ويكتمل الربط خلال دقيقة تقريباً</span><span class="tn-tgact"><button class="btn sm" type="button" data-tn="tg-open">فتح البوت</button><button class="btn sm" type="button" data-tn="tg-unlink">إلغاء</button></span>`;
+  else body = `<span class="tn-muted">تصلك التنبيهات نفسها في محادثة مع بوت <span dir="ltr">@${TG_BOT}</span></span><button class="btn sm pri" type="button" data-tn="tg-link">ربط حسابي</button>`;
+  return `<div class="tn-chr tn-tgr" id="tn-tgrow"><b>${tgic}تليجرام</b>${body}</div>`;
+}
+function chanTxt(p) { const c = []; if (p.emailOn !== false) c.push('البريد'); if (p.tgChat && p.tgOn !== false) c.push('تليجرام'); return c.join(' و'); }
 function nextSendTxt(p) {
-  if (p.emailOn === false) return 'الإرسال إلى البريد متوقف' + (p.inApp !== false ? '، وتصلك الإشعارات داخل المنصة' : '');
-  const f = p.freq || 'daily', h = p.hour == null ? 7 : +p.hour;
+  const ch = chanTxt(p);
+  if (!ch) return 'الإرسال إلى البريد وتليجرام متوقف' + (p.inApp !== false ? '، وتصلك الإشعارات داخل المنصة' : '');
+  const f = p.freq || 'daily', h = p.hour == null ? 7 : +p.hour, on = ` على ${ch}`;
   const last = p.lastSentAt ? ` · آخر رسالة ${fmtDT(new Date(p.lastSentAt))}` : '';
-  if (f === 'instant') return 'تصلك رسالة عند نشر منافسات مطابقة جديدة' + last;
-  if (f === 'weekly') return `تصلك كل ${WDAYS[+p.wday || 0]} الساعة ${hourLbl(h)}` + last;
-  return `تصلك يومياً الساعة ${hourLbl(h)}` + last;
+  if (f === 'instant') return 'تصلك رسالة' + on + ' عند نشر منافسات مطابقة جديدة' + last;
+  if (f === 'weekly') return `تصلك${on} كل ${WDAYS[+p.wday || 0]} الساعة ${hourLbl(h)}` + last;
+  return `تصلك${on} يومياً الساعة ${hourLbl(h)}` + last;
 }
 function prefsRead(box) {
   const filters = {}; box.querySelectorAll('.tn-pick').forEach(g => { filters[g.dataset.key] = [...g.querySelectorAll('input:checked')].map(i => i.value); });
@@ -534,7 +547,7 @@ function prefsRead(box) {
   const num = id => { const v = String(box.querySelector(id).value || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.]/g, ''); return v ? +v : null; };
   return {enabled: box.querySelector('#tn-pon') ? box.querySelector('#tn-pon').checked : T.root.querySelector('#tn-pon').checked, filters, kw, minDays: +box.querySelector('#tn-pmin').value || 0, remind: box.querySelector('#tn-prem').checked,
     freq: (box.querySelector('input[name=tn-freq]:checked') || {}).value || 'daily', hour: +box.querySelector('#tn-phr').value, wday: +box.querySelector('#tn-pwd').value,
-    emailOn: box.querySelector('#tn-pmail').checked, inApp: box.querySelector('#tn-papp').checked, awards: box.querySelector('#tn-paw').checked, valMin: num('#tn-pvmin'), valMax: num('#tn-pvmax')};
+    emailOn: box.querySelector('#tn-pmail').checked, tgOn: box.querySelector('#tn-ptg') ? box.querySelector('#tn-ptg').checked : (T.api.prefs || {}).tgOn !== false, inApp: box.querySelector('#tn-papp').checked, awards: box.querySelector('#tn-paw').checked, valMin: num('#tn-pvmin'), valMax: num('#tn-pvmax')};
 }
 function prefsMatch(p) {
   const now = Date.now(), kw = (p.kw || []).map(norm), f = p.filters || {};
@@ -553,7 +566,8 @@ function paintPrefsMatch() {
   const wk = m.filter(t => t._p && Date.now() - t._p < 7 * DAY).length;
   el.innerHTML = `<div class="tn-pm-h"><span class="tn-pm-n"><b>${n(m.length)}</b><small>منافسة مفتوحة تطابق الآن</small></span><span class="tn-pm-n"><b>${n(wk)}</b><small>نُشرت آخر 7 أيام</small></span>${any ? '' : '<span class="tn-muted">بلا شروط ستصلك كل المنافسات الجديدة. اختر أنشطة أو مناطق أو جهات أو كلمات لتقليلها.</span>'}</div>
   ${m.length ? `<ul class="tn-pm-l">${m.slice(0, 5).map(t => `<li><a href="${ETIMAD(t.i)}" target="_blank" rel="noopener">${esc(t.t)}</a><small>${esc(t.a || '')} · آخر موعد ${fmtDT(t._d)}${t.c ? ' · الكراسة ' + n(t.c) + ' ر.س' : ''}</small></li>`).join('')}</ul>${m.length > 5 ? `<small class="tn-muted">معاينة لأقرب 5 مواعيد من ${n(m.length)}</small>` : ''}` : '<p class="tn-muted" style="margin:6px 0 0">لا توجد منافسات مفتوحة تطابق هذه الشروط الآن، وسيصلك الجديد عند نشره.</p>'}`;
-  const mo = box.querySelector('#tn-mailopts'); if (mo) mo.hidden = !p.emailOn; const mt = box.querySelector('#tn-pmail-t'); if (mt) mt.textContent = p.emailOn ? 'الإرسال إلى البريد مفعّل' : 'الإرسال إلى البريد متوقف';
+  const tgLive = !!(T.api.prefs || {}).tgChat && p.tgOn;
+  const mo = box.querySelector('#tn-mailopts'); if (mo) mo.hidden = !p.emailOn && !tgLive; const tt = box.querySelector('#tn-ptg-t'); if (tt) tt.textContent = p.tgOn ? 'الإرسال إلى تليجرام مفعّل' : 'الإرسال إلى تليجرام متوقف'; const mt = box.querySelector('#tn-pmail-t'); if (mt) mt.textContent = p.emailOn ? 'الإرسال إلى البريد مفعّل' : 'الإرسال إلى البريد متوقف';
   const fq = p.freq; const w = box.querySelector('#tn-when'); if (w) w.hidden = fq === 'instant'; const wd = box.querySelector('#tn-wdw'); if (wd) wd.hidden = fq !== 'weekly';
   const nx = box.querySelector('#tn-pnext'); if (nx) nx.textContent = p.enabled ? nextSendTxt({...(T.api.prefs || {}), ...p}) : 'التنبيهات متوقفة';
 }
@@ -569,6 +583,16 @@ async function prefsAct(a, btn) {
   } else if (a === 'seen') {
     try { localStorage.setItem(seenKey(), String(Date.now())); } catch (e) {}
     T.api.onSeen && T.api.onSeen(); paintTab();
+  } else if (a === 'tg-link' || a === 'tg-open') {
+    const cur = T.api.prefs || {};
+    const code = a === 'tg-open' && tgPending(cur) ? cur.tgCode : Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+    window.open(`https://t.me/${TG_BOT}?start=${code}`, '_blank', 'noopener');
+    if (a === 'tg-open' && tgPending(cur)) return;
+    await T.api.savePrefs({...p, tgOn: true, tgCode: code, tgCodeAt: nowISO(), email: me().email || '', name: me().name || '', role: T.api.role, org: me().org || '', updatedAt: nowISO()}, 'tg');
+    const row = T.root.querySelector('#tn-tgrow'); if (row) row.outerHTML = tgRowHTML({...(T.api.prefs || {}), tgCode: code, tgCodeAt: nowISO(), tgChat: null});
+  } else if (a === 'tg-unlink') {
+    await T.api.savePrefs({...p, tgOn: false, tgCode: null, tgCodeAt: null, tgChat: null, tgName: null, email: me().email || '', name: me().name || '', role: T.api.role, org: me().org || '', updatedAt: nowISO()}, 'tgoff');
+    const row = T.root.querySelector('#tn-tgrow'); if (row) row.outerHTML = tgRowHTML({}); paintPrefsMatch();
   } else if (a === 'test') {
     if (!T.api.isPMO) return;
     if (!p.enabled) { T.api.toast('فعّل التنبيهات أولاً ثم احفظ', 'err'); return; }
@@ -661,7 +685,7 @@ function bind(root) {
   root.addEventListener('click', async e => {
     const b = e.target.closest('[data-tn]'); if (!b) { const bc = e.target.closest('.tn-bcard'); if (bc) followModal(bc.dataset.ref, bc.dataset.id); return; }
     const k = b.dataset.tn, ref = b.dataset.ref || b.closest('.tn-card')?.dataset.r;
-    if (['wa-copy', 'wa-open', 'seen', 'test'].includes(k)) { prefsAct(k, b); return; }
+    if (['wa-copy', 'wa-open', 'seen', 'test', 'tg-link', 'tg-open', 'tg-unlink'].includes(k)) { prefsAct(k, b); return; }
     if (k === 'tab') { T.tab = b.dataset.id; paintTab(); }
     else if (k === 'kpi') { if (b.dataset.id === 'board') { T.tab = 'board'; paintTab(); return; } T.state.quick.clear(); if (b.dataset.id !== 'all') T.state.quick.add(b.dataset.id); T.tab = 'browse'; paintTab(); root.querySelector('.tn-tools')?.scrollIntoView({behavior: 'smooth', block: 'start'}); }
     else if (k === 'quick') { const s = T.state.quick, id = b.dataset.id; s.has(id) ? s.delete(id) : s.add(id); if (id === 'd3' && s.has('d3')) s.delete('d7'); if (id === 'd7' && s.has('d7')) s.delete('d3'); apply(); }
@@ -753,7 +777,10 @@ window.TN = {
         if (f) { f.classList.toggle('on', !!pt); f.dataset.tn = pt ? 'track' : 'follow'; if (pt) f.dataset.id = pt.id; else delete f.dataset.id; f.innerHTML = svg('star') + (pt ? 'متابَعة · ' + esc(ST[pt.status]?.[0] || '') : 'متابعة'); } });
       kpis();
     }
-    if (prevPrefs !== api.prefs && T.tab === 'alerts' && !T.root.contains(document.activeElement)) paintTab();
+    if (prevPrefs !== api.prefs && T.tab === 'alerts') {
+      if (!T.root.contains(document.activeElement)) paintTab();
+      else if ((prevPrefs || {}).tgChat !== (api.prefs || {}).tgChat) { const row = T.root.querySelector('#tn-tgrow'); if (row) { row.outerHTML = tgRowHTML(api.prefs || {}); paintPrefsMatch(); } if ((api.prefs || {}).tgChat) api.toast('تم ربط تليجرام بنجاح'); }
+    }
   },
   setTab(k) { T.tab = k; if (T.root) paintTab(); },
   countNew,

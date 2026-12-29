@@ -333,3 +333,13 @@
 .tn-switch.sm input:checked+span::after{inset-inline-start:19px}
 .tn-mailopts{display:flex;flex-direction:column;gap:10px}
 .tn-mailopts[hidden]{display:none}
+
+/* تليجرام */
+.tn-tgr b{display:inline-flex;align-items:center;gap:6px}
+.tn-tgi{width:18px;height:18px;color:#229ed9;flex:none}
+.tn-tgr>.btn,.tn-tgact{margin-inline-start:auto}
+.tn-tgact{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tn-tgact .tn-eon{margin:0!important}
+.tn-tgwait{animation:tn-pulse 1.6s ease-in-out infinite}
+@keyframes tn-pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.tn-tgwait{animation:none}}

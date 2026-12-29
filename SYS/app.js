@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.26.3';
+const APP_VERSION = '1.27.0';
 const CHANGELOG = [
+  {v: '1.27.0', d: '2026-12-30', items: ['بطاقة «الحضور» في بوابة الجمعية تفتح سجل الحضور: الفعاليات التي حضرتها الجمعية والتي تغيبت عنها، ونسبة الحضور مقابل المطلوب، وعدد الفعاليات اللازمة لبلوغه، والفعاليات القادمة']},
   {v: '1.26.3', d: '2026-12-29', items: ['تقويم الجمعية المستفيدة يعرض الورش واللقاءات والاستضافات والقياسات المتاحة لمرحلتها، وبدايات مراحل المشروع']},
   {v: '1.26.2', d: '2026-12-29', items: ['تنظيم قسم «يظهر لـ» في الثيمات: بطاقات اختيار مرتبة مع بحث وعدّاد وتحديد الكل، وعدد مستخدمي كل جهة، وتنبيه لمن هو مرتبط بثيم آخر']},
   {v: '1.26.1', d: '2026-12-29', items: ['رابط دخول الجمعيات ونموذج التسجيل يظهران بهوية الجهة صاحبة المشروع من أول لحظة، دون ظهور هوية الشركة قبلها']},
@@ -329,7 +330,7 @@ function recs(p) {
 
 /* ---------- سجل التغييرات ---------- */
 const NOLOG = new Set(['logs', 'snapshots', 'registrations', 'trash', 'activity', 'mail']);
-const SKIPK = new Set(['updatedAt', 'updatedBy', 'access', 'createdAt', 'createdBy', 'completedAt', 'roster', 'invitedAt', 'attN', 'attA']);
+const SKIPK = new Set(['updatedAt', 'updatedBy', 'access', 'createdAt', 'createdBy', 'completedAt', 'roster', 'invitedAt', 'attN', 'attA', 'attLog']);
 const ALLV = Object.assign({}, PST, PHASES, AST, RST, RTYPE, PRI, OST, EVT, EVST, DST, WPST, TST, ROLES);
 const short = v => {
   let s = Array.isArray(v) ? v.map(x => user(x) ? userName(x) : (S.data.orgs.find(o => o.id === x) || {}).name || x).join('، ')
@@ -911,7 +912,7 @@ function render() {
   if (S.ui.thread && $('#rt-log')) { const q = S.data.requests.find(x => x.id === S.ui.thread), l = $('#rt-log'); if (q) { const h = reqTimeline(q); if (l.dataset.h !== String(h.length)) { l.innerHTML = h; l.dataset.h = h.length; l.scrollTop = l.scrollHeight; } } }
   const gt = $('.g-today');
   if (gt && S.ui.gScroll !== key + (S.ui.gz || '')) { S.ui.gScroll = key + (S.ui.gz || ''); const w = gt.closest('.g-wrap'); w.scrollLeft = 0; const off = gt.getBoundingClientRect().left - w.getBoundingClientRect().left - w.clientWidth / 2; w.scrollLeft += off; }
-  setTimeout(() => { ensureSnapshots(); syncPublic(); syncAccess(); purgeOldTrash(); }, 0);
+  setTimeout(() => { ensureSnapshots(); syncPublic(); syncAccess(); purgeOldTrash(); syncAttLog(); }, 0);
   if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch (e) {} } }
 }
 
@@ -2783,6 +2784,33 @@ function orgAtt(o) {
   return {n: ev.length, a, pct: a / ev.length * 100};
 }
 const ATT_MIN = () => CFG.attendanceMin || 80;
+/* سجل حضور الجمعية: يُحفظ في ملف الجمعية لأن الجمعية لا تقرأ الفعاليات مباشرة */
+const attLogOf = (o, evs) => evs.filter(e => e.projectId === o.projectId && e.status === 'done' && (e.roster || []).includes(o.id))
+  .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
+  .map(e => ({id: e.id, t: e.title || '', d: e.date || '', ty: e.type || '', p: (e.attendees || []).includes(o.id) ? 1 : 0}));
+const attSync = {};
+function syncAttLog() {
+  if (S.mode !== 'firebase' || !isStaff() || !S.loaded.has('events') || !S.loaded.has('orgs') || !fresh('events', 'orgs')) return;
+  S.data.orgs.forEach(o => {
+    const p = proj(o.projectId); if (!p || !canManage(p)) return;
+    const log = attLogOf(o, S.data.events), h = JSON.stringify(log), a = log.filter(x => x.p).length;
+    if (attSync[o.id] === h) return; attSync[o.id] = h;
+    if (JSON.stringify(o.attLog || []) === h && +o.attN === log.length && +o.attA === a) return;
+    B().update('orgs', o.id, {attN: log.length, attA: a, attLog: log}).catch(e => console.warn('attlog', e));
+  });
+}
+function apAttModal() {
+  const o = vis('orgs')[0]; if (!o) return;
+  const log = S.mode === 'demo' ? attLogOf(o, S.data.events) : (o.attLog || []), n = log.length, a = log.filter(x => x.p).length, m = ATT_MIN();
+  const pctv = n ? a / n * 100 : 0, ok = !n || pctv >= m, need = n && !ok ? Math.ceil((m * n - 100 * a) / (100 - m) - 1e-9) : 0;
+  const t0 = todayStr(), r = rank(o), up = scheduleOf(o.projectId).filter(e => e.status === 'planned' && e.date >= t0 && rank({stage: e.minStage || 'accepted'}) <= Math.max(r, 1)).slice(0, 4);
+  const row = x => `<li class="att-r ${x.p ? 'ok' : 'no'}"><span class="att-st">${icon(x.p ? 'check' : 'x', 'sm')}</span><div><b>${esc(x.t)}</b><small>${[EVT[x.ty] || '', x.d ? fmtD(x.d) : ''].filter(Boolean).join(' · ')}</small></div><em>${x.p ? 'حضرتم' : 'تغيبتم'}</em></li>`;
+  openModal(`<h3>${icon('users', 'sm')}سجل حضور ${esc(o.name)}</h3>
+  ${n ? `<div class="att-sum ${ok ? 'ok' : 'low'}"><div class="att-big"><b>${Math.round(pctv)}%</b><small>نسبة الحضور</small></div><div class="att-bar"><div class="bar"><i style="width:${pctv}%"></i><s style="inset-inline-start:${m}%" title="الحد المطلوب ${m}%"></s></div><p>حضرتم <b>${a}</b> من <b>${n}</b> ${n === 1 ? 'فعالية' : n === 2 ? 'فعاليتين' : n <= 10 ? 'فعاليات' : 'فعالية'}${n - a ? ` · تغيبتم عن <b>${n - a}</b>` : ''} · المطلوب ${m}% على الأقل</p><span class="att-msg">${ok ? icon('check', 'sm') + 'نسبة حضوركم تحقق المطلوب' : icon('info', 'sm') + `دون الحد المطلوب: تحتاجون حضور ${need === 1 ? 'الفعالية القادمة' : need === 2 ? 'الفعاليتين القادمتين' : need + ' فعاليات قادمة'} دون غياب لبلوغه`}</span></div></div>
+  <h4 class="att-h">الفعاليات السابقة</h4><ul class="att-list">${log.slice().reverse().map(row).join('')}</ul>` : `<div class="empty">لم يُسجَّل حضور أي فعالية لجمعيتكم بعد. يظهر السجل هنا بعد أن يرصد فريق البرنامج حضور أول ورشة.</div>`}
+  ${up.length ? `<h4 class="att-h">القادمة</h4><ul class="att-list">${up.map(e => `<li class="att-r up"><span class="att-st">${icon('cal', 'sm')}</span><div><b>${esc(e.title)}</b><small>${[EVT[e.type] || '', fmtD(e.date), e.time || ''].filter(Boolean).join(' · ')}</small></div><button class="btn sm" type="button" data-act="ap-ics" data-id="${esc(e.id)}">${icon('cal', 'sm')}أضف للتقويم</button></li>`).join('')}</ul>` : ''}
+  <div class="mact"><button class="btn" data-close>إغلاق</button></div>`);
+}
 function attendance(e) {
   const p = proj(e.projectId); if (!p) return;
   const min = ORDER.indexOf(e.minStage || 'accepted');
@@ -2803,7 +2831,7 @@ function attendance(e) {
     run(async () => {
       await B().update('events', e.id, {roster: list.map(o => o.id), attendees, invited: list.length, attended: attendees.length, status: 'done', updatedAt: nowISO(), updatedBy: S.me.id});
       const evs = S.data.events.filter(x => x.projectId === p.id && x.status === 'done' && x.id !== e.id).concat([{...e, status: 'done', roster: list.map(o => o.id), attendees}]);
-      for (const o of list) { const mine = evs.filter(x => (x.roster || []).includes(o.id)), a = mine.filter(x => (x.attendees || []).includes(o.id)).length; if (o.attN !== mine.length || o.attA !== a) await B().update('orgs', o.id, {attN: mine.length, attA: a}); }
+      for (const o of list) { const log = attLogOf(o, evs), a = log.filter(x => x.p).length; attSync[o.id] = JSON.stringify(log); if (o.attN !== log.length || o.attA !== a || JSON.stringify(o.attLog || []) !== attSync[o.id]) await B().update('orgs', o.id, {attN: log.length, attA: a, attLog: log}); }
     }, 'حُفظ سجل الحضور');
   };
 }
@@ -3669,7 +3697,7 @@ function apHome() {
   <section class="ap-next lv-${nx.lv} ap-rise"${R()}><span class="ap-sheen" aria-hidden="true"></span><span class="ap-next-ic">${icon(nx.lv === 'red' ? 'info' : nx.lv === 'amber' ? 'clock' : nx.lv === 'blue' ? 'star' : 'check')}</span><div><small>خطوتكم التالية</small><b>${esc(nx.t)}</b><p>${esc(nx.d)}</p></div><div class="ap-next-b">${nx.b}</div></section>
 
   <div class="kpis ap-kpis ap-rise"${R()}>
-    <div class="kpi"><small>${icon('users', 'sm')}الحضور</small><b>${s.att && s.att.n ? Math.round(s.att.pct) + '%' : '—'}</b><span>${s.att && s.att.n ? `${s.att.a} من ${s.att.n} فعالية · المطلوب ${ATT_MIN()}%` : 'يظهر بعد أول ورشة'}</span></div>
+    <button class="kpi" type="button" data-act="ap-att" aria-haspopup="dialog"><small>${icon('users', 'sm')}الحضور</small><b>${s.att && s.att.n ? Math.round(s.att.pct) + '%' : '—'}</b><span>${s.att && s.att.n ? `${s.att.a} من ${s.att.n} فعالية · المطلوب ${ATT_MIN()}%` : 'يظهر بعد أول ورشة'}</span><span class="kpi-more">عرض السجل <i aria-hidden="true">←</i></span></button>
     <div class="kpi"><small>${icon('upload', 'sm')}التسليمات المعتمدة</small><b>${s.accReq}</b><span>من ${s.reqs.length} مطلوب${s.subs.filter(x => x.status === 'submitted').length ? ` · ${s.subs.filter(x => x.status === 'submitted').length} قيد المراجعة` : ''}</span></div>
     <div class="kpi"><small>${icon('book', 'sm')}التعلّم</small><b>${s.ldocs.length ? Math.round(s.lread / s.ldocs.length * 100) + '%' : '—'}</b><span>${s.lread} من ${s.ldocs.length} مادة</span></div>
     <div class="kpi"><small>${icon('chart', 'sm')}التحسن المعرفي</small><b>${+s.o.knowPost > 0 && s.o.knowPre !== '' && s.o.knowPre != null ? signed(+s.o.knowPost - +s.o.knowPre) : '—'}</b><span>${+s.o.knowPost > 0 ? `من ${s.o.knowPre} إلى ${s.o.knowPost}` : 'بعد القياس البعدي'}</span></div>
@@ -4678,6 +4706,7 @@ const ACT = {
   'ap-read': d => { apMarkRead(d.id, !(apProg().read || []).includes(d.id)); render(); },
   'ap-stage': d => { S.ui.apStage = d.id; render(); },
   'ap-cert': () => apCert(),
+  'ap-att': () => apAttModal(),
   'ap-cert-req': () => apCertReq(),
   pview: d => { S.ui.pview = d.id; try { localStorage.setItem('pmo-pview', d.id); } catch (e) {} render(); },
   'pcard-close': () => pcToggle(null),

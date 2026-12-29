@@ -1678,3 +1678,26 @@ td .btn.sm{line-height:1.2}
 .tha-tk{font-style:normal;color:#a15c00;background:#fff4e0;border-radius:6px;padding:0 5px}
 .tha-none{text-align:center;margin:4px 0}
 @media(max-width:640px){.tha{padding:6px 10px 12px}.tha-list{grid-template-columns:1fr}.tha-ga{margin-inline-start:0}}
+
+/* بوابة الجمعية: سجل الحضور */
+.ap-kpis button.kpi{width:100%}
+.kpi .kpi-more{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:12px;font-weight:600;color:var(--pri);opacity:.75;transition:opacity var(--d-1) var(--ease)}
+.kpi .kpi-more i{font-style:normal;transition:transform var(--d-1) var(--ease)}
+@media (hover:hover){button.kpi:hover .kpi-more{opacity:1}button.kpi:hover .kpi-more i{transform:translateX(-3px)}}
+.att-sum{display:flex;gap:18px;align-items:center;padding:14px 16px;border-radius:14px;background:var(--soft);margin:6px 0 14px;flex-wrap:wrap}
+.att-big{display:grid;text-align:center;min-width:84px}.att-big b{font-size:32px;line-height:1.1;font-variant-numeric:tabular-nums}.att-big small{font-size:12px;color:var(--muted)}
+.att-sum.ok .att-big b{color:#1e7a46}.att-sum.low .att-big b{color:#b3261e}
+.att-bar{flex:1;min-width:220px;display:grid;gap:6px}.att-bar p{margin:0;font-size:13px}
+.att-bar .bar{position:relative;height:10px;border-radius:99px;background:var(--soft2);overflow:visible}
+.att-bar .bar i{display:block;height:100%;border-radius:99px;background:var(--pri)}
+.att-sum.ok .att-bar .bar i{background:#1e7a46}.att-sum.low .att-bar .bar i{background:#c2410c}
+.att-bar .bar s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:2px;transform:translateX(50%)}
+.att-msg{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600}.att-sum.ok .att-msg{color:#1e7a46}.att-sum.low .att-msg{color:#b3261e}
+.att-h{margin:14px 0 6px;font-size:14px}
+.att-list{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:46vh;overflow:auto}
+.att-r{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
+.att-r>div{flex:1;min-width:0;display:grid}.att-r b{font-size:14px;font-weight:600}.att-r small{font-size:12px;color:var(--muted)}
+.att-st{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center}
+.att-r.ok .att-st{background:#e3f4ea;color:#1e7a46}.att-r.no .att-st{background:#fde7e5;color:#b3261e}.att-r.up .att-st{background:var(--goldsoft);color:var(--pri)}
+.att-r em{font-style:normal;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px}
+.att-r.ok em{background:#e3f4ea;color:#1e7a46}.att-r.no em{background:#fde7e5;color:#b3261e}

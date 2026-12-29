@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.26.2';
+const APP_VERSION = '1.26.3';
 const CHANGELOG = [
+  {v: '1.26.3', d: '2026-12-29', items: ['تقويم الجمعية المستفيدة يعرض الورش واللقاءات والاستضافات والقياسات المتاحة لمرحلتها، وبدايات مراحل المشروع']},
   {v: '1.26.2', d: '2026-12-29', items: ['تنظيم قسم «يظهر لـ» في الثيمات: بطاقات اختيار مرتبة مع بحث وعدّاد وتحديد الكل، وعدد مستخدمي كل جهة، وتنبيه لمن هو مرتبط بثيم آخر']},
   {v: '1.26.1', d: '2026-12-29', items: ['رابط دخول الجمعيات ونموذج التسجيل يظهران بهوية الجهة صاحبة المشروع من أول لحظة، دون ظهور هوية الشركة قبلها']},
   {v: '1.26.0', d: '2026-12-29', items: ['تقليل استهلاك قاعدة البيانات: تخزين محلي يجعل إعادة تحميل الصفحة تقرأ المتغيّر فقط، وتحميل سجل التغييرات وسلة المحذوفات وسجل البريد عند فتحها فقط']},
@@ -3159,6 +3160,13 @@ function calItems(pid) {
     vis('requests').filter(q => q.due && q.status !== 'accepted' && (!pid || q.projectId === pid)).forEach(q => out.push({d: q.due, k: 'report', t: 'تسليم: ' + q.title, sub: REQST[q.status || 'open'], href: 'deliveries', tab: '', id: q.id, pid: q.projectId}));
     vis('tasks').filter(t => t.dueDate && t.status !== 'done').forEach(t => out.push({d: t.dueDate, k: t.milestone ? 'milestone' : 'task', t: t.title, sub: TST[t.status], href: 'ptasks', tab: '', id: t.id, task: 1, pid: t.projectId}));
     vis('actions').filter(a => a.dueDate && a.status !== 'done').forEach(a => out.push({d: a.dueDate, k: 'action', t: a.title, sub: AST[a.status], href: 'ptasks', tab: '', id: a.id, pid: a.projectId}));
+    if (isAssoc()) { // الورش واللقاءات والاستضافات والقياسات المتاحة لمرحلة الجمعية، من الجدول العام للمشروع
+      const o = vis('orgs')[0], r = o ? rank(o) : 0, p = proj(S.me.projectId) || visibleProjects()[0];
+      if (p) {
+        scheduleOf(p.id).filter(e => e.date && e.status !== 'cancelled' && rank({stage: e.minStage || 'accepted'}) <= Math.max(r, 1)).forEach(e => out.push({d: e.date, k: 'event', t: e.title, sub: [EVT[e.type], e.time, e.presenter, e.location].filter(Boolean).join(' · '), href: 'portal', tab: '', done: e.status === 'done', id: e.id, pid: p.id, link: e.link || ''}));
+        ((p.phases && p.phases.length ? p.phases : (S.pub[p.id] || {}).phases) || []).filter(ph => ph.start).forEach((ph, i) => out.push({d: ph.start, k: 'phase', t: 'بداية: ' + ph.name, sub: p.name, href: 'portal', tab: '', id: 'ph:' + (ph.id || i), pid: p.id}));
+      }
+    }
     tenderCal(out, pid);
     return pid ? out.filter(x => x.pid === pid) : out;
   }

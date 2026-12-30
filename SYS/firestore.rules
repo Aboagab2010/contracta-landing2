@@ -180,6 +180,14 @@ service cloud.firestore {
       allow delete: if canManage(resource.data.projectId);
     }
 
+    // النافذة المنبثقة لبوابة الجمعيات: يديرها مدير المشروع، ويقرؤها فريقه والجمعيات المسجلة في المشروع
+    match /popups/{id} {
+      allow read: if canRead() || (role() == 'assoc' && profile().projectId == resource.data.projectId);
+      allow create: if canManage(request.resource.data.projectId);
+      allow update: if canManage(resource.data.projectId) && sameProject();
+      allow delete: if canManage(resource.data.projectId);
+    }
+
     // تقييم الجمعيات للورش: تكتبه الجمعية مرة واحدة لكل فعالية، ويقرؤه فريق المشروع
     match /feedback/{id} {
       allow read: if canRead() || (signedIn() && resource.data.uid == request.auth.uid);

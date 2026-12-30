@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.27.0';
+const APP_VERSION = '1.28.0';
 const CHANGELOG = [
+  {v: '1.28.0', d: '2026-12-30', items: ['نافذة منبثقة لبوابة الجمعيات يديرها مدير المشروع: شرائح تظهر عند الدخول أو بعد ساعة من آخر ظهور، بثماني أنواع من البطاقات (مهمة، مادة معرفية، إعلان فعالية، عدّ تنازلي، تذكير بالتسليمات، رسالة بصورة وزر، فيديو، تهنئة وإنجازات)، مع الاستهداف حسب المرحلة أو الجمعية وفترة العرض والترتيب والمعاينة']},
   {v: '1.27.0', d: '2026-12-30', items: ['بطاقة «الحضور» في بوابة الجمعية تفتح سجل الحضور: الفعاليات التي حضرتها الجمعية والتي تغيبت عنها، ونسبة الحضور مقابل المطلوب، وعدد الفعاليات اللازمة لبلوغه، والفعاليات القادمة']},
   {v: '1.26.3', d: '2026-12-29', items: ['تقويم الجمعية المستفيدة يعرض الورش واللقاءات والاستضافات والقياسات المتاحة لمرحلتها، وبدايات مراحل المشروع']},
   {v: '1.26.2', d: '2026-12-29', items: ['تنظيم قسم «يظهر لـ» في الثيمات: بطاقات اختيار مرتبة مع بحث وعدّاد وتحديد الكل، وعدد مستخدمي كل جهة، وتنبيه لمن هو مرتبط بثيم آخر']},
@@ -132,7 +133,7 @@ const CHILD = ['meetings', 'tasks', 'risks', 'actions', 'reports', 'wps', 'indic
 const PARTNER_COLS = ['tasks', 'actions', 'requests', 'submissions'];
 const REQST = {open: 'مطلوب', submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
 const SUBST = {submitted: 'بانتظار المراجعة', accepted: 'مقبول', returned: 'معاد للتعديل'};
-const AP_COLS = ['announcements', 'feedback', 'assocprog', 'certs', 'assessments', 'assessresp', 'stagerefs', 'chats', 'reqmsgs'];
+const AP_COLS = ['announcements', 'popups', 'feedback', 'assocprog', 'certs', 'assessments', 'assessresp', 'stagerefs', 'chats', 'reqmsgs'];
 const TN_COLS = ['tendertrack', 'tprefs'];
 const COLS = ['users', 'projects', ...CHILD, 'logs', 'registrations', 'trash', 'activity', 'themes', 'mail', ...AP_COLS, ...TN_COLS];
 const MTYPE = {team:'اجتماع الفريق', steering:'لجنة التوجيه', partner:'مع الجهة الشريكة', other:'أخرى'};
@@ -375,7 +376,7 @@ const Demo = {
   async publicInfo(pid) { const p = proj(pid); return p ? {title: p.name, open: !!p.regOpen, theme: p.theme || null} : null; },
   async batchEach(ops) { await this.batch(ops); return {fail: 0}; },
   async batch(ops) { ops.forEach(({col, id, patch}) => { const o = S.data[col].find(x => x.id === id); if (o) Object.assign(o, clean(patch)); }); this.save(); render(); },
-  async loginAs(id) { S.ui = {ptab: 'overview'}; S.me = S.data.users.find(u => u.id === id) || null; try { localStorage.setItem(DKEY + '-me', id); } catch (e) {} go('dashboard'); render(); },
+  async loginAs(id) { popDue(); S.ui = {ptab: 'overview'}; S.me = S.data.users.find(u => u.id === id) || null; try { localStorage.setItem(DKEY + '-me', id); } catch (e) {} go('dashboard'); render(); },
   async logout() { S.me = null; try { localStorage.removeItem(DKEY + '-me'); } catch (e) {} render(); },
   reset() { const id = S.me && S.me.id; S.data = seed(); this.save(); S.me = S.data.users.find(u => u.id === id) || null; render(); }
 };
@@ -447,7 +448,7 @@ const FB = {
           scheduleRender();
         }, e => console.warn('projects', e))); this.unsubs.push(F.onSnapshot(F.doc(db, 'public', S.me.projectId), d => { S.pub[S.me.projectId] = d.exists() ? d.data() : false; scheduleRender(); }, e => console.warn('public', e))); }
       if (S.me.orgRef) one('orgs', S.me.orgRef);
-      if (S.me.projectId) listen('announcements', F.query(F.collection(db, 'announcements'), F.where('projectId', '==', S.me.projectId))); else S.loaded.add('announcements');
+      if (S.me.projectId) ['announcements', 'popups'].forEach(c => listen(c, F.query(F.collection(db, c), F.where('projectId', '==', S.me.projectId)))); else ['announcements', 'popups'].forEach(c => S.loaded.add(c));
       listen('feedback', F.query(F.collection(db, 'feedback'), F.where('uid', '==', me)));
       one('assocprog', me);
       listen('certs', F.query(F.collection(db, 'certs'), F.where('uid', '==', me)));
@@ -912,7 +913,7 @@ function render() {
   if (S.ui.thread && $('#rt-log')) { const q = S.data.requests.find(x => x.id === S.ui.thread), l = $('#rt-log'); if (q) { const h = reqTimeline(q); if (l.dataset.h !== String(h.length)) { l.innerHTML = h; l.dataset.h = h.length; l.scrollTop = l.scrollHeight; } } }
   const gt = $('.g-today');
   if (gt && S.ui.gScroll !== key + (S.ui.gz || '')) { S.ui.gScroll = key + (S.ui.gz || ''); const w = gt.closest('.g-wrap'); w.scrollLeft = 0; const off = gt.getBoundingClientRect().left - w.getBoundingClientRect().left - w.clientWidth / 2; w.scrollLeft += off; }
-  setTimeout(() => { ensureSnapshots(); syncPublic(); syncAccess(); purgeOldTrash(); syncAttLog(); }, 0);
+  setTimeout(() => { ensureSnapshots(); syncPublic(); syncAccess(); purgeOldTrash(); syncAttLog(); popMaybe(); }, 0);
   if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch (e) {} } }
 }
 
@@ -2314,6 +2315,7 @@ function projOrgs(p, m, can) {
   ${scoresPanel(p.id)}</div></div>
   ${regPanel(p)}
   ${annPanel(p)}
+  ${popPanel(p)}
   ${certPanel(p)}
   ${assocDeliveriesPanel(p, can)}
   ${chatsPanel(p)}
@@ -3915,6 +3917,215 @@ async function annForm(p, a) {
   if (a) run(() => B().update('announcements', a.id, {...v, updatedAt: nowISO()}), 'حُفظ الإعلان');
   else run(() => B().add('announcements', {...v, projectId: p.id, access: projAccess(p), byName: S.me.name || '', createdAt: nowISO(), createdBy: S.me.id}), 'نُشر الإعلان للجمعيات');
 }
+/* ---------- النافذة المنبثقة لبوابة الجمعيات ---------- */
+const PPK = {
+  task: ['مهمة مطلوبة', 'check', 'مهمة أو إجراء مطلوب من الجمعية، أو أقرب مهامها المفتوحة تلقائياً'],
+  doc: ['مادة معرفية', 'book', 'مادة من مكتبة التعلّم مع زر «اطّلع الآن»'],
+  event: ['إعلان فعالية', 'megaphone', 'ورشة أو لقاء أو استضافة من جدول المشروع'],
+  countdown: ['عدّ تنازلي', 'alarm', 'عدّ تنازلي لفعالية أو لموعد تحدده'],
+  subs: ['تذكير بالتسليمات', 'upload', 'تلقائي: تسليمات الجمعية المستحقة والمتأخرة'],
+  msg: ['رسالة مخصّصة', 'msg', 'نص مع صورة أو بانر وزر يفتح رابطاً أو صفحة في البوابة'],
+  video: ['فيديو', 'present', 'مقطع يوتيوب يُشغَّل داخل النافذة'],
+  cele: ['تهنئة وإنجازات', 'medal', 'تلقائي: تهنئة عند انتقال الجمعية لمرحلة جديدة أو حصولها على شارة']
+};
+const PP_TO = [['portal', 'بوابتي'], ['learn', 'مكتبة التعلّم'], ['ptasks', 'المهام المطلوبة'], ['deliveries', 'التسليمات'], ['calendar', 'التقويم'], ['chat', 'المحادثة'], ['tenders', 'المنافسات'], ['kb', 'البوابة المعرفية']];
+const PP_GAP = 60 * 60 * 1000;
+const ytId = u => (String(u || '').match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/|live\/)([\w-]{11})/) || [])[1] || '';
+const popsOf = pid => (S.data.popups || []).filter(x => x.projectId === pid).sort((a, b) => (+a.order || 0) - (+b.order || 0) || String(a.createdAt).localeCompare(String(b.createdAt)));
+const popAudTxt = x => x.aud === 'stage' ? 'جمعيات مرحلة: ' + (x.stages || []).map(s => OST[s] || s).join('، ') : x.aud === 'orgs' ? (x.orgIds || []).length + ' جمعية محددة' : 'كل جمعيات المشروع';
+function popPanel(p) {
+  const can = canManage(p), list = popsOf(p.id);
+  if (!can) return '';
+  const t0 = todayStr(), live = x => x.on !== false && (!x.from || x.from <= t0) && (!x.to || x.to >= t0);
+  return `<section class="panel" style="margin-top:16px"><h2>${icon('layers', 'sm')}النافذة المنبثقة للجمعيات (${list.filter(live).length} نشطة) <span class="tools">${list.length ? `<button class="btn sm" data-act="pp-prev" data-id="${esc(p.id)}">${icon('eye', 'sm')}معاينة</button>` : ''}<button class="btn sm pri" data-act="pp-add" data-id="${esc(p.id)}">${icon('plus', 'sm')}بطاقة جديدة</button></span></h2>
+  <p class="muted" style="margin-top:0;font-size:13px">تظهر للجمعيات عند تسجيل الدخول، وعند فتح البوابة بعد ساعة أو أكثر من آخر ظهور. البطاقات النشطة تظهر شرائح بالترتيب التالي.</p>
+  ${list.length ? `<ul class="pp-adm">${list.map((x, i) => { const k = PPK[x.kind] || PPK.msg, on = live(x); return `<li class="${on ? '' : 'off'}"><span class="pp-adm-ic">${icon(k[1], 'sm')}</span><div><b>${esc(x.title || k[0])}</b><small>${esc(k[0])} · ${esc(popAudTxt(x))}${x.from || x.to ? ` · ${x.from ? 'من ' + fmtD(x.from) : ''}${x.to ? ' إلى ' + fmtD(x.to) : ''}` : ''}${x.on === false ? ' · <span class="c-red">موقوفة</span>' : !on ? ' · <span class="muted">خارج فترة العرض</span>' : ''}</small></div>
+  <span class="acts"><button class="btn sm ghost" data-act="pp-mv" data-id="${esc(x.id)}" data-d="-1"${i ? '' : ' disabled'} aria-label="تقديم">↑</button><button class="btn sm ghost" data-act="pp-mv" data-id="${esc(x.id)}" data-d="1"${i < list.length - 1 ? '' : ' disabled'} aria-label="تأخير">↓</button><label class="pp-sw" title="${x.on === false ? 'تشغيل' : 'إيقاف'}"><input type="checkbox" data-act="pp-on" data-id="${esc(x.id)}"${x.on === false ? '' : ' checked'}><span></span></label><button class="btn sm" data-act="pp-edit" data-id="${esc(x.id)}">تعديل</button><button class="btn sm danger" data-act="pp-del" data-id="${esc(x.id)}">حذف</button></span></li>`; }).join('')}</ul>`
+  : `<div class="pp-empty"><p class="muted">لا توجد بطاقات بعد. أضف بطاقة لتظهر للجمعيات عند دخولها، مثل إعلان ورشة قادمة أو عدّ تنازلي أو مادة معرفية.</p></div>`}</section>`;
+}
+function imgData(file, maxW = 1100) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const sc = Math.min(1, maxW / im.width), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .82)); }; im.onerror = rej; im.src = r.result; }; r.onerror = rej; r.readAsDataURL(file); });
+}
+async function popForm(p, x) {
+  try { await loadKb(); } catch (e) {}
+  const v = Object.assign({kind: 'event', aud: 'all', stages: [], orgIds: [], on: true, btnTo: 'portal'}, x || {});
+  const t0 = todayStr(), orgs = S.data.orgs.filter(o => o.projectId === p.id && o.stage !== 'excluded').sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+  const tk = [...S.data.tasks.filter(t => t.projectId === p.id && t.org && t.status !== 'done').map(t => ['tasks:' + t.id, t.title + ' · ' + t.org]), ...S.data.actions.filter(a => a.projectId === p.id && a.org && a.status !== 'done').map(a => ['actions:' + a.id, a.title + ' · ' + a.org])];
+  const seen = new Set(), docs = AP_STAGES.flatMap(st => apDocs(st).filter(d => !seen.has(d.id) && seen.add(d.id)).map(d => [d.id, d.t, st]));
+  const evs = scheduleOf(p.id).filter(e => e.status === 'planned' && e.date >= t0);
+  const opt = (val, lab, cur) => `<option value="${esc(val)}"${String(cur) === String(val) ? ' selected' : ''}>${esc(lab)}</option>`;
+  const chk = (name, val, on, title, sub) => `<label class="tha-it${on ? ' on' : ''}"><input type="checkbox" name="${name}" value="${esc(val)}"${on ? ' checked' : ''}><span class="tha-box" aria-hidden="true">${icon('check', 'sm')}</span><span class="tha-tx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></label>`;
+  const btnTo = String(v.btnTo || 'portal'), isUrl = /^https?:/i.test(btnTo);
+  openModal(`<h3>${icon('layers', 'sm')}${x ? 'تعديل بطاقة' : 'بطاقة جديدة'} في النافذة المنبثقة</h3>
+  <form id="ppf" class="ppf" novalidate>
+  <fieldset class="pp-kinds"><legend>نوع البطاقة</legend>${Object.entries(PPK).map(([k, d]) => `<label class="pp-kind${v.kind === k ? ' on' : ''}"><input type="radio" name="kind" value="${k}"${v.kind === k ? ' checked' : ''}><span class="pp-kind-ic">${icon(d[1], 'sm')}</span><b>${d[0]}</b><small>${d[2]}</small></label>`).join('')}</fieldset>
+  <div class="pp-fields">
+    <label class="wide">العنوان الظاهر للجمعية<input name="title" value="${esc(v.title || '')}" maxlength="90" placeholder="يُملأ تلقائياً إن تركته فارغاً"></label>
+    <label class="wide" data-k="task">المهمة<select name="ref_task">${opt('', 'تلقائي: أقرب مهام الجمعية المفتوحة', v.kind === 'task' ? v.ref : '')}${tk.map(o => opt(o[0], o[1], v.kind === 'task' ? v.ref : '')).join('')}</select><small class="muted">المهمة المحددة تظهر للجمعية المسندة إليها فقط.</small></label>
+    <label class="wide" data-k="doc">المادة المعرفية<select name="ref_doc">${docs.length ? docs.map(d => opt(d[0], d[1] + ' · ' + (OST[d[2]] || ''), v.kind === 'doc' ? v.ref : '')).join('') : '<option value="">لا توجد مواد</option>'}</select></label>
+    <label class="wide" data-k="event countdown">الفعالية<select name="ref_event">${`<option value="" data-k2="countdown">${'موعد أحدده بنفسي (للعدّ التنازلي)'}</option>`}${evs.map(e => opt(e.id, fmtD(e.date) + ' · ' + e.title, ['event', 'countdown'].includes(v.kind) ? v.ref : '')).join('')}</select>${evs.length ? '' : '<small class="muted">لا توجد فعاليات قادمة في جدول المشروع.</small>'}</label>
+    <label data-k="countdown" id="pp-atw">موعد العدّ التنازلي<input type="datetime-local" name="at" value="${esc(v.at || '')}"></label>
+    <label class="wide" data-k="msg video countdown event task doc subs cele">النص<textarea name="body" rows="3" maxlength="600" placeholder="اختياري">${esc(v.body || '')}</textarea></label>
+    <div class="wide pp-img" data-k="msg"><span class="pp-lbl">صورة أو بانر (اختياري)</span><div class="pp-imgw"><img id="pp-imgv" alt=""${v.img ? ` src="${esc(v.img)}"` : ' hidden'}><label class="btn sm">${icon('upload', 'sm')}اختيار صورة<input type="file" id="pp-imgf" accept="image/*" hidden></label><button type="button" class="btn sm ghost" id="pp-imgx"${v.img ? '' : ' hidden'}>إزالة</button></div><small class="muted">تُصغَّر تلقائياً. يفضّل عرض أكبر من الارتفاع.</small></div>
+    <label data-k="msg">نص الزر<input name="btnLabel" value="${esc(v.btnLabel || '')}" maxlength="30" placeholder="مثل: سجّل الآن"></label>
+    <label data-k="msg">الزر يفتح<select name="btnKind">${PP_TO.map(([r, l]) => opt(r, 'صفحة: ' + l, isUrl ? '' : btnTo)).join('')}${opt('url', 'رابطاً خارجياً', isUrl ? 'url' : '')}</select></label>
+    <label class="wide" data-k="msg" id="pp-urlw">الرابط<input name="btnUrl" dir="ltr" value="${esc(isUrl ? btnTo : '')}" placeholder="https://"></label>
+    <label class="wide" data-k="video">رابط يوتيوب<input name="video" dir="ltr" value="${esc(v.video || '')}" placeholder="https://www.youtube.com/watch?v=…"><small class="muted" id="pp-vhint"></small></label>
+    <p class="wide pp-auto" data-k="subs">${icon('info', 'sm')}تعرض لكل جمعية تسليماتها غير المعتمدة الأقرب موعداً. لا تظهر الشريحة إن لم يكن لديها تسليمات مطلوبة.</p>
+    <p class="wide pp-auto" data-k="cele">${icon('info', 'sm')}تظهر مرة واحدة عند انتقال الجمعية إلى مرحلة جديدة أو حصولها على شارة جديدة منذ آخر دخول.</p>
+  </div>
+  <fieldset class="wide tha pp-aud"><legend>${icon('users', 'sm')}تظهر لـ</legend>
+    <div class="seg pp-segaud" role="radiogroup">${[['all', 'كل جمعيات المشروع'], ['stage', 'جمعيات مراحل معينة'], ['orgs', 'جمعيات محددة']].map(([k, l]) => `<label class="${v.aud === k ? 'on' : ''}"><input type="radio" name="aud" value="${k}"${v.aud === k ? ' checked' : ''}>${l}</label>`).join('')}</div>
+    <div class="tha-list" data-aud="stage">${ORDER.map(st => chk('stages', st, (v.stages || []).includes(st), OST[st], orgs.filter(o => o.stage === st).length + ' جمعية')).join('')}</div>
+    <div data-aud="orgs"><label class="tha-find">${icon('search', 'sm')}<input type="search" id="pp-oq" placeholder="ابحث باسم الجمعية…"></label><div class="tha-list" id="pp-ol">${orgs.map(o => chk('orgIds', o.id, (v.orgIds || []).includes(o.id), o.name, OST[o.stage] || '')).join('') || '<p class="muted">لا توجد جمعيات</p>'}</div></div>
+  </fieldset>
+  <div class="pp-fields">
+    <label>تظهر من (اختياري)<input type="date" name="from" value="${esc(v.from || '')}"></label>
+    <label>حتى (اختياري)<input type="date" name="to" value="${esc(v.to || '')}"></label>
+    <label class="pp-onl"><span class="pp-sw"><input type="checkbox" name="on"${v.on === false ? '' : ' checked'}><span></span></span>البطاقة مفعّلة</label>
+  </div>
+  <p class="err" id="pp-err"></p>
+  <div class="mact"><button class="btn pri" type="submit">${x ? 'حفظ' : 'إضافة البطاقة'}</button><button class="btn" type="button" id="pp-try">${icon('eye', 'sm')}معاينة البطاقة</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`, null, true);
+  const f = $('#ppf'); let img = v.img || '';
+  const paint = () => {
+    const k = f.kind.value, aud = f.aud.value;
+    f.querySelectorAll('.pp-kind').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+    f.querySelectorAll('[data-k]').forEach(el => { el.hidden = !el.dataset.k.split(' ').includes(k); });
+    const ev = f.ref_event; [...ev.options].forEach(o => { if (o.dataset.k2) o.hidden = k !== 'countdown'; }); if (k === 'event' && !ev.value && ev.options.length > 1) ev.selectedIndex = 1;
+    $('#pp-atw').hidden = k !== 'countdown' || !!ev.value;
+    $('#pp-urlw').hidden = k !== 'msg' || f.btnKind.value !== 'url';
+    f.querySelectorAll('.pp-segaud label').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+    f.querySelectorAll('[data-aud]').forEach(el => { el.hidden = el.dataset.aud !== aud; });
+    f.querySelectorAll('.tha-it').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+    const id = ytId(f.video.value); $('#pp-vhint').textContent = f.video.value && !id ? 'الرابط لا يبدو رابط يوتيوب صحيحاً' : '';
+  };
+  f.addEventListener('change', paint); f.addEventListener('input', e => { if (e.target.name === 'video') paint(); });
+  $('#pp-oq').addEventListener('input', e => { const q = e.target.value.trim(); $$('#pp-ol .tha-it').forEach(l => { l.hidden = !!q && !l.textContent.includes(q); }); });
+  $('#pp-imgf').addEventListener('change', async e => { const fl = e.target.files[0]; if (!fl) return; try { img = await imgData(fl); if (img.length > 700000) img = await imgData(fl, 800); $('#pp-imgv').src = img; $('#pp-imgv').hidden = false; $('#pp-imgx').hidden = false; } catch (er) { toast('تعذّر قراءة الصورة'); } });
+  $('#pp-imgx').addEventListener('click', () => { img = ''; $('#pp-imgv').hidden = true; $('#pp-imgx').hidden = true; });
+  const read = () => {
+    const k = f.kind.value, d = {kind: k, title: f.title.value.trim(), body: f.body.value.trim(), aud: f.aud.value, stages: $$('#ppf [name=stages]:checked').map(i => i.value), orgIds: $$('#ppf [name=orgIds]:checked').map(i => i.value), from: f.from.value || '', to: f.to.value || '', on: f.on.checked, ref: '', at: '', img: '', btnLabel: '', btnTo: '', video: ''};
+    if (k === 'task') d.ref = f.ref_task.value; if (k === 'doc') d.ref = f.ref_doc.value; if (k === 'event' || k === 'countdown') d.ref = f.ref_event.value;
+    if (k === 'countdown' && !d.ref) d.at = f.at.value;
+    if (k === 'msg') { d.img = img; d.btnLabel = f.btnLabel.value.trim(); d.btnTo = f.btnKind.value === 'url' ? f.btnUrl.value.trim() : f.btnKind.value; }
+    if (k === 'video') d.video = f.video.value.trim();
+    return d;
+  };
+  const check = d => d.kind === 'doc' && !d.ref ? 'اختر المادة المعرفية' : d.kind === 'event' && !d.ref ? 'اختر الفعالية' : d.kind === 'countdown' && !d.ref && !d.at ? 'اختر فعالية أو حدّد موعد العدّ التنازلي' : d.kind === 'video' && !ytId(d.video) ? 'أدخل رابط يوتيوب صحيحاً' : d.kind === 'msg' && !d.title && !d.body && !d.img ? 'اكتب عنواناً أو نصاً أو أضف صورة' : d.kind === 'msg' && d.btnLabel && /^url$/.test(f.btnKind.value) && !/^https?:\/\/\S+\.\S+/i.test(d.btnTo) ? 'أدخل رابطاً صحيحاً يبدأ بـ https://' : d.aud === 'stage' && !d.stages.length ? 'اختر مرحلة واحدة على الأقل' : d.aud === 'orgs' && !d.orgIds.length ? 'اختر جمعية واحدة على الأقل' : d.from && d.to && d.to < d.from ? 'تاريخ النهاية قبل تاريخ البداية' : '';
+  $('#pp-try').addEventListener('click', () => { const d = read(), er = check(d); $('#pp-err').textContent = er; if (er) return; popPreview(p, [{...d, id: '__try'}], () => popForm(p, {...(x || {}), ...d})); });
+  f.addEventListener('submit', e => {
+    e.preventDefault(); const d = read(), er = check(d); $('#pp-err').textContent = er; if (er) return;
+    closeModal();
+    if (x) run(() => B().update('popups', x.id, {...d, updatedAt: nowISO(), updatedBy: S.me.id}), 'حُفظت البطاقة');
+    else run(() => B().add('popups', {...d, projectId: p.id, access: projAccess(p), order: popsOf(p.id).reduce((m, y) => Math.max(m, +y.order || 0), 0) + 1, byName: S.me.name || '', createdAt: nowISO(), createdBy: S.me.id}), 'أُضيفت البطاقة للنافذة المنبثقة');
+  });
+  paint();
+}
+/* شرائح الجمعية: تُبنى من البطاقات النشطة المستهدِفة لها، وتُتجاوز البطاقة التي لا محتوى لها الآن */
+function popSlides(cards, ctx) {
+  const {o, p, preview} = ctx, t0 = todayStr(), now = Date.now(), sched = p ? scheduleOf(p.id) : [], out = [];
+  const head = (x, kick, ic) => `<div class="pp-kick">${icon(ic, 'sm')}${esc(kick)}</div><h2 class="pp-t">${esc(x.title || '')}</h2>`;
+  const bodyP = x => x.body ? `<p class="pp-p">${esc(x.body)}</p>` : '';
+  const evAt = e => e && e.date ? new Date(e.date + 'T' + (/^\d{1,2}:\d{2}$/.test(e.time || '') ? e.time.padStart(5, '0') : '09:00') + ':00') : null;
+  const r = o ? rank(o) : 1;
+  for (const x of cards) {
+    const k = x.kind;
+    if (k === 'task') {
+      let items = preview ? [...S.data.tasks, ...S.data.actions].filter(t => t.projectId === (p && p.id) && t.org && t.status !== 'done') : [...vis('tasks'), ...vis('actions')].filter(t => t.status !== 'done');
+      if (x.ref) { const [c, id] = x.ref.split(':'); items = items.filter(t => t.id === id && (c === 'tasks' ? S.data.tasks : S.data.actions).includes(t)); }
+      items = items.sort((a, b) => String(a.dueDate || '9').localeCompare(String(b.dueDate || '9'))).slice(0, x.ref ? 1 : 3);
+      if (!items.length) continue;
+      out.push({k, ic: 'check', html: `${head({title: x.title || (x.ref ? items[0].title : 'مهام مطلوبة منكم')}, x.ref ? 'مهمة مطلوبة منكم' : 'أقرب مهامكم المفتوحة', 'check')}${bodyP(x)}<ul class="pp-tasks">${items.map(t => { const n = t.dueDate ? diffDays(t.dueDate, t0) : null; return `<li><div><b>${esc(t.title)}</b><small>${t.dueDate ? fmtD(t.dueDate) : 'بلا موعد'}${n != null ? ` · <span class="${n < 0 ? 'c-red' : n <= 3 ? 'c-amber' : ''}">${n < 0 ? 'متأخرة ' + -n + ' يوم' : n === 0 ? 'اليوم' : 'بعد ' + n + ' يوم'}</span>` : ''}</small></div><span class="pp-prog"><i style="width:${Math.max(0, Math.min(100, +t.progress || 0))}%"></i></span><em>${Math.round(+t.progress || 0)}%</em></li>`; }).join('')}</ul>`, btn: `<a class="btn pri" href="#ptasks" data-pp-go>${icon('check', 'sm')}فتح المهام المطلوبة</a>`});
+    } else if (k === 'doc') {
+      const d = window.KB && KB.find(z => z.id === x.ref); if (!d) continue;
+      const read = !preview && (apProg().read || []).includes(d.id);
+      out.push({k, ic: 'book', html: `${head({title: x.title || d.t}, 'مادة معرفية مقترحة لكم', 'book')}${x.title ? `<p class="pp-sub">${esc(d.t)}</p>` : ''}${d.d ? `<p class="pp-p">${esc(d.d)}</p>` : ''}${bodyP(x)}${read ? `<p class="pp-ok">${icon('check', 'sm')}اطّلعتم عليها من قبل</p>` : ''}`, btn: `<button class="btn pri" type="button" data-pp-doc="${esc(d.id)}">${icon('book', 'sm')}اطّلع الآن</button>`});
+    } else if (k === 'event' || (k === 'countdown' && x.ref)) {
+      const e = sched.find(z => z.id === x.ref); if (!e || e.status === 'cancelled') continue;
+      const at = evAt(e); if (!at || at.getTime() + 3 * 3600e3 < now) continue;
+      if (!preview && rank({stage: e.minStage || 'accepted'}) > Math.max(r, 1)) continue;
+      const dd = new Date(e.date + 'T00:00:00'), cd = k === 'countdown';
+      out.push({k, ic: cd ? 'alarm' : 'megaphone', html: `${head({title: x.title || e.title}, (EVT[e.type] || 'فعالية') + (cd ? ' · عدّ تنازلي' : ' قادمة'), cd ? 'alarm' : 'megaphone')}${x.title ? `<p class="pp-sub">${esc(e.title)}</p>` : ''}
+        <div class="pp-ev"><span class="pp-date"><b>${dd.getDate()}</b><small>${dd.toLocaleDateString('ar-SA-u-ca-gregory', {month: 'long'})}</small></span><ul class="pp-meta">${[[ 'cal', dd.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {weekday: 'long', day: 'numeric', month: 'long'})], ['clock', e.time], ['map', e.location], ['user', e.presenter]].filter(z => z[1]).map(z => `<li>${icon(z[0], 'sm')}${esc(z[1])}</li>`).join('')}</ul></div>
+        ${cd ? `<div class="pp-cd" data-cd="${at.getTime()}"></div>` : ''}${bodyP(x)}`, btn: `${preview ? '' : `<button class="btn pri" type="button" data-pp-ics="${esc(e.id)}">${icon('cal', 'sm')}أضف لتقويمي</button>`}${e.link ? `<a class="btn" href="${esc(e.link)}" target="_blank" rel="noopener">${icon('link', 'sm')}رابط الحضور</a>` : ''}`});
+    } else if (k === 'countdown') {
+      const at = x.at ? new Date(x.at) : null; if (!at || isNaN(at) || at.getTime() < now) continue;
+      out.push({k, ic: 'alarm', html: `${head({title: x.title || 'العدّ التنازلي'}, 'عدّ تنازلي', 'alarm')}<p class="pp-sub">${esc(at.toLocaleString('ar-SA-u-ca-gregory-nu-latn', {weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit'}))}</p><div class="pp-cd" data-cd="${at.getTime()}"></div>${bodyP(x)}`});
+    } else if (k === 'subs') {
+      let q = preview ? [] : vis('requests').filter(z => reqSt(z) !== 'accepted' && reqSt(z) !== 'submitted');
+      if (!preview && !q.length) continue;
+      q = q.sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9'))).slice(0, 4);
+      out.push({k, ic: 'upload', html: `${head({title: x.title || 'تسليمات بانتظاركم'}, 'تذكير بالتسليمات', 'upload')}${bodyP(x)}${preview ? '<p class="pp-p muted">تظهر هنا لكل جمعية تسليماتها المطلوبة الأقرب موعداً، والمتأخرة باللون الأحمر.</p>' : `<ul class="pp-tasks">${q.map(z => { const n = z.due ? diffDays(z.due, t0) : null; return `<li><div><b>${esc(z.title)}</b><small>${esc(REQST[reqSt(z)] || '')}${z.due ? ' · ' + fmtD(z.due) : ''}${n != null ? ` · <span class="${n < 0 ? 'c-red' : n <= 3 ? 'c-amber' : ''}">${n < 0 ? 'متأخر ' + -n + ' يوم' : n === 0 ? 'اليوم' : 'بعد ' + n + ' يوم'}</span>` : ''}</small></div></li>`; }).join('')}</ul>`}`, btn: `<a class="btn pri" href="#deliveries" data-pp-go>${icon('upload', 'sm')}الذهاب للتسليمات</a>`});
+    } else if (k === 'msg') {
+      const to = String(x.btnTo || ''), url = /^https?:/i.test(to);
+      out.push({k, ic: 'msg', html: `${x.img ? `<img class="pp-img" src="${esc(x.img)}" alt="">` : ''}${x.title ? `<h2 class="pp-t">${esc(x.title)}</h2>` : ''}${bodyP(x)}`, btn: x.btnLabel ? `<a class="btn pri" href="${esc(url ? to : '#' + (to || 'portal'))}"${url ? ' target="_blank" rel="noopener"' : ' data-pp-go'}>${esc(x.btnLabel)}${url ? ' ' + icon('link', 'sm') : ''}</a>` : ''});
+    } else if (k === 'video') {
+      const id = ytId(x.video); if (!id) continue;
+      out.push({k, ic: 'present', html: `${head({title: x.title || 'شاهدوا'}, 'فيديو', 'present')}<div class="pp-vid" data-yt="${id}"><button type="button" class="pp-play" aria-label="تشغيل الفيديو"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy"><span>▶</span></button></div>${bodyP(x)}`});
+    } else if (k === 'cele') {
+      const c = ctx.cele || (preview ? {stage: o ? OST[o.stage] : 'مقبولة', badges: []} : null); if (!c) continue;
+      out.push({k, ic: 'medal', cele: 1, html: `<div class="pp-cele-ic">${icon('medal')}</div><div class="pp-kick">${icon('star', 'sm')}مبروك</div><h2 class="pp-t">${esc(x.title || (c.stage ? 'انتقلتم إلى مرحلة «' + c.stage + '»' : 'حصلتم على شارة جديدة'))}</h2>${c.stage && !x.title ? '<p class="pp-p">خطوة جديدة في رحلتكم بالبرنامج. نفخر بتقدمكم ونتطلع لما بعده.</p>' : ''}${c.badges && c.badges.length ? `<ul class="pp-badges">${c.badges.map(b => `<li>${icon('medal', 'sm')}${esc(b)}</li>`).join('')}</ul>` : ''}${bodyP(x)}`});
+    }
+  }
+  return out;
+}
+function popOpen(slides, opts = {}) {
+  if (!slides.length) return;
+  let i = 0, tick = null;
+  const B0 = (S.pub[(opts.p || {}).id] || {}).theme;
+  openModal(`<div class="pp" dir="rtl"><button class="pp-x" type="button" data-close aria-label="إغلاق">${icon('x', 'sm')}</button>${opts.preview ? '<span class="pp-pv">معاينة</span>' : ''}
+    <div class="pp-track">${slides.map((s, k) => `<section class="pp-s k-${s.k}${s.cele ? ' cele' : ''}" data-i="${k}"${k ? ' hidden' : ''} aria-roledescription="شريحة" aria-label="${k + 1} من ${slides.length}"><div class="pp-in">${s.html}</div>${s.btn ? `<div class="pp-btns">${s.btn}</div>` : ''}</section>`).join('')}</div>
+    <footer class="pp-f">${slides.length > 1 ? `<div class="pp-dots" role="tablist">${slides.map((s, k) => `<button type="button" role="tab" data-go="${k}" aria-label="الشريحة ${k + 1}"${k ? '' : ' aria-selected="true"'}></button>`).join('')}</div>` : '<span></span>'}
+    <div class="pp-nav">${slides.length > 1 ? `<button class="btn ghost" type="button" data-step="-1" disabled>السابق</button><button class="btn pri" type="button" data-step="1">التالي <span aria-hidden="true">←</span></button>` : `<button class="btn pri" type="button" data-close>تم</button>`}</div></footer></div>`, () => { clearInterval(tick); if (opts.onClose) opts.onClose(); });
+  const box = $('#modal-root .mbox'); box.classList.add('pp-box');
+  const fmtCd = ms => { const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; return [[d, 'يوم'], [h, 'ساعة'], [m, 'دقيقة'], [ss, 'ثانية']].map(([v, l]) => `<span><b>${v}</b><small>${l}</small></span>`).join(''); };
+  const cd = () => $$('#modal-root [data-cd]').forEach(el => { el.innerHTML = fmtCd(+el.dataset.cd - Date.now()); });
+  cd(); tick = setInterval(cd, 1000);
+  const show = (n, dir) => {
+    if (n < 0 || n >= slides.length || n === i) return;
+    const all = $$('#modal-root .pp-s'); all[i].hidden = true; all[n].hidden = false;
+    all[n].classList.remove('in-n', 'in-p'); void all[n].offsetWidth; all[n].classList.add(dir > 0 ? 'in-n' : 'in-p'); i = n;
+    $$('#modal-root .pp-dots button').forEach((b, k) => b.setAttribute('aria-selected', k === i ? 'true' : 'false'));
+    const pv = $('#modal-root [data-step="-1"]'), nx = $('#modal-root [data-step="1"]');
+    if (pv) pv.disabled = i === 0;
+    if (nx) { nx.innerHTML = i === slides.length - 1 ? 'تم' : 'التالي <span aria-hidden="true">←</span>'; nx.dataset.last = i === slides.length - 1 ? '1' : ''; }
+  };
+  box.addEventListener('click', e => {
+    const st = e.target.closest('[data-step]'); if (st) { if (st.dataset.last) { closeModal(true); return; } show(i + +st.dataset.step, +st.dataset.step); return; }
+    const dg = e.target.closest('[data-go]'); if (dg) { show(+dg.dataset.go, +dg.dataset.go > i ? 1 : -1); return; }
+    const pl = e.target.closest('.pp-play'); if (pl) { const v = pl.parentElement; v.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v.dataset.yt}?autoplay=1&rel=0" title="فيديو" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`; return; }
+    if (opts.preview) { if (e.target.closest('[data-pp-go],[data-pp-doc],[data-pp-ics]')) { e.preventDefault(); toast('في المعاينة لا تعمل الأزرار'); } return; }
+    if (e.target.closest('[data-pp-go]')) { closeModal(true); return; }
+    const dc = e.target.closest('[data-pp-doc]'); if (dc) { closeModal(true); ACT['ap-doc']({id: dc.dataset.ppDoc}); return; }
+    const ic = e.target.closest('[data-pp-ics]'); if (ic) { apIcs(ic.dataset.ppIcs); return; }
+  });
+  box.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') show(i + 1, 1); else if (e.key === 'ArrowRight') show(i - 1, -1); });
+}
+function popPreview(p, cards, back) {
+  const o = S.data.orgs.find(z => z.projectId === p.id && z.stage !== 'excluded') || null;
+  const sl = popSlides(cards, {o, p, preview: true});
+  if (!sl.length) { toast('لا يوجد ما يُعرض الآن: تحقق من الفعالية أو الموعد أو المادة المختارة'); if (back) back(); return; }
+  popOpen(sl, {preview: true, p, onClose: back});
+}
+const popDue = () => { try { sessionStorage.setItem('pmo-pop-due', '1'); } catch (e) {} };
+function popMaybe() {
+  if (!isAssoc() || S.ui.popDone || $('#modal-root').innerHTML || !S.loaded.has('popups')) return;
+  const s = apState(), o = s.o, p = s.p; if (!o || !p || s.excluded) return;
+  const k = 'pmo-pop-' + S.me.id; let last = 0, due = false;
+  try { last = +localStorage.getItem(k) || 0; due = sessionStorage.getItem('pmo-pop-due') === '1'; } catch (e) {}
+  if (!due && Date.now() - last < PP_GAP) { S.ui.popDone = true; return; }
+  const t0 = todayStr();
+  const cards = popsOf(p.id).filter(x => x.on !== false && (!x.from || x.from <= t0) && (!x.to || x.to >= t0) && (x.aud === 'stage' ? (x.stages || []).includes(o.stage) : x.aud === 'orgs' ? (x.orgIds || []).includes(o.id) : true));
+  // التهنئة: مقارنة المرحلة والشارات بآخر ما شاهدته الجمعية
+  const ck = 'pmo-cele-' + S.me.id, bd = apBadges(s).filter(b => b.on).map(b => b.t), cur = {r: rank(o), b: bd};
+  let cele = null; try { const pr = JSON.parse(localStorage.getItem(ck) || 'null'); if (pr) { const nb = bd.filter(b => !(pr.b || []).includes(b)); if (cur.r > pr.r || nb.length) cele = {stage: cur.r > pr.r ? OST[o.stage] : '', badges: nb}; } } catch (e) {}
+  const sl = popSlides(cards, {o, p, cele});
+  S.ui.popDone = true;
+  try { localStorage.setItem(ck, JSON.stringify(cur)); sessionStorage.removeItem('pmo-pop-due'); } catch (e) {}
+  if (!sl.length) return;
+  try { localStorage.setItem(k, String(Date.now())); } catch (e) {}
+  popOpen(sl, {p});
+}
 const evRating = id => { const l = (S.data.feedback || []).filter(f => f.eventId === id); return l.length ? {avg: l.reduce((s, f) => s + (+f.rating || 0), 0) / l.length, n: l.length, list: l} : null; };
 function evRatingHtml(e) {
   const r = evRating(e.id); if (!r) return '';
@@ -4637,7 +4848,7 @@ const ACT = {
   'demo-login': d => { Demo.loginAs(d.id); setTimeout(maybeWelcome, 600); },
   'demo-reset': async () => { if (await confirmBox('استبدال كل البيانات الحالية في هذا المتصفح بالبيانات النموذجية؟', 'إعادة')) { Demo.reset(); toast('أُعيدت البيانات النموذجية'); } },
   logout: async () => { if (prOK()) { PR.on = null; try { await B().ping?.(dstr(new Date()), false); } catch (e) {} } tCacheSet(null); setVars(null); themeKey = null; return B().logout(); },
-  google: () => run(() => FB.google()),
+  google: () => { popDue(); run(() => FB.google()); },
   'toggle-signup': () => { S.ui.signup = !S.ui.signup; render(); },
   forgot: async () => {
     const email = ($('#l-email') || {}).value || '';
@@ -4707,6 +4918,13 @@ const ACT = {
   'ap-stage': d => { S.ui.apStage = d.id; render(); },
   'ap-cert': () => apCert(),
   'ap-att': () => apAttModal(),
+  'pp-add': d => { const p = proj(d.id); if (p && canManage(p)) popForm(p); },
+  'pp-edit': d => { const x = (S.data.popups || []).find(y => y.id === d.id), p = x && proj(x.projectId); if (p && canManage(p)) popForm(p, x); },
+  'pp-del': async d => { const x = (S.data.popups || []).find(y => y.id === d.id); if (x && await confirmBox(`حذف البطاقة «${x.title || (PPK[x.kind] || PPK.msg)[0]}» من النافذة المنبثقة؟`)) run(() => B().remove('popups', x.id), 'حُذفت البطاقة'); },
+  'pp-on': d => { const x = (S.data.popups || []).find(y => y.id === d.id); if (x) run(() => B().update('popups', x.id, {on: x.on === false}), x.on === false ? 'فُعّلت البطاقة' : 'أُوقفت البطاقة'); },
+  'pp-prev': d => { const p = proj(d.id); if (!p) return; const t0 = todayStr(); popPreview(p, popsOf(p.id).filter(x => x.on !== false && (!x.from || x.from <= t0) && (!x.to || x.to >= t0))); },
+  'pp-mv': d => { const x = (S.data.popups || []).find(y => y.id === d.id); if (!x) return; const l = popsOf(x.projectId), i = l.indexOf(x), j = i + +d.d; if (j < 0 || j >= l.length) return; const y = l[j];
+    run(async () => { await B().update('popups', x.id, {order: j + 1}); await B().update('popups', y.id, {order: i + 1}); await Promise.all(l.filter(z => z !== x && z !== y).map((z, k) => +z.order === l.indexOf(z) + 1 ? null : B().update('popups', z.id, {order: l.indexOf(z) + 1}))); }); },
   'ap-cert-req': () => apCertReq(),
   pview: d => { S.ui.pview = d.id; try { localStorage.setItem('pmo-pview', d.id); } catch (e) {} render(); },
   'pcard-close': () => pcToggle(null),
@@ -4899,7 +5117,7 @@ document.addEventListener('submit', async e => {
       const name = ($('#l-name').value || '').trim();
       if (!name) { err.textContent = 'اكتب اسمك'; return; }
       await FB.signup(name, email, pw);
-    } else await FB.login(email, pw);
+    } else { popDue(); await FB.login(email, pw); }
   } catch (x) { err.textContent = errMsg(x); }
 });
 window.addEventListener('hashchange', () => { S.ui.navOpen = false; const r = route(); if (r.v !== 'project') S.ui.ptab = 'overview'; render(); window.scrollTo(0, 0); });

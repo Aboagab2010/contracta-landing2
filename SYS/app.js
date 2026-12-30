@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.29.2';
+const APP_VERSION = '1.29.3';
 const CHANGELOG = [
+  {v: '1.29.3', d: '2026-12-30', items: ['نافذة تقييم الفعالية تعرض كل الجمعيات المقيِّمة بدرجاتها وتعليقاتها، مع التصفية بالدرجة، وقائمة الجمعيات التي حضرت ولم تقيّم بعد']},
   {v: '1.29.2', d: '2026-12-30', items: ['سجل الجمعيات: تصفية وترتيب حسب الحسابات المفعّلة وغير المفعّلة، مع عدد كل منهما']},
   {v: '1.29.1', d: '2026-12-30', items: ['النظرة العامة في تحليلات المنافسات تعرض النسب المئوية بجانب الأعداد', 'إصلاح ظهور التلميح مكرراً فوق الأعمدة']},
   {v: '1.29.0', d: '2026-12-30', items: ['تحليلات المنافسات بتصميم جديد: فلاتر موحّدة (الفترة، المنطقة، النشاط، الجهة، قيمة الكراسة، المطابق لاهتماماتي) ورسوم تفاعلية تصفّي بالنقر', 'قسم السوق: خريطة حرارية للمناطق والأنشطة، وأكبر الجهات، واتجاه النشر الأسبوعي، وأيام النشر، ومدة الطرح', 'قسم المنافسة والترسية: شدة المنافسة حسب النشاط، وأكثر الشركات فوزاً ونسبة فوزها، وتشتت الأسعار وهامش أقل عرضين، وملف لكل جهة', 'قسم أداء فريقنا: قمع المتابعات ونسبة الفوز وأسباب عدم الترسية ومقارنة عروضنا بالفائز', 'تصدير التحليلات تقرير PDF بهوية الجهة وملف Excel، وملخص أسبوعي للسوق في رسائل البريد وتليجرام']},
@@ -4145,10 +4146,19 @@ function evRatingHtml(e) {
 }
 function evFeedback(id) {
   const e = S.data.events.find(x => x.id === id), r = evRating(id); if (!r) return;
-  openModal(`<h3>تقييم الجمعيات: ${esc(e ? e.title : '')}</h3><p class="muted">المتوسط <b>${r.avg.toFixed(1)}</b> من 5 · ${r.n} تقييم</p>
-  <div class="ev-dist">${[5, 4, 3, 2, 1].map(n => { const c = r.list.filter(f => +f.rating === n).length; return `<div><span>${n} ${icon('star', 'sm')}</span>${apBar(c / r.n, 'gold')}<small>${c}</small></div>`; }).join('')}</div>
-  ${r.list.filter(f => f.comment).length ? `<ul class="list">${r.list.filter(f => f.comment).map(f => `<li><div><b>${esc(f.org || '')} · ${'★'.repeat(+f.rating)}</b><small style="white-space:pre-wrap">${esc(f.comment)}</small></div></li>`).join('')}</ul>` : '<p class="muted">لا توجد تعليقات مكتوبة.</p>'}
+  const stars = v => `<span class="fb-st" aria-label="${v} من 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= v ? 'on' : ''}">★</i>`).join('')}</span>`;
+  const list = r.list.slice().sort((x, y) => (+y.rating || 0) - (+x.rating || 0) || String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
+  const rated = new Set(list.map(f => f.org)), att = e ? (e.attendees || []).map(id => S.data.orgs.find(o => o.id === id)).filter(Boolean) : [];
+  const miss = att.filter(o => !rated.has(o.name));
+  openModal(`<h3>${icon('star', 'sm')}تقييم الجمعيات: ${esc(e ? e.title : '')}</h3><p class="muted">المتوسط <b>${r.avg.toFixed(1)}</b> من 5 · قيّمت ${r.n === 1 ? '<b>جمعية واحدة</b>' : r.n === 2 ? '<b>جمعيتان</b>' : `<b>${r.n}</b> ${r.n <= 10 ? 'جمعيات' : 'جمعية'}`}${att.length ? ` من ${att.length} حضرت (${Math.round(r.n * 100 / att.length)}%)` : ''} · ${list.filter(f => f.comment).length} بتعليق مكتوب</p>
+  <div class="ev-dist">${[5, 4, 3, 2, 1].map(n => { const c = list.filter(f => +f.rating === n).length; return `<button type="button" class="fb-row" data-fbr="${n}"${c ? '' : ' disabled'} title="عرض من قيّم بـ ${n}"><span>${n} ${icon('star', 'sm')}</span>${apBar(c / r.n, 'gold')}<small>${c}</small></button>`; }).join('')}</div>
+  <div class="fb-h"><h4>الجمعيات المقيِّمة</h4><button type="button" class="linkbtn" data-fbr="" hidden id="fb-all">عرض الكل</button></div>
+  <ul class="fb-list">${list.map(f => `<li data-r="${+f.rating || 0}"><div class="fb-top"><b>${esc(f.org || 'جمعية')}</b>${stars(+f.rating || 0)}</div>${f.comment ? `<p>${esc(f.comment)}</p>` : '<p class="muted">بدون تعليق</p>'}<small class="muted">${[f.uname || (S.data.users.find(u => u.id === f.uid) || {}).name || '', f.createdAt ? fmtD(f.createdAt.slice(0, 10)) : ''].filter(Boolean).join(' · ')}</small></li>`).join('')}</ul>
+  ${miss.length ? `<details class="fb-miss"><summary>حضرت ولم تقيّم بعد (${miss.length})</summary><ul>${miss.map(o => `<li>${esc(o.name)}</li>`).join('')}</ul></details>` : ''}
   <div class="mact"><button class="btn" data-close>إغلاق</button></div>`);
+  const m = $('#modal-root'), all = m.querySelector('#fb-all');
+  m.querySelectorAll('[data-fbr]').forEach(b => b.addEventListener('click', () => { const v = b.dataset.fbr;
+    m.querySelectorAll('.fb-list li').forEach(li => { li.hidden = !!v && li.dataset.r !== v; }); m.querySelectorAll('.fb-row').forEach(x => x.classList.toggle('on', x.dataset.fbr === v)); all.hidden = !v; }));
   apAnimate($('#modal-root'));
 }
 

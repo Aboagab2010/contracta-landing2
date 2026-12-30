@@ -1796,3 +1796,20 @@ td .btn.sm{line-height:1.2}
 .pp-track{min-height:250px}
 
 .pp-files{display:flex;flex-wrap:wrap;gap:6px}
+
+/* تقييم الفعالية */
+.ev-dist .fb-row{all:unset;display:grid;grid-template-columns:52px 1fr 30px;gap:10px;align-items:center;cursor:pointer;border-radius:8px;padding:3px 6px;margin:0 -6px}
+.ev-dist .fb-row[disabled]{cursor:default;opacity:.55}
+@media (hover:hover){.ev-dist .fb-row:not([disabled]):hover{background:var(--soft)}}
+.ev-dist .fb-row.on{background:var(--goldsoft)}
+.ev-dist .fb-row:focus-visible{outline:2px solid var(--gold)}
+.fb-h{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px}.fb-h h4{margin:0;font-size:14px}
+.fb-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:44vh;overflow:auto}
+.fb-list li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:4px}
+.fb-list li[hidden]{display:none}
+.fb-list p{margin:0;white-space:pre-wrap;font-size:14px}
+.fb-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fb-st{letter-spacing:1px;font-size:15px;color:var(--soft2)}.fb-st i{font-style:normal}.fb-st i.on{color:#e0a100}
+.fb-miss{margin-top:12px;border:1px dashed var(--line);border-radius:12px;padding:8px 12px}
+.fb-miss summary{cursor:pointer;font-weight:600;font-size:14px}.fb-miss ul{margin:8px 0 0;padding-inline-start:18px;font-size:13px;color:var(--muted);columns:2}
+.ev-dist .ap-bar{display:block}.ev-dist .ap-bar i{display:block;width:100%}

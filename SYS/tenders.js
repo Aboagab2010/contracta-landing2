@@ -57,6 +57,7 @@ const svg = (k, cls = '') => `<svg class="tn-ic ${cls}" viewBox="0 0 24 24" fill
 const T = {
   api: null, root: null, tab: 'browse', all: [], byRef: new Map(), meta: null, details: null, detailsP: null, awards: null, awardsP: null,
   state: {q: '', sort: 'deadline', quick: new Set(), sel: Object.fromEntries(FACETS.map(f => [f.key, new Set()]))},
+  an: {per: 30, rg: '', ac: '', a: '', cmin: '', cmax: '', mine: false, sub: 'ov'}, anMine: new Set(),
   view: [], shown: 0, visible: new Set(), menus: [], loading: false, failed: false, board: {q: '', org: '', who: '', skip: false},
   aw: {q: '', ac: '', rg: '', shown: 60}
 };
@@ -326,6 +327,7 @@ function followModal(ref, trackId) {
     ${tr ? `<div class="tn-fld"><label>الجهة المتابِعة</label><div class="tn-ro">${esc(trackName(tr))}</div></div>`
       : sc.length > 1 ? `<div class="tn-fld"><label for="tn-scope">لمن هذه المتابعة؟</label><select id="tn-scope" required>${sc.map(s => `<option value="${esc(s.key)}"${taken.has(s.orgRef || (s.org ? 'o:' + s.org : 'team')) ? ' disabled' : ''}>${esc(s.label)}${taken.has(s.orgRef || (s.org ? 'o:' + s.org : 'team')) ? ' (متابَعة)' : ''}</option>`).join('')}</select></div>` : ''}
     <div class="tn-fld"><label>الحالة</label><div class="tn-stpick">${Object.entries(ST).map(([k, [l, c]]) => `<label class="st-${c}"><input type="radio" name="st" value="${k}"${(tr ? tr.status : 'watch') === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
+    <div class="tn-fld" id="tn-whyw"${(tr ? tr.status : 'watch') === 'lost' ? '' : ' hidden'}><label for="tn-why">سبب عدم الترسية</label><select id="tn-why"><option value="">— اختر —</option>${LOST_WHY.map(([k, l]) => `<option value="${k}"${tr && tr.lostWhy === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
     ${users.length ? `<div class="tn-fld"><label for="tn-who">المسؤول</label><select id="tn-who"><option value="">— بدون —</option>${users.map(u => `<option value="${esc(u.id)}"${tr && tr.assigneeId === u.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>` : ''}
     <div class="tn-fld"><label for="tn-val">القيمة التقديرية للعرض (ر.س)</label><input id="tn-val" type="number" min="0" step="1" inputmode="numeric" value="${tr && tr.bid ? esc(tr.bid) : ''}" placeholder="اختياري"></div>
     <div class="tn-fld"><label for="tn-note">${tr ? 'إضافة ملاحظة' : 'ملاحظة'}</label><textarea id="tn-note" rows="2" placeholder="مثال: تواصلنا مع الجهة، نحتاج شهادة تصنيف…"></textarea></div>
@@ -339,6 +341,7 @@ function followModal(ref, trackId) {
     </div>
   </form>`);
   box.querySelector('[data-m="cal"]').onclick = () => calMenu({...snap, r: ref});
+  box.querySelectorAll('input[name="st"]').forEach(r => r.addEventListener('change', () => { box.querySelector('#tn-whyw').hidden = box.querySelector('input[name="st"]:checked')?.value !== 'lost'; }));
   const detB = box.querySelector('[data-m="det"]'), detBox = box.querySelector('#tn-mdet');
   detB.onclick = async () => {
     const open = detBox.hidden; detBox.hidden = !open; detB.setAttribute('aria-expanded', open);
@@ -358,17 +361,17 @@ function followModal(ref, trackId) {
   box.querySelector('#tn-ff').onsubmit = async e => {
     e.preventDefault();
     const status = box.querySelector('input[name="st"]:checked')?.value || 'watch';
-    const who = box.querySelector('#tn-who'), note = box.querySelector('#tn-note').value.trim(), bid = box.querySelector('#tn-val').value;
+    const who = box.querySelector('#tn-who'), note = box.querySelector('#tn-note').value.trim(), bid = box.querySelector('#tn-val').value, lostWhy = status === 'lost' ? box.querySelector('#tn-why').value : '';
     const noteObj = note ? [{t: note, by: me().id, byName: me().name || '', at: nowISO()}] : [];
     let ok;
     if (tr) {
-      const patch = {status, assigneeId: who ? who.value : (tr.assigneeId || ''), bid: bid ? +bid : null, notes: [...(tr.notes || []), ...noteObj], updatedAt: nowISO(), updatedBy: me().id};
+      const patch = {status, lostWhy, assigneeId: who ? who.value : (tr.assigneeId || ''), bid: bid ? +bid : null, notes: [...(tr.notes || []), ...noteObj], updatedAt: nowISO(), updatedBy: me().id};
       if (t) Object.assign(patch, snapshotOf(t));
       ok = await T.api.saveTrack(tr.id, patch, false, status !== tr.status ? `${ST[tr.status]?.[0]} ← ${ST[status][0]}` : '');
     } else {
       const s = sc.length > 1 ? sc.find(x => x.key === box.querySelector('#tn-scope').value) : sc[0];
       const id = (s.orgRef || (s.org ? 'o' + s.org.replace(/[^\p{L}\p{N}]+/gu, '') : 'team')) + '__' + ref;
-      ok = await T.api.saveTrack(id, {ref, ...snapshotOf(t || snap), status, org: s.org, orgRef: s.orgRef, projectId: s.projectId, assigneeId: who ? who.value : '', bid: bid ? +bid : null,
+      ok = await T.api.saveTrack(id, {ref, ...snapshotOf(t || snap), status, lostWhy, org: s.org, orgRef: s.orgRef, projectId: s.projectId, assigneeId: who ? who.value : '', bid: bid ? +bid : null,
         notes: noteObj, access: T.api.accessFor(s), createdBy: me().id, createdByName: me().name || '', createdAt: nowISO(), updatedAt: nowISO()}, true);
     }
     if (ok) closeModal();
@@ -410,35 +413,260 @@ function bars(entries, total, cls = '') {
   return `<ul class="tn-bars ${cls}">${entries.map(([k, v, sub]) => `<li><span class="k" title="${esc(k)}">${esc(k)}</span><span class="bar"><i style="width:${(v * 100 / max).toFixed(1)}%"></i></span><span class="v">${n(v)}${sub ? `<small>${sub}</small>` : ''}</span></li>`).join('')}</ul>`;
 }
 function countBy(list, fn) { const m = new Map(); list.forEach(t => asList(fn(t)).filter(Boolean).forEach(v => m.set(v, (m.get(v) || 0) + 1))); return [...m.entries()].sort((a, b) => b[1] - a[1]); }
+/* ---------- التحليلات (لوحة احترافية بفلاتر موحّدة) ---------- */
+const AN_SUBS = [['ov', 'نظرة عامة'], ['mkt', 'السوق'], ['comp', 'المنافسة والترسية'], ['team', 'أداء فريقنا']];
+const AN_PER = [[7, '7 أيام'], [30, '30 يوماً'], [90, '90 يوماً'], [0, 'الكل']];
+const LOST_WHY = [['price', 'السعر أعلى من الفائز'], ['tech', 'لم نجتز الفحص الفني'], ['docs', 'نقص في المستندات أو التصنيف'], ['late', 'لم نلحق بموعد التقديم'], ['cancel', 'ألغت الجهة المنافسة'], ['other', 'سبب آخر']];
+const WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
+const avg = l => l.length ? l.reduce((s, v) => s + v, 0) / l.length : 0;
+const med = l => { if (!l.length) return 0; const s = l.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const ksaDay = ms => new Date(ms).toLocaleDateString('en-CA', {timeZone: 'Asia/Riyadh'});
+const an = () => T.an;
+function anActive() { const s = an(); return !!(s.rg || s.ac || s.a || s.cmin !== '' || s.cmax !== '' || s.mine); }
+function anPass(t, skip) {
+  const s = an();
+  if (skip !== 'rg' && s.rg && !(t.rg || []).includes(s.rg)) return false;
+  if (skip !== 'ac' && s.ac && t.ac !== s.ac) return false;
+  if (skip !== 'a' && s.a && t.a !== s.a) return false;
+  if (s.cmin !== '' && (+t.c || 0) < +s.cmin) return false;
+  if (s.cmax !== '' && (+t.c || 0) > +s.cmax) return false;
+  if (s.mine && !T.anMine.has(t.r)) return false;
+  return true;
+}
+function anData() {
+  const s = an(), now = Date.now(), per = s.per ? s.per * DAY : 0;
+  T.anMine = s.mine && T.api.prefs ? new Set(prefsMatch(T.api.prefs).map(t => t.r)) : new Set();
+  const all = T.all.filter(t => anPass(t));
+  const open = all.filter(t => !t._d || t._d > now);
+  const inPer = t => !per || (t._p && now - t._p <= per);
+  const pub = all.filter(t => t._p && inPer(t)), prev = per ? all.filter(t => t._p && now - t._p > per && now - t._p <= 2 * per) : null;
+  return {now, per, all, open, L: open.filter(inPer), pub, prev};
+}
+function spark(vals, cls = '') {
+  if (!vals.length) return '';
+  const w = 100, h = 28, mx = Math.max(1, ...vals), st = vals.length > 1 ? w / (vals.length - 1) : w;
+  const pts = vals.map((v, i) => `${(w - i * st).toFixed(1)},${(h - 2 - v / mx * (h - 4)).toFixed(1)}`).join(' ');
+  return `<svg class="tn-sk ${cls}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function dailySeries(list, days, now) {
+  const keys = []; for (let i = days - 1; i >= 0; i--) keys.push(ksaDay(now - i * DAY));
+  const m = new Map(keys.map(k => [k, 0])); list.forEach(t => { const k = t._p ? ksaDay(+t._p) : ''; if (m.has(k)) m.set(k, m.get(k) + 1); });
+  return [...m.entries()];
+}
+function kcard(val, label, extra = '', sk = '', tip = '') { return `<div class="tn-k an"${tip ? ` title="${esc(tip)}"` : ''}><div class="tn-k-top"><b>${val}</b>${extra}</div><span>${label}</span>${sk}</div>`; }
+function cbars(entries, key, opts = {}) { // أشرطة قابلة للنقر: النقر يضيف فلتراً
+  const max = Math.max(1, ...entries.map(e => e[1])), s = an();
+  return `<ul class="tn-bars ${opts.cls || ''}${key ? ' click' : ''}">${entries.map(([k, v, sub]) => { const on = key && s[key] === k; return `<li${on ? ' class="on"' : ''}>${key ? `<button type="button" class="tn-bk" data-tn="an-f" data-k="${key}" data-v="${esc(k)}" title="${on ? 'إلغاء الفلتر' : 'تصفية بـ'}: ${esc(k)}">` : ''}<span class="k" title="${esc(k)}">${esc(k)}</span><span class="bar"><i style="width:${(v * 100 / max).toFixed(1)}%"></i></span><span class="v">${opts.fmt ? opts.fmt(v) : n(v)}${sub ? `<small>${sub}</small>` : ''}</span>${key ? '</button>' : ''}</li>`; }).join('')}</ul>`;
+}
+function anToolbar() {
+  const s = an(), base = T.all.filter(t => !t._d || t._d > Date.now());
+  const opts = (key, fn, label) => { const l = countBy(base.filter(t => anPass(t, key)), fn).slice(0, key === 'a' ? 150 : 60); return `<select class="tn-sel" data-an="${key}" aria-label="${label}"><option value="">${label}: الكل</option>${l.map(([k, c]) => `<option value="${esc(k)}"${s[key] === k ? ' selected' : ''}>${esc(k)} (${n(c)})</option>`).join('')}${s[key] && !l.some(x => x[0] === s[key]) ? `<option selected value="${esc(s[key])}">${esc(s[key])}</option>` : ''}</select>`; };
+  return `<section class="tn-antb" aria-label="فلاتر التحليلات">
+    <div class="tn-anrow"><div class="tn-seg" role="group" aria-label="الفترة">${AN_PER.map(([v, l]) => `<button type="button" data-tn="an-per" data-id="${v}" aria-pressed="${s.per === v}">${l}</button>`).join('')}</div>
+      ${opts('rg', t => t.rg, 'المنطقة')}${opts('ac', t => t.ac, 'النشاط')}${opts('a', t => t.a, 'الجهة')}
+      <span class="tn-anrange"><input type="number" min="0" inputmode="numeric" data-an="cmin" placeholder="الكراسة من" value="${esc(s.cmin)}" aria-label="قيمة الكراسة من"><span>–</span><input type="number" min="0" inputmode="numeric" data-an="cmax" placeholder="إلى" value="${esc(s.cmax)}" aria-label="قيمة الكراسة إلى"></span>
+      ${T.api.prefs ? `<button type="button" class="tn-chip" data-tn="an-mine" aria-pressed="${s.mine}" title="يطبّق شروط تفضيلات التنبيهات">★ مطابق لاهتماماتي</button>` : ''}
+      ${anActive() ? '<button type="button" class="tn-clear" data-tn="an-clear">مسح الفلاتر</button>' : ''}</div>
+    <div class="tn-anrow two"><nav class="tn-subs" role="tablist" aria-label="أقسام التحليلات">${AN_SUBS.map(([k, l]) => `<button role="tab" type="button" data-tn="an-sub" data-id="${k}" aria-selected="${s.sub === k}">${l}</button>`).join('')}</nav>
+      <span class="tn-anx"><button class="btn sm" data-tn="an-browse">${svg('search')}عرض المنافسات المطابقة</button><button class="btn sm" data-tn="an-csv">${svg('dl')}Excel</button><button class="btn sm" data-tn="an-pdf">${svg('dl')}تقرير PDF</button></span></div>
+  </section>`;
+}
 function statsHTML() {
-  const now = Date.now(), open = T.all.filter(t => !t._d || t._d > now);
-  const scoped = base().filter(t => passFacets(t, null)), useScoped = scoped.length !== open.length;
-  const L = useScoped ? scoped : open;
-  const days = []; for (let i = 13; i >= 0; i--) { const d = new Date(now - i * DAY); days.push(d.toLocaleDateString('en-CA', {timeZone: 'Asia/Riyadh'})); }
-  const pubBy = new Map(days.map(d => [d, 0])); L.forEach(t => { const k = t.p && t.p.slice(0, 10); if (pubBy.has(k)) pubBy.set(k, pubBy.get(k) + 1); });
-  const dl = [['خلال 3 أيام', 0], ['4 – 7 أيام', 0], ['8 – 14 يوماً', 0], ['15 – 30 يوماً', 0], ['أكثر من 30 يوماً', 0]];
-  L.forEach(t => { const x = (t._d - now) / DAY; dl[x <= 3 ? 0 : x <= 7 ? 1 : x <= 14 ? 2 : x <= 30 ? 3 : 4][1]++; });
-  const booklet = L.reduce((s, t) => s + (t.c || 0), 0), freeN = L.filter(t => !t.c).length;
-  const tr = myTracks(), byS = Object.keys(ST).map(k => [ST[k][0], tr.filter(x => x.status === k).length]).filter(x => x[1]);
-  const won = tr.filter(x => x.status === 'won'), lost = tr.filter(x => x.status === 'lost');
-  const maxPub = Math.max(1, ...pubBy.values());
-  return `${useScoped ? `<div class="tn-note">التحليلات محسوبة على نتائج الفلاتر الحالية (${n(L.length)} منافسة). <button class="btn sm" data-tn="clear-all">إلغاء الفلاتر</button></div>` : ''}
-  <div class="tn-kgrid">
-    <div class="tn-k"><b>${n(L.length)}</b><span>منافسة مفتوحة</span></div>
-    <div class="tn-k"><b>${n(countBy(L, t => t.a).length)}</b><span>جهة حكومية تطرح</span></div>
-    <div class="tn-k"><b>${n(Math.round(booklet / Math.max(1, L.length - freeN)))}</b><span>متوسط قيمة الكراسة (ر.س)</span></div>
-    <div class="tn-k"><b>${n(freeN)}</b><span>كراسة مجانية</span></div>
+  const s = an(); if (s.sub === 'comp' && !T.awards) loadAwards().then(() => { if (T.tab === 'stats') paintTab(); });
+  const D = anData();
+  const body = s.sub === 'mkt' ? anMarket(D) : s.sub === 'comp' ? anComp(D) : s.sub === 'team' ? anTeam(D) : anOverview(D);
+  return anToolbar() + `<div class="tn-anbody">${body}</div>`;
+}
+function anOverview(D) {
+  const {now, per, L, open, pub, prev} = D, days = per ? Math.min(per / DAY, 30) : 30;
+  const ser = dailySeries(pub.length ? pub : D.all, days, now), sv = ser.map(x => x[1]).reverse();
+  const paid = L.filter(t => t.c), dur = L.filter(t => t._p && t._d).map(t => (t._d - t._p) / DAY);
+  const ag = countBy(L, t => t.a);
+  const dl = [['خلال 3 أيام', 0, 'd3'], ['4 – 7 أيام', 0, 'd7'], ['8 – 14 يوماً', 0], ['15 – 30 يوماً', 0], ['أكثر من 30 يوماً', 0]];
+  open.forEach(t => { const x = (t._d - now) / DAY; dl[x <= 3 ? 0 : x <= 7 ? 1 : x <= 14 ? 2 : x <= 30 ? 3 : 4][1]++; });
+  const mx = Math.max(1, ...ser.map(x => x[1]));
+  return `<div class="tn-kgrid five">
+    ${kcard(n(pub.length), per ? `نُشرت خلال ${per / DAY} ${per / DAY === 7 ? 'أيام' : 'يوماً'}` : 'منشورة (كل البيانات)', per ? `<em class="tn-dl">≈ ${n(Math.round(pub.length / (per / DAY)))} يومياً</em>` : '', spark(sv), 'الخط: النشر اليومي خلال الفترة')}
+    ${kcard(n(open.length), 'مفتوحة الآن', '', '')}
+    ${kcard(n(ag.length), 'جهة حكومية تطرح', '', '')}
+    ${kcard(n(Math.round(avg(paid.map(t => +t.c)))), 'متوسط الكراسة المدفوعة (ر.س)', `<em class="tn-dl">${pct(L.length - paid.length, L.length)}% مجانية</em>`)}
+    ${kcard(dur.length ? Math.round(med(dur)) : '—', 'وسيط مدة الطرح (يوم)', '', '', 'عدد الأيام بين النشر وآخر موعد لتقديم العروض')}
   </div>
   <div class="tn-sgrid">
-    <section class="tn-panel"><h4>المنشور في آخر 14 يوماً</h4><div class="tn-spark">${[...pubBy.entries()].map(([d, v]) => `<div title="${d}: ${v}"><i style="height:${(v * 100 / maxPub).toFixed(0)}%"></i><small>${d.slice(8)}</small></div>`).join('')}</div></section>
-    <section class="tn-panel"><h4>المتبقي على آخر موعد</h4>${bars(dl, L.length, 'warm')}</section>
-    <section class="tn-panel"><h4>حسب المنطقة</h4>${bars(countBy(L, t => t.rg).slice(0, 13), L.length)}</section>
-    <section class="tn-panel"><h4>أكثر الأنشطة طرحاً</h4>${bars(countBy(L, t => t.ac).slice(0, 10), L.length)}</section>
-    <section class="tn-panel"><h4>أكثر الجهات طرحاً</h4>${bars(countBy(L, t => t.a).slice(0, 10), L.length)}</section>
-    <section class="tn-panel"><h4>حسب نوع المنافسة</h4>${bars(countBy(L, t => t.ty), L.length)}</section>
-    <section class="tn-panel"><h4>متابعاتنا حسب الحالة</h4>${byS.length ? bars(byS, tr.length, 'gold') + (won.length + lost.length ? `<p class="tn-muted" style="margin:8px 0 0">نسبة الفوز: <b>${Math.round(won.length * 100 / (won.length + lost.length))}%</b> · قيمة ما رُسي علينا: <b>${money(won.reduce((s, x) => s + (+x.bid || 0), 0))}</b></p>` : '') : '<p class="tn-muted">لا توجد متابعات بعد.</p>'}</section>
-    ${!T.api.isAssoc && tr.length ? `<section class="tn-panel"><h4>المتابعات حسب الجهة</h4>${bars(countBy(tr, trackName).slice(0, 12), tr.length, 'gold')}</section>` : ''}
+    <section class="tn-panel wide"><h4>النشر اليومي ${per ? '' : '(آخر 30 يوماً)'}<small class="tn-muted">مرّر على العمود لرؤية العدد</small></h4><div class="tn-spark tall">${ser.map(([d, v]) => `<div data-tip="${fmtD(ksa(d + 'T12:00'))}: ${n(v)}"><i style="height:${(v * 100 / mx).toFixed(0)}%"></i><small>${d.slice(8)}</small></div>`).join('')}</div></section>
+    <section class="tn-panel"><h4>المتبقي على آخر موعد <small class="tn-muted">للمفتوحة الآن</small></h4><ul class="tn-bars warm click">${dl.map(([k, v, q]) => `<li>${q ? `<button type="button" class="tn-bk" data-tn="an-quick" data-id="${q}" title="عرض المنافسات">` : '<span class="tn-bk">'}<span class="k">${k}</span><span class="bar"><i style="width:${(v * 100 / Math.max(1, ...dl.map(x => x[1]))).toFixed(1)}%"></i></span><span class="v">${n(v)}</span>${q ? '</button>' : '</span>'}</li>`).join('')}</ul></section>
+    <section class="tn-panel"><h4>حسب نوع المنافسة</h4>${cbars(countBy(L, t => t.ty), null)}</section>
+    <section class="tn-panel"><h4>حسب المنطقة <small class="tn-muted">اضغط للتصفية</small></h4>${cbars(countBy(D.L.length ? T.all.filter(t => (!t._d || t._d > now) && anPass(t, 'rg') && (!per || now - t._p <= per)) : [], t => t.rg).slice(0, 13), 'rg')}</section>
+    <section class="tn-panel"><h4>أكثر الأنشطة طرحاً <small class="tn-muted">اضغط للتصفية</small></h4>${cbars(countBy(T.all.filter(t => (!t._d || t._d > now) && anPass(t, 'ac') && (!per || now - t._p <= per)), t => t.ac).slice(0, 13), 'ac')}</section>
   </div>`;
+}
+function anMarket(D) {
+  const {now, L} = D, s = an();
+  // خريطة حرارية: المناطق × الأنشطة
+  const R = countBy(L, t => t.rg).slice(0, 8).map(x => x[0]), A = countBy(L, t => t.ac).slice(0, 7).map(x => x[0]);
+  const cell = new Map(); let cmax = 1; L.forEach(t => (t.rg || []).forEach(r => { const k = r + '|' + t.ac; const v = (cell.get(k) || 0) + 1; cell.set(k, v); if (R.includes(r) && A.includes(t.ac)) cmax = Math.max(cmax, v); }));
+  const heat = R.length && A.length ? `<div class="tn-heatw"><table class="tn-heat"><thead><tr><th></th>${A.map(a => `<th scope="col"><span title="${esc(a)}">${esc(a)}</span></th>`).join('')}</tr></thead><tbody>${R.map(r => `<tr><th scope="row">${esc(r.replace(/^منطقة\s+/, ''))}</th>${A.map(a => { const v = cell.get(r + '|' + a) || 0; return `<td>${v ? `<button type="button" data-tn="an-cell" data-rg="${esc(r)}" data-ac="${esc(a)}"${v / cmax > .5 ? ' class="dk"' : ''} style="--h:${(0.12 + .88 * v / cmax).toFixed(2)}" data-tip="${esc(r)} · ${esc(a)}: ${n(v)}">${n(v)}</button>` : '<span>·</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="tn-muted">لا توجد بيانات كافية.</p>';
+  // أكبر الجهات
+  const by = new Map(); L.forEach(t => { const o = by.get(t.a) || {n: 0, c: [], ac: new Map()}; o.n++; if (t.c) o.c.push(+t.c); o.ac.set(t.ac, (o.ac.get(t.ac) || 0) + 1); by.set(t.a, o); });
+  const ags = [...by.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 15);
+  // أيام الأسبوع والأسابيع
+  const wd = WD.map(() => 0); D.pub.forEach(t => { const d = new Date(+t._p + 3 * HOUR); wd[d.getUTCDay()]++; });
+  const wk = []; for (let i = 11; i >= 0; i--) { const end = now - i * 7 * DAY; wk.push([end, D.all.filter(t => t._p && end - t._p >= 0 && end - t._p < 7 * DAY).length]); }
+  const wmax = Math.max(1, ...wk.map(x => x[1])), wdmax = Math.max(1, ...wd);
+  const dur = L.filter(t => t._p && t._d).map(t => (t._d - t._p) / DAY), db = [['أقل من 7 أيام', 0], ['7 – 14 يوماً', 0], ['15 – 21 يوماً', 0], ['22 – 30 يوماً', 0], ['أكثر من 30 يوماً', 0]];
+  dur.forEach(x => db[x < 7 ? 0 : x <= 14 ? 1 : x <= 21 ? 2 : x <= 30 ? 3 : 4][1]++);
+  return `<div class="tn-sgrid">
+    <section class="tn-panel wide"><h4>أين يتركز الطلب؟ المناطق × الأنشطة <small class="tn-muted">اضغط على خلية لعرض منافساتها</small></h4>${heat}</section>
+    <section class="tn-panel wide"><h4>أكبر الجهات طرحاً <small class="tn-muted">اضغط على الجهة لعرض ملفها</small></h4>
+      ${ags.length ? `<div class="tn-tblw"><table class="tn-tbl an"><thead><tr><th>الجهة</th><th>منافسات</th><th>متوسط الكراسة</th><th>النشاط الغالب</th></tr></thead><tbody>${ags.map(([a, o]) => { const top = [...o.ac.entries()].sort((x, y) => y[1] - x[1])[0]; return `<tr><td><button type="button" class="tn-lnk" data-tn="an-agency" data-v="${esc(a)}">${esc(a)}</button></td><td class="num">${n(o.n)}</td><td class="num">${o.c.length ? n(Math.round(avg(o.c))) : 'مجانية'}</td><td>${esc(top ? top[0] : '—')}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="tn-muted">—</p>'}</section>
+    <section class="tn-panel"><h4>اتجاه النشر الأسبوعي <small class="tn-muted">آخر 12 أسبوعاً</small></h4><div class="tn-spark">${wk.map(([e, v]) => `<div data-tip="أسبوع ينتهي ${fmtD(new Date(e))}: ${n(v)}"><i style="height:${(v * 100 / wmax).toFixed(0)}%"></i><small>${fmtD(new Date(e)).split(' ')[0]}</small></div>`).join('')}</div><p class="tn-muted tn-fn">الأسابيع الأقدم قد تكون أقل اكتمالاً لأن المنصة تحتفظ بالمنافسات المغلقة لفترة محدودة.</p></section>
+    <section class="tn-panel"><h4>أيام النشر في الأسبوع <small class="tn-muted">${s.per ? 'خلال الفترة' : 'كل البيانات'}</small></h4><div class="tn-spark">${wd.map((v, i) => `<div data-tip="${WD[i]}: ${n(v)}"><i style="height:${(v * 100 / wdmax).toFixed(0)}%"${v === wdmax ? ' class="hi"' : ''}></i><small>${['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'][i]}</small></div>`).join('')}</div><p class="tn-muted tn-fn">أكثر يوم نشراً: <b>${WD[wd.indexOf(wdmax)]}</b>${wdmax > 1 ? ` (${pct(wdmax, wd.reduce((a, b) => a + b, 0))}% من المنشور)` : ''}.</p></section>
+    <section class="tn-panel"><h4>مدة الطرح <small class="tn-muted">من النشر إلى آخر موعد</small></h4>${cbars(db, null, {cls: 'warm'})}<p class="tn-muted tn-fn">الوسيط <b>${dur.length ? Math.round(med(dur)) : '—'}</b> يوماً${dur.length ? ` · ${pct(dur.filter(x => x < 14).length, dur.length)}% أقل من أسبوعين` : ''}. خطّطوا لإعداد العروض على هذا الأساس.</p></section>
+    <section class="tn-panel"><h4>توزيع قيم الكراسات</h4>${cbars((() => { const b = [['مجانية', 0], ['حتى 500', 0], ['501 – 1,000', 0], ['1,001 – 3,000', 0], ['أكثر من 3,000', 0]]; L.forEach(t => { const c = +t.c || 0; b[!c ? 0 : c <= 500 ? 1 : c <= 1000 ? 2 : c <= 3000 ? 3 : 4][1]++; }); return b; })(), null, {cls: 'gold'})}</section>
+  </div>`;
+}
+/* بيانات الترسية بعد الفلاتر (النشاط والجهة؛ المنطقة غير متاحة في بيانات الترسية) */
+function awList() {
+  const s = an(); const A = Object.entries((T.awards || {}).awards || {}).map(([r, x]) => ({r, ...x}));
+  const per = s.per ? s.per * DAY : 0, now = Date.now();
+  return A.filter(x => (!s.ac || x.ac === s.ac) && (!s.a || x.a === s.a) && (s.cmin === '' || (+x.c || 0) >= +s.cmin) && (s.cmax === '' || (+x.c || 0) <= +s.cmax) && (!per || !(x.at || x.d) || now - +ksa(x.at || x.d) <= per));
+}
+function awStats(L) {
+  const withB = L.filter(x => x.b && x.b.length), multi = withB.filter(x => x.b.filter(b => +b[1] > 0).length >= 2);
+  let lowWin = 0; const gaps = [], spreads = [];
+  multi.forEach(x => {
+    const prices = x.b.map(b => +b[1]).filter(v => v > 0).sort((a, b) => a - b), w = (x.w || [])[0];
+    if (w && +w[1] <= prices[0] + 0.5) lowWin++;
+    if (prices.length >= 2) { gaps.push((prices[1] - prices[0]) * 100 / prices[0]); spreads.push((prices[prices.length - 1] - prices[0]) * 100 / prices[0]); }
+  });
+  return {withB, multi, lowWin, gaps, spreads, avgB: withB.length ? avg(withB.map(x => x.b.length)) : 0};
+}
+function anComp(D) {
+  if (!T.awards) return '<div class="tn-empty">جارٍ تحميل بيانات الترسية…</div>';
+  const L = awList(), s = an();
+  if (!L.length) return `<div class="tn-empty">${svg('trophy', 'big')}<p>لا توجد نتائج ترسية مطابقة للفلاتر.</p><p class="tn-muted">تتراكم بيانات الترسية يومياً من المنافسات المنتهية.</p></div>`;
+  const st = awStats(L);
+  const act = new Map(); st.withB.forEach(x => { const o = act.get(x.ac) || []; o.push(x.b.length); act.set(x.ac, o); });
+  const inten = [...act.entries()].filter(([, v]) => v.length >= 2).map(([k, v]) => [k, +avg(v).toFixed(1), v.length + ' ترسية']).sort((a, b) => a[1] - b[1]);
+  const wins = new Map(); L.forEach(x => (x.w || []).forEach(([nm, v]) => { const o = wins.get(nm) || {c: 0, v: 0, ac: new Map(), bids: 0}; o.c++; o.v += +v || 0; o.ac.set(x.ac, (o.ac.get(x.ac) || 0) + 1); wins.set(nm, o); }));
+  L.forEach(x => (x.b || []).forEach(([nm]) => { const o = wins.get(nm); if (o) o.bids++; }));
+  const top = [...wins.entries()].sort((a, b) => b[1].c - a[1].c || b[1].v - a[1].v).slice(0, 12);
+  const sp = [['أقل من 10%', 0], ['10 – 25%', 0], ['25 – 50%', 0], ['50 – 100%', 0], ['أكثر من 100%', 0]]; st.spreads.forEach(v => sp[v < 10 ? 0 : v < 25 ? 1 : v < 50 ? 2 : v < 100 ? 3 : 4][1]++);
+  const agA = countBy(L, x => x.a).slice(0, 10);
+  const total = L.reduce((t, x) => t + (x.w || []).reduce((u, y) => u + (+y[1] || 0), 0), 0);
+  return `<div class="tn-note">${svg('trophy')}محسوبة على ${n(L.length)} منافسة أُعلنت ترسيتها${s.per ? ' خلال الفترة' : ''}${s.ac || s.a ? ' ضمن الفلاتر' : ''}. فلتر المنطقة لا ينطبق هنا لأن اعتماد لا يذكر المنطقة في نتائج الترسية، وتزداد دقة التحليل مع تراكم النتائج يومياً.</div>
+  <div class="tn-kgrid five">
+    ${kcard(n(L.length), 'منافسة مُرسّاة')}
+    ${kcard(st.avgB ? st.avgB.toFixed(1) : '—', 'متوسط عدد المتقدمين', '', '', 'كلما قلّ العدد زادت فرصة الفوز')}
+    ${kcard(st.multi.length ? pct(st.lowWin, st.multi.length) + '%' : '—', 'رُسّيت على أقل عرض', '', '', 'من المنافسات التي فيها عرضان ماليان أو أكثر')}
+    ${kcard(st.gaps.length ? Math.round(med(st.gaps)) + '%' : '—', 'الفارق بين أقل عرضين (وسيط)', '', '', 'هامش التسعير: كم كان العرض الأقل أرخص من الذي يليه')}
+    ${kcard(n(Math.round(total)), 'إجمالي قيم الترسية (ر.س)')}
+  </div>
+  <div class="tn-sgrid">
+    <section class="tn-panel"><h4>شدة المنافسة حسب النشاط <small class="tn-muted">الأقل ازدحاماً أولاً · اضغط للتصفية</small></h4>${inten.length ? cbars(inten.slice(0, 12), 'ac', {cls: 'gold', fmt: v => v.toFixed(1) + ' متقدم'}) : '<p class="tn-muted">تحتاج ترسيتين على الأقل لكل نشاط.</p>'}</section>
+    <section class="tn-panel"><h4>تشتت الأسعار <small class="tn-muted">الفرق بين أعلى وأقل عرض</small></h4>${st.spreads.length ? cbars(sp, null, {cls: 'warm'}) + `<p class="tn-muted tn-fn">الوسيط <b>${Math.round(med(st.spreads))}%</b>. التشتت الكبير يعني أن تقدير التكلفة متفاوت بين المتنافسين، وفرصة الفوز بسعر مدروس أعلى.</p>` : '<p class="tn-muted">—</p>'}</section>
+    <section class="tn-panel wide"><h4>${svg('trophy')} أكثر الشركات فوزاً: منافسوكم الفعليون</h4><div class="tn-tblw"><table class="tn-tbl an"><thead><tr><th>الشركة</th><th>ترسيات</th><th>نسبة الفوز</th><th>إجمالي المبالغ</th><th>متوسط الترسية</th><th>أبرز نشاط</th></tr></thead><tbody>${top.map(([k, o]) => { const ta = [...o.ac.entries()].sort((a, b) => b[1] - a[1])[0]; return `<tr><td>${esc(k)}</td><td class="num">${n(o.c)}</td><td class="num" title="فاز في ${o.c} من ${o.bids} تقدّم إليها">${o.bids ? pct(o.c, o.bids) + '%' : '—'}</td><td class="num">${money(o.v)}</td><td class="num">${money(o.v / o.c)}</td><td>${esc(ta ? ta[0] : '—')}</td></tr>`; }).join('')}</tbody></table></div></section>
+    <section class="tn-panel"><h4>الجهات الأكثر ترسية <small class="tn-muted">اضغط لعرض ملف الجهة</small></h4><ul class="tn-bars click">${agA.map(([k, v]) => `<li><button type="button" class="tn-bk" data-tn="an-agency" data-v="${esc(k)}"><span class="k" title="${esc(k)}">${esc(k)}</span><span class="bar"><i style="width:${(v * 100 / Math.max(1, agA[0][1])).toFixed(1)}%"></i></span><span class="v">${n(v)}</span></button></li>`).join('')}</ul></section>
+    <section class="tn-panel"><h4>أنواع المنافسات المُرسّاة</h4>${cbars(countBy(L, x => x.ty), null)}</section>
+  </div>`;
+}
+function anTeam(D) {
+  const tr = myTracks();
+  if (!tr.length) return `<div class="tn-empty">${svg('star', 'big')}<p>لا توجد متابعات بعد.</p><p class="tn-muted">تابعوا المنافسات وحدّثوا حالتها (قدّمنا، رُسيت علينا، لم تُرسَ علينا) لتظهر هنا نسب التحويل والفوز.</p></div>`;
+  const c = k => tr.filter(x => x.status === k).length;
+  const reached = {watch: tr.length, study: 0, prep: 0, submitted: 0, won: c('won')};
+  const ordr = ['watch', 'study', 'prep', 'submitted', 'won', 'lost'];
+  tr.forEach(x => { const i = ordr.indexOf(x.status); if (i >= 1) reached.study++; if (i >= 2) reached.prep++; if (i >= 3) reached.submitted++; });
+  const steps = [['watch', 'تابعناها'], ['study', 'درسناها'], ['prep', 'جهّزنا العرض'], ['submitted', 'قدّمنا'], ['won', 'فزنا']];
+  const won = tr.filter(x => x.status === 'won'), lost = tr.filter(x => x.status === 'lost'), dec = won.length + lost.length;
+  const aw = (T.awards || {}).awards || {};
+  if (!T.awards) loadAwards().then(() => { if (T.tab === 'stats' && an().sub === 'team') paintTab(); });
+  const cmp = [...won, ...lost, ...tr.filter(x => x.status === 'submitted')].map(x => { const a = aw[x.ref], w = a && (a.w || [])[0]; return {x, a, w, low: a && a.b ? Math.min(...a.b.map(b => +b[1]).filter(v => v > 0)) : null}; }).filter(o => o.a);
+  const why = countBy(lost.filter(x => x.lostWhy), x => (LOST_WHY.find(w => w[0] === x.lostWhy) || [0, 'سبب آخر'])[1]);
+  const fmax = Math.max(1, reached.watch);
+  return `<div class="tn-kgrid five">
+    ${kcard(n(tr.length), 'منافسة تابعناها')}
+    ${kcard(n(reached.submitted), 'تقدّمنا لها', `<em class="tn-dl">${pct(reached.submitted, tr.length)}%</em>`)}
+    ${kcard(dec ? pct(won.length, dec) + '%' : '—', 'نسبة الفوز', '', '', 'من المنافسات التي حُسمت نتيجتها (فزنا أو لم نفز)')}
+    ${kcard(money(won.reduce((s, x) => s + (+x.bid || 0), 0)), 'قيمة ما رُسّي علينا')}
+    ${kcard(n(tr.filter(x => ACTIVE_ST.includes(x.status) && x.d && ksa(x.d) > new Date()).length), 'قيد العمل الآن')}
+  </div>
+  <div class="tn-sgrid">
+    <section class="tn-panel wide"><h4>قمع المتابعات</h4><ol class="tn-funnel">${steps.map(([k, l], i) => { const v = reached[k], prev = i ? reached[steps[i - 1][0]] : v; return `<li style="--w:${Math.max(8, v * 100 / fmax).toFixed(1)}%"><span class="fb"><b>${n(v)}</b>${l}</span>${i ? `<em>${pct(v, prev)}% من المرحلة السابقة</em>` : ''}</li>`; }).join('')}</ol>${lost.length ? `<p class="tn-muted tn-fn">لم تُرسَ علينا: <b>${n(lost.length)}</b> · استبعدناها: <b>${n(c('skip'))}</b></p>` : ''}</section>
+    <section class="tn-panel"><h4>أسباب عدم الترسية</h4>${why.length ? cbars(why, null, {cls: 'warm'}) : `<p class="tn-muted">${lost.length ? 'حدّدوا سبب عدم الترسية من نافذة المتابعة عند اختيار «لم تُرسَ علينا» لتظهر الأسباب هنا.' : 'لا توجد منافسات خسرناها حتى الآن.'}</p>`}</section>
+    <section class="tn-panel"><h4>متابعاتنا حسب الحالة</h4>${cbars(Object.keys(ST).map(k => [ST[k][0], c(k)]).filter(x => x[1]), null, {cls: 'gold'})}</section>
+    <section class="tn-panel wide"><h4>مقارنة عروضنا بالفائز <small class="tn-muted">من نتائج الترسية المعلنة</small></h4>${cmp.length ? `<div class="tn-tblw"><table class="tn-tbl an"><thead><tr><th>المنافسة</th><th>حالتنا</th><th>عرضنا</th><th>أقل عرض</th><th>العرض الفائز</th><th>الفائز</th><th>الفرق</th></tr></thead><tbody>${cmp.map(({x, a, w, low}) => { const d = x.bid && w ? (x.bid - +w[1]) * 100 / +w[1] : null; return `<tr><td>${esc(x.t || a.t)}</td><td><span class="tn-badge st-${ST[x.status][1]}">${ST[x.status][0]}</span></td><td class="num">${x.bid ? money(x.bid) : '—'}</td><td class="num">${low && isFinite(low) ? money(low) : '—'}</td><td class="num">${w ? money(w[1]) : '—'}</td><td>${esc(w ? w[0] : '—')}</td><td class="num ${d == null ? '' : d > 0 ? 'c-up' : 'c-down'}">${d == null ? '—' : `<bdi dir="ltr">${(d > 0 ? '+' : '') + d.toFixed(1)}%</bdi>`}</td></tr>`; }).join('')}</tbody></table></div><p class="tn-muted tn-fn">الفرق الموجب يعني أن عرضنا كان أعلى من الفائز. أدخلوا «القيمة التقديرية للعرض» في المتابعة ليُحسب الفرق.</p>` : '<p class="tn-muted">تظهر المقارنة عند إعلان ترسية منافسات قدّمتم لها.</p>'}</section>
+    ${!T.api.isAssoc ? `<section class="tn-panel"><h4>المتابعات حسب الجهة المتابِعة</h4>${cbars(countBy(tr, trackName).slice(0, 10), null, {cls: 'gold'})}</section>` : ''}
+    <section class="tn-panel"><h4>المتابعات حسب المسؤول</h4>${(() => { const u = T.api.users || [], l = countBy(tr, x => (u.find(y => y.id === x.assigneeId) || {}).name || 'بدون مسؤول').slice(0, 10); return cbars(l, null); })()}</section>
+  </div>`;
+}
+function agencyModal(a) {
+  const now = Date.now(), open = T.all.filter(t => t.a === a && (!t._d || t._d > now)), all = T.all.filter(t => t.a === a);
+  const L = Object.entries((T.awards || {}).awards || {}).map(([r, x]) => ({r, ...x})).filter(x => x.a === a), st = awStats(L);
+  const wins = countBy(L.flatMap(x => (x.w || []).map(w => w[0])), v => v).slice(0, 6);
+  const vals = L.flatMap(x => (x.w || []).map(w => +w[1] || 0)).filter(Boolean);
+  const box = modal(`<h3>${svg('search')} ملف الجهة</h3><p class="tn-agname">${esc(a)}</p>
+  <div class="tn-kgrid">${kcard(n(open.length), 'منافسة مفتوحة')}${kcard(n(all.length), 'في البيانات الحالية')}${kcard(n(L.length), 'ترسية معلنة')}${kcard(st.avgB ? st.avgB.toFixed(1) : '—', 'متوسط المتقدمين')}</div>
+  <div class="tn-sgrid">
+    <section class="tn-panel"><h4>ماذا تطرح؟</h4>${all.length ? cbars(countBy(all, t => t.ac).slice(0, 6), null) : '<p class="tn-muted">—</p>'}</section>
+    <section class="tn-panel"><h4>لمن تُرسي؟</h4>${wins.length ? cbars(wins, null, {cls: 'gold'}) : '<p class="tn-muted">لا توجد ترسيات معلنة بعد.</p>'}${vals.length ? `<p class="tn-muted tn-fn">وسيط قيمة الترسية <b>${money(med(vals))}</b>${st.multi.length ? ` · ${pct(st.lowWin, st.multi.length)}% رُسّيت على أقل عرض` : ''}</p>` : ''}</section>
+  </div>
+  ${open.length ? `<h4 class="tn-agh">منافساتها المفتوحة</h4><ul class="tn-aglist">${open.sort((x, y) => x._d - y._d).slice(0, 8).map(t => `<li><b>${esc(t.t)}</b><small>${esc(t.ac || '')} · ينتهي ${fmtD(t._d)} · ${money(t.c)}</small></li>`).join('')}</ul>` : ''}
+  <div class="tn-mact">${open.length ? `<button class="btn pri" type="button" data-m="go">${svg('search')}عرض منافساتها (${n(open.length)})</button>` : ''}<button class="btn" type="button" data-m="flt">تصفية التحليلات بهذه الجهة</button><button class="btn" type="button" data-m="close">إغلاق</button></div>`);
+  box.classList.add('wide');
+  const go = box.querySelector('[data-m="go"]'); if (go) go.onclick = () => { closeModal(); anBrowse({a}); };
+  box.querySelector('[data-m="flt"]').onclick = () => { closeModal(); T.an.a = a; paintTab(); };
+}
+function anBrowse(over = {}) {
+  const s = {...an(), ...over};
+  T.state.q = ''; T.state.quick.clear(); FACETS.forEach(f => T.state.sel[f.key].clear());
+  if (s.rg) T.state.sel.rg.add(s.rg); if (s.ac) T.state.sel.ac.add(s.ac); if (s.a) T.state.sel.a.add(s.a);
+  if (over.quick) T.state.quick.add(over.quick);
+  T.tab = 'browse'; paintTab(); T.root.querySelector('.tn-tools')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+  const extra = (s.cmin !== '' || s.cmax !== '' || s.mine) ? ' (فلاتر القيمة والاهتمامات لا تنتقل لقائمة المنافسات)' : '';
+  if (extra) T.api.toast('طُبّقت فلاتر المنطقة والنشاط والجهة' + extra);
+}
+function anFilterTxt() { const s = an(); return [s.per ? 'آخر ' + s.per + (s.per === 7 ? ' أيام' : ' يوماً') : 'كل الفترة', s.rg, s.ac, s.a, s.cmin !== '' || s.cmax !== '' ? `الكراسة ${s.cmin || 0}–${s.cmax || '∞'}` : '', s.mine ? 'مطابق للاهتمامات' : ''].filter(Boolean).join(' · '); }
+function anCSV() {
+  const D = anData(), s = an(), rows = [['تحليلات المنافسات', anFilterTxt()], ['تاريخ التصدير', new Date().toLocaleString('en-GB', {timeZone: 'Asia/Riyadh'})], []];
+  const sec = (title, head, body) => { rows.push([title], head, ...body, []); };
+  if (s.sub === 'comp') {
+    const L = awList(), wins = new Map(); L.forEach(x => (x.w || []).forEach(([nm, v]) => { const o = wins.get(nm) || [0, 0]; o[0]++; o[1] += +v || 0; wins.set(nm, o); }));
+    sec('أكثر الشركات فوزاً', ['الشركة', 'عدد الترسيات', 'إجمالي المبالغ'], [...wins.entries()].sort((a, b) => b[1][0] - a[1][0]).map(([k, [c, v]]) => [k, c, Math.round(v)]));
+    sec('نتائج الترسية', ['الرقم المرجعي', 'المنافسة', 'الجهة', 'النشاط', 'عدد المتقدمين', 'الفائز', 'قيمة الترسية', 'أقل عرض'], L.map(x => [x.r, x.t, x.a, x.ac, (x.b || []).length, ((x.w || [])[0] || [])[0] || '', ((x.w || [])[0] || [])[1] || '', x.b && x.b.length ? Math.min(...x.b.map(b => +b[1]).filter(v => v > 0)) : '']));
+  } else if (s.sub === 'team') {
+    sec('متابعاتنا', ['الرقم المرجعي', 'المنافسة', 'الجهة', 'الحالة', 'سبب عدم الترسية', 'قيمة عرضنا', 'العرض الفائز', 'الفائز'], myTracks().map(x => { const a = ((T.awards || {}).awards || {})[x.ref], w = a && (a.w || [])[0]; return [x.ref, x.t, x.a, ST[x.status]?.[0] || '', (LOST_WHY.find(y => y[0] === x.lostWhy) || [0, ''])[1], x.bid || '', w ? w[1] : '', w ? w[0] : '']; }));
+  } else {
+    sec('حسب المنطقة', ['المنطقة', 'عدد المنافسات'], countBy(D.L, t => t.rg));
+    sec('حسب النشاط', ['النشاط', 'عدد المنافسات'], countBy(D.L, t => t.ac));
+    const by = new Map(); D.L.forEach(t => { const o = by.get(t.a) || [0, 0, 0]; o[0]++; if (t.c) { o[1] += +t.c; o[2]++; } by.set(t.a, o); });
+    sec('الجهات', ['الجهة', 'عدد المنافسات', 'متوسط الكراسة'], [...by.entries()].sort((a, b) => b[1][0] - a[1][0]).map(([k, [c, sum, pc]]) => [k, c, pc ? Math.round(sum / pc) : 0]));
+  }
+  const cell = v => { v = String(v ?? ''); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  download('\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n'), `تحليلات-المنافسات-${AN_SUBS.find(x => x[0] === s.sub)[1]}.csv`, 'text/csv;charset=utf-8');
+  T.api.toast('صُدّر ملف Excel (CSV)');
+}
+async function anPDF() {
+  const pane = T.root.querySelector('.tn-anbody'); if (!pane) return;
+  const w = window.open('', '_blank'); if (!w) { T.api.toast('اسمح بالنوافذ المنبثقة لإنشاء التقرير', 'err'); return; }
+  w.document.write('<p dir="rtl" style="font-family:sans-serif;padding:24px">جارٍ إعداد التقرير…</p>');
+  let B = {}; try { B = T.api.brand ? await T.api.brand() : {}; } catch (e) {}
+  const css = getComputedStyle(document.documentElement), v = k => css.getPropertyValue(k).trim();
+  const styles = [...document.querySelectorAll('link[rel=stylesheet][href*="fonts"]')].map(el => `<link rel="stylesheet" href="${esc(el.href)}">`).join('') + '<style>' + [...document.styleSheets].map(ss => { try { return [...ss.cssRules].map(r => r.cssText).join('\n'); } catch (e) { return ''; } }).join('\n').replace(/<\/style/gi, '') + '</style>';
+  const sub = AN_SUBS.find(x => x[0] === an().sub)[1], side = B.side || v('--side'), acc = B.accent || v('--gold');
+  w.document.open();
+  w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير تحليلات المنافسات — ${esc(sub)}</title>${styles}<style>
+    :root{--side:${side};--gold:${acc}}body{background:#fff;padding:24px;margin:0}
+    .rp-h{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:3px solid ${acc};padding-bottom:12px;margin-bottom:16px}
+    .rp-h img{max-height:58px;max-width:220px}.rp-h h1{margin:0;font-size:22px;color:${side}}.rp-h p{margin:4px 0 0;color:#666;font-size:12px}
+    .tn-bk{pointer-events:none}.tn-lnk{all:unset}.tn-panel,.tn-k,tr{break-inside:avoid}.tn-sgrid{grid-template-columns:1fr 1fr!important}.tn-panel h4 small{display:none}
+    .tn-anbody{animation:none}[data-tip]:hover::after{display:none}
+    .rp-f{margin-top:18px;border-top:1px solid #ddd;padding-top:8px;color:#888;font-size:11px;display:flex;justify-content:space-between}
+    @page{size:A4;margin:12mm}@media print{body{padding:0}.rp-tip{display:none}}
+    .rp-tip{background:#fff7e6;border:1px solid #f1d9a6;padding:8px 12px;border-radius:8px;margin-bottom:12px;font-size:13px}
+  </style></head><body><div class="tn"><div class="rp-tip">اختر «حفظ بتنسيق PDF» من نافذة الطباعة.</div><header class="rp-h"><div><h1>تقرير تحليلات المنافسات الحكومية · ${esc(sub)}</h1><p>${esc(anFilterTxt())} · المصدر: منصة اعتماد · ${esc(new Date().toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {day: 'numeric', month: 'long', year: 'numeric'}))}</p></div>${B.logo ? `<img src="${esc(B.logo)}" alt="${esc(B.name || '')}">` : ''}</header>${pane.innerHTML}<footer class="rp-f"><span>${esc(B.name || '')}</span><span>منصة إدارة المشاريع</span></footer></div><script>addEventListener('load',()=>setTimeout(()=>print(),400))<\/script></body></html>`);
+  w.document.close();
 }
 
 /* ---------- نتائج الترسية ---------- */
@@ -705,6 +933,17 @@ function bind(root) {
     else if (k === 'board-csv') exportTracks();
     else if (k === 'board-ics') { const ev = myTracks().filter(x => ACTIVE_ST.includes(x.status)).flatMap(x => eventsOf({...x, r: x.ref})).filter(e => e.end > new Date()); if (!ev.length) return T.api.toast('لا توجد مواعيد قادمة في المتابعات', 'err'); icsFile(ev, 'مواعيد-المنافسات-المتابعة'); T.api.toast(`نُزّل ملف بـ ${ev.length} موعداً`); }
     else if (k === 'aw-more') { T.aw.shown += 60; paintTab(); }
+    else if (k === 'an-per') { T.an.per = +b.dataset.id; paintTab(); }
+    else if (k === 'an-sub') { T.an.sub = b.dataset.id; paintTab(); }
+    else if (k === 'an-f') { const key = b.dataset.k; T.an[key] = T.an[key] === b.dataset.v ? '' : b.dataset.v; paintTab(); }
+    else if (k === 'an-cell') { anBrowse({rg: b.dataset.rg, ac: b.dataset.ac}); }
+    else if (k === 'an-quick') { anBrowse({quick: b.dataset.id}); }
+    else if (k === 'an-mine') { T.an.mine = !T.an.mine; paintTab(); }
+    else if (k === 'an-clear') { Object.assign(T.an, {rg: '', ac: '', a: '', cmin: '', cmax: '', mine: false}); paintTab(); }
+    else if (k === 'an-browse') anBrowse();
+    else if (k === 'an-agency') { if (!T.awards) await loadAwards(); agencyModal(b.dataset.v); }
+    else if (k === 'an-csv') { if (T.an.sub !== 'ov' && T.an.sub !== 'mkt' && !T.awards) await loadAwards(); anCSV(); }
+    else if (k === 'an-pdf') anPDF();
   });
   let qt;
   root.addEventListener('input', e => {
@@ -724,6 +963,7 @@ function bind(root) {
     else if (id === 'tn-aac') { T.aw.ac = e.target.value; T.aw.shown = 60; paintTab(); }
     else if (id === 'tn-arg') { T.aw.rg = e.target.value; T.aw.shown = 60; paintTab(); }
     else if (id === 'tn-amine') { T.aw.mine = e.target.checked; paintTab(); }
+    else if (e.target.dataset.an) { const key = e.target.dataset.an, v = e.target.value; T.an[key] = /^cm/.test(key) ? (v === '' ? '' : String(Math.max(0, +v))) : v; paintTab(); }
     else if (e.target.closest('#tn-pf') || e.target.id === 'tn-pon') paintPrefsMatch();
   });
   root.addEventListener('submit', async e => {

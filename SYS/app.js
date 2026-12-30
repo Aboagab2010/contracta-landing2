@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.28.1';
+const APP_VERSION = '1.29.0';
 const CHANGELOG = [
+  {v: '1.29.0', d: '2026-12-30', items: ['تحليلات المنافسات بتصميم جديد: فلاتر موحّدة (الفترة، المنطقة، النشاط، الجهة، قيمة الكراسة، المطابق لاهتماماتي) ورسوم تفاعلية تصفّي بالنقر', 'قسم السوق: خريطة حرارية للمناطق والأنشطة، وأكبر الجهات، واتجاه النشر الأسبوعي، وأيام النشر، ومدة الطرح', 'قسم المنافسة والترسية: شدة المنافسة حسب النشاط، وأكثر الشركات فوزاً ونسبة فوزها، وتشتت الأسعار وهامش أقل عرضين، وملف لكل جهة', 'قسم أداء فريقنا: قمع المتابعات ونسبة الفوز وأسباب عدم الترسية ومقارنة عروضنا بالفائز', 'تصدير التحليلات تقرير PDF بهوية الجهة وملف Excel، وملخص أسبوعي للسوق في رسائل البريد وتليجرام']},
   {v: '1.28.1', d: '2026-12-30', items: ['بطاقة «مادة معرفية» تشمل المراجع التي يضيفها مدير البرنامج لكل مرحلة', 'إصلاح خطأ عند حفظ بطاقة بعد معاينتها']},
   {v: '1.28.0', d: '2026-12-30', items: ['نافذة منبثقة لبوابة الجمعيات يديرها مدير المشروع: شرائح تظهر عند الدخول أو بعد ساعة من آخر ظهور، بثماني أنواع من البطاقات (مهمة، مادة معرفية، إعلان فعالية، عدّ تنازلي، تذكير بالتسليمات، رسالة بصورة وزر، فيديو، تهنئة وإنجازات)، مع الاستهداف حسب المرحلة أو الجمعية وفترة العرض والترتيب والمعاينة']},
   {v: '1.27.0', d: '2026-12-30', items: ['بطاقة «الحضور» في بوابة الجمعية تفتح سجل الحضور: الفعاليات التي حضرتها الجمعية والتي تغيبت عنها، ونسبة الحضور مقابل المطلوب، وعدد الفعاليات اللازمة لبلوغه، والفعاليات القادمة']},
@@ -3368,7 +3369,7 @@ function tnApi() {
   const teamIds = () => S.data.users.filter(u => ['pmo', 'pm', 'consultant'].includes(u.role)).map(u => u.id);
   return {
     me: {id: S.me.id, name: S.me.name || '', email: S.me.email || '', org: myOrg(), orgRef: S.me.orgRef || '', projectId: S.me.projectId || ''},
-    role: r, isPMO: isPMO(), isAssoc: isAssoc(), dataBase: TN_DATA, orgs, users, tracks: tnCache.arr, prefs: tnCache.pref,
+    role: r, isPMO: isPMO(), isAssoc: isAssoc(), dataBase: TN_DATA, brand: tnBrand, orgs, users, tracks: tnCache.arr, prefs: tnCache.pref,
     accessFor: sc => { const p = sc.projectId && proj(sc.projectId); return [...new Set([...(p ? projAccess(p) : sc.org ? [] : teamIds()), S.me.id])]; },
     saveTrack: (id, data, isNew, change) => run(() => isNew ? B().put('tendertrack', id, data) : B().update('tendertrack', id, data), isNew ? 'بدأت متابعة المنافسة' : change ? 'تغيّرت الحالة: ' + change : 'حُفظت المتابعة'),
     delTrack: id => run(() => B().remove('tendertrack', id), 'أُلغيت المتابعة'),

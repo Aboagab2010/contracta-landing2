@@ -97,11 +97,16 @@ function tick() {
         if (tgOn) { const ok = tgSendText(p.tgChat, text); if (ok === 'blocked') { patch.tgChat = null; patch.tgOn = false; patch.tgName = null; } else if (ok) ch.push('tg'); }
         return ch.join('+');
       };
+      // ملخص السوق: في الرسالة الأسبوعية، وفي رسالة الأحد للملخص اليومي
+      const mkt = due && (freq === 'weekly' || (freq === 'daily' && wd === 0)) ? mktOf(p, data) : null;
       if (r) {
-        const ch = deliver((isTest ? '[تجربة] ' : '') + r.subject, r.html, tgText(p, r.fresh, r.soon, r.aw, '', isTest)); sent++;
+        const ch = deliver((isTest ? '[تجربة] ' : '') + r.subject, mkt ? html(p, r.fresh, r.soon, r.aw, '', mkt) : r.html, tgText(p, r.fresh, r.soon, r.aw, '', isTest, mkt)); sent++;
         const log = (Array.isArray(p.log) ? p.log : []).concat([{at: new Date(now).toISOString(), kind: isTest ? 'test' : freq, ch: ch, fresh: r.freshN, soon: r.soonN, aw: r.awN}]).slice(-30);
         patch.log = log;
         if (r.awRefs.length && !(testReq && !due)) patch.awSeen = String([p.awSeen || '', r.awRefs.join(',')].filter(Boolean).join(',')).split(',').slice(-400).join(',');
+      } else if (mkt) {
+        const ch = deliver('ملخص سوق المنافسات هذا الأسبوع', html(p, [], [], [], 'لا توجد منافسات جديدة تطابق اهتماماتك منذ آخر رسالة. هذا ملخص حركة السوق خلال الأسبوع.', mkt), tgText(p, [], [], [], 'لا توجد منافسات جديدة تطابق اهتماماتك منذ آخر رسالة.', false, mkt)); sent++;
+        patch.log = (Array.isArray(p.log) ? p.log : []).concat([{at: new Date(now).toISOString(), kind: freq, ch: ch, fresh: 0, soon: 0, aw: 0}]).slice(-30);
       } else if (testReq) {
         const note = 'لا توجد الآن منافسات جديدة مطابقة لتفضيلاتك خلال آخر 3 أيام، لكن الإعداد يعمل وستصلك الرسائل عند نشر الجديد.';
         const ch = deliver('[تجربة] تنبيهات المنافسات تعمل', html(p, [], [], [], note), tgText(p, [], [], [], note, true)); sent++;
@@ -118,6 +123,26 @@ function norm(s) { return String(s || '').toLowerCase().replace(/[\u064B-\u0652\
 function ksa(s) { return s ? Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + '+03:00') : NaN; }
 const FACET = {ac: t => [t.ac], rg: t => t.rg || [], ty: t => [t.ty], a: t => [t.a], cl: t => t.cl ? t.cl.split(/,\s*/) : []};
 
+/** ملخص السوق الأسبوعي: ما نُشر خلال 7 أيام، وما يطابق اهتمامات المستخدم منه */
+function mktOf(p, data) {
+  const now = Date.now(), f = p.filters || {}, kw = (p.kw || []).map(norm);
+  const vmin = p.valMin == null || p.valMin === '' ? null : +p.valMin, vmax = p.valMax == null || p.valMax === '' ? null : +p.valMax;
+  const wk = data.tenders.filter(t => now - ksa(t.p) <= 7 * DAY);
+  if (!wk.length) return null;
+  const mine = wk.filter(t => Object.keys(f).every(k => !(f[k] || []).length || (FACET[k] ? FACET[k](t) : []).some(v => f[k].indexOf(v) >= 0))
+    && (!kw.length || kw.some(k => norm([t.t, t.pu, t.ac, t.a].join(' ')).indexOf(k) >= 0)) && (vmin == null || (+t.c || 0) >= vmin) && (vmax == null || (+t.c || 0) <= vmax));
+  const base = mine.length ? mine : wk;
+  const top = fn => { const m = {}; base.forEach(t => [].concat(fn(t) || []).forEach(v => { if (v) m[v] = (m[v] || 0) + 1; })); return Object.keys(m).map(k => [k, m[k]]).sort((a, b) => b[1] - a[1]).slice(0, 3); };
+  const dur = base.map(t => (ksa(t.d) - ksa(t.p)) / DAY).filter(v => v > 0).sort((a, b) => a - b);
+  const filtered = Object.keys(f).some(k => (f[k] || []).length) || kw.length || vmin != null || vmax != null;
+  return {all: wk.length, mine: mine.length, filtered: filtered, ac: top(t => t.ac), rg: top(t => t.rg), a: top(t => t.a), dur: dur.length ? Math.round(dur[dur.length >> 1]) : 0};
+}
+function mktHtml(m, C) {
+  if (!m) return '';
+  const li = (t, l) => l.length ? `<div style="margin-top:6px"><span style="color:#5d6679">${t}:</span> ${l.map(x => esc(x[0]) + ' <b>(' + x[1] + ')</b>').join('، ')}</div>` : '';
+  return `<h3 style="font-size:16px;color:${C};margin:22px 0 8px">📊 ملخص السوق هذا الأسبوع</h3><div style="background:#f4f5f8;border-radius:10px;padding:12px 14px;font-size:14px">
+    نُشرت <b>${m.all}</b> منافسة خلال آخر 7 أيام${m.filtered ? `، منها <b>${m.mine}</b> تطابق اهتماماتك` : ''}.${li(m.filtered && m.mine ? 'أكثر الأنشطة في اهتماماتك' : 'أكثر الأنشطة طرحاً', m.ac)}${li('أكثر المناطق', m.rg)}${li('أكثر الجهات طرحاً', m.a)}${m.dur ? `<div style="margin-top:6px"><span style="color:#5d6679">وسيط مدة الطرح:</span> <b>${m.dur}</b> يوماً</div>` : ''}</div>`;
+}
 function buildDigest(p, data, tracks, since, o) {
   o = o || {};
   const now = Date.now(), f = p.filters || {}, kw = (p.kw || []).map(norm), minMs = (+p.minDays || 0) * DAY;
@@ -168,7 +193,7 @@ function send(p, subject, htmlBody) {
   if (b.logo) o.inlineImages = {brandlogo: b.logo};
   MailApp.sendEmail(o);
 }
-function html(p, fresh, soon, aw, note) {
+function html(p, fresh, soon, aw, note, mkt) {
   const B = brandOf(p), C = B.side;
   aw = aw || [];
   const row = (t, extra) => `<tr><td style="padding:10px 12px;border-bottom:1px solid #e3e6ee">
@@ -180,6 +205,7 @@ function html(p, fresh, soon, aw, note) {
     <table role="presentation" style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #e3e6ee;border-radius:10px">${rows}</table>`;
   let body = note ? `<p style="margin:16px 0 0;padding:12px 14px;background:#f4f5f8;border-radius:10px">${esc(note)}</p>` : '';
   const money = v => v ? Math.round(v).toLocaleString('en-US') + ' ر.س' : '—';
+  body += mktHtml(mkt, C);
   if (aw.length) body += table('🏆 نتائج ترسية منافسات تتابعونها', aw.map(x => `<tr><td style="padding:10px 12px;border-bottom:1px solid #e3e6ee" colspan="2">
     <a href="${etimad(x.i)}" style="color:${C};font-weight:600;text-decoration:none">${esc(x.t || '')}</a>
     <div style="color:#5d6679;font-size:13px;margin-top:2px">${esc(x.a || '')} · ${esc(x.track.org || 'الفريق')}</div>
@@ -221,10 +247,11 @@ function tgSendText(chat, text) {
   }
   return true;
 }
-function tgText(p, fresh, soon, aw, note, test) {
+function tgText(p, fresh, soon, aw, note, test, mkt) {
   const B = brandOf(p), money = v => v ? Math.round(v).toLocaleString('en-US') + ' ر.س' : '—', a = t => `<a href="${etimad(t.i)}">${tgEsc(t.t || '')}</a>`;
   const out = [(test ? '🧪 <b>[تجربة]</b> ' : '🔔 ') + '<b>تنبيهات المنافسات</b>' + (B.name ? ' · ' + tgEsc(B.name) : ''), 'مرحباً ' + tgEsc(p.name || '') + '،'];
   if (note) out.push('', tgEsc(note));
+  if (mkt) { const l = x => x.map(y => tgEsc(y[0]) + ' (' + y[1] + ')').join('، '); out.push('', '📊 <b>ملخص السوق هذا الأسبوع</b>', 'نُشرت ' + mkt.all + ' منافسة' + (mkt.filtered ? '، منها ' + mkt.mine + ' تطابق اهتماماتك' : '') + '.'); if (mkt.ac.length) out.push('الأنشطة: ' + l(mkt.ac)); if (mkt.rg.length) out.push('المناطق: ' + l(mkt.rg)); if (mkt.dur) out.push('وسيط مدة الطرح: ' + mkt.dur + ' يوماً'); }
   if (aw.length) { out.push('', `🏆 <b>نتائج ترسية منافسات تتابعونها</b> (${aw.length})`); aw.forEach(x => out.push('• ' + a(x), '   الفائز: ' + ((x.w || []).map(w => tgEsc(w[0]) + ' (' + money(w[1]) + ')').join('، ') || '—') + ((x.b || []).length ? ' · المتقدمون: ' + x.b.length : ''))); }
   if (soon.length) { out.push('', `⏰ <b>منافسات تتابعونها تنتهي خلال 3 أيام</b> (${soon.length})`); soon.forEach(x => out.push('• ' + a(x), '   ' + tgEsc(x.org || 'الفريق') + ' · ينتهي ' + fmt(x.d) + ' (متبقٍ ' + left(x.d) + ')')); }
   if (fresh.length) {

@@ -1813,3 +1813,9 @@ td .btn.sm{line-height:1.2}
 .fb-miss{margin-top:12px;border:1px dashed var(--line);border-radius:12px;padding:8px 12px}
 .fb-miss summary{cursor:pointer;font-weight:600;font-size:14px}.fb-miss ul{margin:8px 0 0;padding-inline-start:18px;font-size:13px;color:var(--muted);columns:2}
 .ev-dist .ap-bar{display:block}.ev-dist .ap-bar i{display:block;width:100%}
+/* الجوال: توسيط اسم البوابة مع الشعار */
+@media(max-width:900px){
+ .side .brand{min-height:44px}
+ .side .brand .bname{align-self:center;justify-content:center;padding-inline-start:10px;border-inline-start:1px solid #ffffff38;min-height:30px}
+ .side .brand .bname b{font-size:15px;line-height:1.2}
+}

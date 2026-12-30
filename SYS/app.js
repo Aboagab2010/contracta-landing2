@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.29.3';
+const APP_VERSION = '1.29.4';
 const CHANGELOG = [
+  {v: '1.29.4', d: '2026-12-30', items: ['دعوة تقييم الورشة تظهر للجمعيات التي حضرتها فقط حسب سجل الحضور']},
   {v: '1.29.3', d: '2026-12-30', items: ['نافذة تقييم الفعالية تعرض كل الجمعيات المقيِّمة بدرجاتها وتعليقاتها، مع التصفية بالدرجة، وقائمة الجمعيات التي حضرت ولم تقيّم بعد']},
   {v: '1.29.2', d: '2026-12-30', items: ['سجل الجمعيات: تصفية وترتيب حسب الحسابات المفعّلة وغير المفعّلة، مع عدد كل منهما']},
   {v: '1.29.1', d: '2026-12-30', items: ['النظرة العامة في تحليلات المنافسات تعرض النسب المئوية بجانب الأعداد', 'إصلاح ظهور التلميح مكرراً فوق الأعمدة']},
@@ -3561,8 +3562,10 @@ function apState() {
   const ldocs = upTo.flatMap(apDocs), lread = ldocs.filter(d => read.has(d.id)).length;
   const sched = p ? scheduleOf(p.id) : [];
   const upcoming = sched.filter(e => e.status === 'planned' && e.date >= t0 && rank({stage: e.minStage || 'accepted'}) <= Math.max(r, 1));
-  const fb = (S.data.feedback || []).filter(f => f.uid === S.me.id);
-  const surveys = sched.filter(e => e.status === 'done' && e.date && e.date <= t0 && diffDays(t0, e.date) <= 45 && rank({stage: e.minStage || 'accepted'}) <= Math.max(r, 1) && !fb.some(f => f.eventId === e.id));
+  const fb = (S.data.feedback || []).filter(f => f.uid === S.me.id || (o && f.org === o.name));
+  // التقييم للفعاليات التي حضرتها الجمعية فقط (حسب سجل الحضور المحفوظ في ملفها)
+  const went = new Set(o ? (S.mode === 'demo' ? attLogOf(o, S.data.events) : (o.attLog || [])).filter(x => x.p).map(x => x.id) : []);
+  const surveys = sched.filter(e => e.status === 'done' && went.has(e.id) && e.date && e.date <= t0 && diffDays(t0, e.date) <= 45 && !fb.some(f => f.eventId === e.id));
   const ann = (S.data.announcements || []).filter(a => a.projectId === (p && p.id) && (!a.stage || a.stage === (o && o.stage))).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.createdAt).localeCompare(String(a.createdAt)));
   const stagePart = excluded ? 0 : Math.min(1, Math.max(0, r) / 5);
   const parts = [

@@ -419,6 +419,8 @@ const AN_PER = [[7, '7 أيام'], [30, '30 يوماً'], [90, '90 يوماً'],
 const LOST_WHY = [['price', 'السعر أعلى من الفائز'], ['tech', 'لم نجتز الفحص الفني'], ['docs', 'نقص في المستندات أو التصنيف'], ['late', 'لم نلحق بموعد التقديم'], ['cancel', 'ألغت الجهة المنافسة'], ['other', 'سبب آخر']];
 const WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
+const pctTxt = (a, b) => { if (!b) return '0%'; const v = a * 100 / b; return v > 0 && v < 1 ? '&lt;1%' : (v < 10 && v % 1 ? v.toFixed(1) : Math.round(v)) + '%'; };
+const pcSpan = (a, b) => `<span class="tn-pc"><bdi dir="ltr">${pctTxt(a, b)}</bdi></span>`;
 const avg = l => l.length ? l.reduce((s, v) => s + v, 0) / l.length : 0;
 const med = l => { if (!l.length) return 0; const s = l.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const ksaDay = ms => new Date(ms).toLocaleDateString('en-CA', {timeZone: 'Asia/Riyadh'});
@@ -457,7 +459,7 @@ function dailySeries(list, days, now) {
 function kcard(val, label, extra = '', sk = '', tip = '') { return `<div class="tn-k an"${tip ? ` title="${esc(tip)}"` : ''}><div class="tn-k-top"><b>${val}</b>${extra}</div><span>${label}</span>${sk}</div>`; }
 function cbars(entries, key, opts = {}) { // أشرطة قابلة للنقر: النقر يضيف فلتراً
   const max = Math.max(1, ...entries.map(e => e[1])), s = an();
-  return `<ul class="tn-bars ${opts.cls || ''}${key ? ' click' : ''}">${entries.map(([k, v, sub]) => { const on = key && s[key] === k; return `<li${on ? ' class="on"' : ''}>${key ? `<button type="button" class="tn-bk" data-tn="an-f" data-k="${key}" data-v="${esc(k)}" title="${on ? 'إلغاء الفلتر' : 'تصفية بـ'}: ${esc(k)}">` : ''}<span class="k" title="${esc(k)}">${esc(k)}</span><span class="bar"><i style="width:${(v * 100 / max).toFixed(1)}%"></i></span><span class="v">${opts.fmt ? opts.fmt(v) : n(v)}${sub ? `<small>${sub}</small>` : ''}</span>${key ? '</button>' : ''}</li>`; }).join('')}</ul>`;
+  return `<ul class="tn-bars ${opts.cls || ''}${key ? ' click' : ''}${opts.total ? ' has-p' : ''}">${entries.map(([k, v, sub]) => { const on = key && s[key] === k; return `<li${on ? ' class="on"' : ''}>${key ? `<button type="button" class="tn-bk" data-tn="an-f" data-k="${key}" data-v="${esc(k)}" title="${on ? 'إلغاء الفلتر' : 'تصفية بـ'}: ${esc(k)}">` : ''}<span class="k" title="${esc(k)}">${esc(k)}</span><span class="bar"><i style="width:${(v * 100 / max).toFixed(1)}%"></i></span><span class="v">${opts.fmt ? opts.fmt(v) : n(v)}${sub ? `<small>${sub}</small>` : ''}</span>${opts.total ? pcSpan(v, opts.total) : ''}${key ? '</button>' : ''}</li>`; }).join('')}</ul>`;
 }
 function anToolbar() {
   const s = an(), base = T.all.filter(t => !t._d || t._d > Date.now());
@@ -485,20 +487,22 @@ function anOverview(D) {
   const ag = countBy(L, t => t.a);
   const dl = [['خلال 3 أيام', 0, 'd3'], ['4 – 7 أيام', 0, 'd7'], ['8 – 14 يوماً', 0], ['15 – 30 يوماً', 0], ['أكثر من 30 يوماً', 0]];
   open.forEach(t => { const x = (t._d - now) / DAY; dl[x <= 3 ? 0 : x <= 7 ? 1 : x <= 14 ? 2 : x <= 30 ? 3 : 4][1]++; });
-  const mx = Math.max(1, ...ser.map(x => x[1]));
+  const mx = Math.max(1, ...ser.map(x => x[1])), sTot = ser.reduce((a, x) => a + x[1], 0);
+  const soon7 = open.filter(t => t._d && t._d - now <= 7 * DAY).length;
   return `<div class="tn-kgrid five">
     ${kcard(n(pub.length), per ? `نُشرت خلال ${per / DAY} ${per / DAY === 7 ? 'أيام' : 'يوماً'}` : 'منشورة (كل البيانات)', per ? `<em class="tn-dl">≈ ${n(Math.round(pub.length / (per / DAY)))} يومياً</em>` : '', spark(sv), 'الخط: النشر اليومي خلال الفترة')}
-    ${kcard(n(open.length), 'مفتوحة الآن', '', '')}
-    ${kcard(n(ag.length), 'جهة حكومية تطرح', '', '')}
-    ${kcard(n(Math.round(avg(paid.map(t => +t.c)))), 'متوسط الكراسة المدفوعة (ر.س)', `<em class="tn-dl">${pct(L.length - paid.length, L.length)}% مجانية</em>`)}
-    ${kcard(dur.length ? Math.round(med(dur)) : '—', 'وسيط مدة الطرح (يوم)', '', '', 'عدد الأيام بين النشر وآخر موعد لتقديم العروض')}
+    ${kcard(n(open.length), 'مفتوحة الآن', `<em class="tn-dl warm">${pctTxt(soon7, open.length)} تنتهي خلال 7 أيام</em>`, '')}
+    ${kcard(n(ag.length), 'جهة حكومية تطرح', ag.length ? `<em class="tn-dl">أكبرها ${pctTxt(ag[0][1], L.length)}</em>` : '', '', ag.length ? 'نصيب أكثر جهة طرحاً: ' + ag[0][0] : '')}
+    ${kcard(n(Math.round(avg(paid.map(t => +t.c)))), 'متوسط الكراسة المدفوعة (ر.س)', `<em class="tn-dl">${pctTxt(L.length - paid.length, L.length)} مجانية</em>`)}
+    ${kcard(dur.length ? Math.round(med(dur)) : '—', 'وسيط مدة الطرح (يوم)', dur.length ? `<em class="tn-dl">${pctTxt(dur.filter(x => x < 14).length, dur.length)} أقل من أسبوعين</em>` : '', '', 'عدد الأيام بين النشر وآخر موعد لتقديم العروض')}
   </div>
   <div class="tn-sgrid">
-    <section class="tn-panel wide"><h4>النشر اليومي ${per ? '' : '(آخر 30 يوماً)'}<small class="tn-muted">مرّر على العمود لرؤية العدد</small></h4><div class="tn-spark tall">${ser.map(([d, v]) => `<div data-tip="${fmtD(ksa(d + 'T12:00'))}: ${n(v)}"><i style="height:${(v * 100 / mx).toFixed(0)}%"></i><small>${d.slice(8)}</small></div>`).join('')}</div></section>
-    <section class="tn-panel"><h4>المتبقي على آخر موعد <small class="tn-muted">للمفتوحة الآن</small></h4><ul class="tn-bars warm click">${dl.map(([k, v, q]) => `<li>${q ? `<button type="button" class="tn-bk" data-tn="an-quick" data-id="${q}" title="عرض المنافسات">` : '<span class="tn-bk">'}<span class="k">${k}</span><span class="bar"><i style="width:${(v * 100 / Math.max(1, ...dl.map(x => x[1]))).toFixed(1)}%"></i></span><span class="v">${n(v)}</span>${q ? '</button>' : '</span>'}</li>`).join('')}</ul></section>
-    <section class="tn-panel"><h4>حسب نوع المنافسة</h4>${cbars(countBy(L, t => t.ty), null)}</section>
-    <section class="tn-panel"><h4>حسب المنطقة <small class="tn-muted">اضغط للتصفية</small></h4>${cbars(countBy(D.L.length ? T.all.filter(t => (!t._d || t._d > now) && anPass(t, 'rg') && (!per || now - t._p <= per)) : [], t => t.rg).slice(0, 13), 'rg')}</section>
-    <section class="tn-panel"><h4>أكثر الأنشطة طرحاً <small class="tn-muted">اضغط للتصفية</small></h4>${cbars(countBy(T.all.filter(t => (!t._d || t._d > now) && anPass(t, 'ac') && (!per || now - t._p <= per)), t => t.ac).slice(0, 13), 'ac')}</section>
+    <section class="tn-panel wide"><h4>النشر اليومي ${per ? '' : '(آخر 30 يوماً)'}<small class="tn-muted">مرّر على العمود لرؤية العدد</small></h4><div class="tn-spark tall">${ser.map(([d, v]) => `<div data-tip="${fmtD(ksa(d + 'T12:00'))}: ${n(v)} منافسة (${pctTxt(v, sTot).replace('&lt;', 'أقل من ')} من الفترة)"><i style="height:${(v * 100 / mx).toFixed(0)}%"></i><small>${d.slice(8)}</small></div>`).join('')}</div></section>
+    <section class="tn-panel"><h4>المتبقي على آخر موعد <small class="tn-muted">للمفتوحة الآن</small></h4><ul class="tn-bars warm click has-p">${dl.map(([k, v, q]) => `<li>${q ? `<button type="button" class="tn-bk" data-tn="an-quick" data-id="${q}" title="عرض المنافسات">` : '<span class="tn-bk">'}<span class="k">${k}</span><span class="bar"><i style="width:${(v * 100 / Math.max(1, ...dl.map(x => x[1]))).toFixed(1)}%"></i></span><span class="v">${n(v)}</span>${pcSpan(v, open.length)}${q ? '</button>' : '</span>'}</li>`).join('')}</ul></section>
+    <section class="tn-panel"><h4>حسب نوع المنافسة</h4>${cbars(countBy(L, t => t.ty), null, {total: L.length})}</section>
+    ${(() => { const R = T.all.filter(t => (!t._d || t._d > now) && anPass(t, 'rg') && (!per || now - t._p <= per)), A = T.all.filter(t => (!t._d || t._d > now) && anPass(t, 'ac') && (!per || now - t._p <= per));
+      return `<section class="tn-panel"><h4>حسب المنطقة <small class="tn-muted">النسبة من ${n(R.length)} منافسة · اضغط للتصفية</small></h4>${cbars(countBy(R, t => t.rg).slice(0, 13), 'rg', {total: R.length})}</section>
+    <section class="tn-panel"><h4>أكثر الأنشطة طرحاً <small class="tn-muted">النسبة من ${n(A.length)} منافسة · اضغط للتصفية</small></h4>${cbars(countBy(A, t => t.ac).slice(0, 13), 'ac', {total: A.length})}</section>`; })()}
   </div>`;
 }
 function anMarket(D) {

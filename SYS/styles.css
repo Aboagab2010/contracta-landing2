@@ -1794,3 +1794,5 @@ td .btn.sm{line-height:1.2}
 .pp-sw input:checked+span::after{transform:translateX(-16px)}
 .pp-sw input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}
 .pp-track{min-height:250px}
+
+.pp-files{display:flex;flex-wrap:wrap;gap:6px}

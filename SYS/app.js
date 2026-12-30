@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.28.0';
+const APP_VERSION = '1.28.1';
 const CHANGELOG = [
+  {v: '1.28.1', d: '2026-12-30', items: ['بطاقة «مادة معرفية» تشمل المراجع التي يضيفها مدير البرنامج لكل مرحلة', 'إصلاح خطأ عند حفظ بطاقة بعد معاينتها']},
   {v: '1.28.0', d: '2026-12-30', items: ['نافذة منبثقة لبوابة الجمعيات يديرها مدير المشروع: شرائح تظهر عند الدخول أو بعد ساعة من آخر ظهور، بثماني أنواع من البطاقات (مهمة، مادة معرفية، إعلان فعالية، عدّ تنازلي، تذكير بالتسليمات، رسالة بصورة وزر، فيديو، تهنئة وإنجازات)، مع الاستهداف حسب المرحلة أو الجمعية وفترة العرض والترتيب والمعاينة']},
   {v: '1.27.0', d: '2026-12-30', items: ['بطاقة «الحضور» في بوابة الجمعية تفتح سجل الحضور: الفعاليات التي حضرتها الجمعية والتي تغيبت عنها، ونسبة الحضور مقابل المطلوب، وعدد الفعاليات اللازمة لبلوغه، والفعاليات القادمة']},
   {v: '1.26.3', d: '2026-12-29', items: ['تقويم الجمعية المستفيدة يعرض الورش واللقاءات والاستضافات والقياسات المتاحة لمرحلتها، وبدايات مراحل المشروع']},
@@ -3946,12 +3947,13 @@ function popPanel(p) {
 function imgData(file, maxW = 1100) {
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const sc = Math.min(1, maxW / im.width), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .82)); }; im.onerror = rej; im.src = r.result; }; r.onerror = rej; r.readAsDataURL(file); });
 }
-async function popForm(p, x) {
+async function popForm(p, x, draft) {
   try { await loadKb(); } catch (e) {}
-  const v = Object.assign({kind: 'event', aud: 'all', stages: [], orgIds: [], on: true, btnTo: 'portal'}, x || {});
+  const v = Object.assign({kind: 'event', aud: 'all', stages: [], orgIds: [], on: true, btnTo: 'portal'}, x || {}, draft || {});
   const t0 = todayStr(), orgs = S.data.orgs.filter(o => o.projectId === p.id && o.stage !== 'excluded').sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
   const tk = [...S.data.tasks.filter(t => t.projectId === p.id && t.org && t.status !== 'done').map(t => ['tasks:' + t.id, t.title + ' · ' + t.org]), ...S.data.actions.filter(a => a.projectId === p.id && a.org && a.status !== 'done').map(a => ['actions:' + a.id, a.title + ' · ' + a.org])];
   const seen = new Set(), docs = AP_STAGES.flatMap(st => apDocs(st).filter(d => !seen.has(d.id) && seen.add(d.id)).map(d => [d.id, d.t, st]));
+  const refs = (S.data.stagerefs || []).filter(r => r.projectId === p.id).sort((a, b) => ORDER.indexOf(a.stage) - ORDER.indexOf(b.stage) || String(a.title).localeCompare(String(b.title), 'ar'));
   const evs = scheduleOf(p.id).filter(e => e.status === 'planned' && e.date >= t0);
   const opt = (val, lab, cur) => `<option value="${esc(val)}"${String(cur) === String(val) ? ' selected' : ''}>${esc(lab)}</option>`;
   const chk = (name, val, on, title, sub) => `<label class="tha-it${on ? ' on' : ''}"><input type="checkbox" name="${name}" value="${esc(val)}"${on ? ' checked' : ''}><span class="tha-box" aria-hidden="true">${icon('check', 'sm')}</span><span class="tha-tx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></label>`;
@@ -3962,7 +3964,7 @@ async function popForm(p, x) {
   <div class="pp-fields">
     <label class="wide">العنوان الظاهر للجمعية<input name="title" value="${esc(v.title || '')}" maxlength="90" placeholder="يُملأ تلقائياً إن تركته فارغاً"></label>
     <label class="wide" data-k="task">المهمة<select name="ref_task">${opt('', 'تلقائي: أقرب مهام الجمعية المفتوحة', v.kind === 'task' ? v.ref : '')}${tk.map(o => opt(o[0], o[1], v.kind === 'task' ? v.ref : '')).join('')}</select><small class="muted">المهمة المحددة تظهر للجمعية المسندة إليها فقط.</small></label>
-    <label class="wide" data-k="doc">المادة المعرفية<select name="ref_doc">${docs.length ? docs.map(d => opt(d[0], d[1] + ' · ' + (OST[d[2]] || ''), v.kind === 'doc' ? v.ref : '')).join('') : '<option value="">لا توجد مواد</option>'}</select></label>
+    <label class="wide" data-k="doc">المادة المعرفية<select name="ref_doc">${refs.length ? `<optgroup label="مراجع المشروع التي أضفتموها">${refs.map(r => opt('ref:' + r.id, r.title + ' · ' + (OST[r.stage] || ''), v.kind === 'doc' ? v.ref : '')).join('')}</optgroup>` : ''}${docs.length ? `<optgroup label="مكتبة التعلّم">${docs.map(d => opt(d[0], d[1] + ' · ' + (OST[d[2]] || ''), v.kind === 'doc' ? v.ref : '')).join('')}</optgroup>` : ''}${refs.length || docs.length ? '' : '<option value="">لا توجد مواد</option>'}</select></label>
     <label class="wide" data-k="event countdown">الفعالية<select name="ref_event">${`<option value="" data-k2="countdown">${'موعد أحدده بنفسي (للعدّ التنازلي)'}</option>`}${evs.map(e => opt(e.id, fmtD(e.date) + ' · ' + e.title, ['event', 'countdown'].includes(v.kind) ? v.ref : '')).join('')}</select>${evs.length ? '' : '<small class="muted">لا توجد فعاليات قادمة في جدول المشروع.</small>'}</label>
     <label data-k="countdown" id="pp-atw">موعد العدّ التنازلي<input type="datetime-local" name="at" value="${esc(v.at || '')}"></label>
     <label class="wide" data-k="msg video countdown event task doc subs cele">النص<textarea name="body" rows="3" maxlength="600" placeholder="اختياري">${esc(v.body || '')}</textarea></label>
@@ -4012,7 +4014,7 @@ async function popForm(p, x) {
     return d;
   };
   const check = d => d.kind === 'doc' && !d.ref ? 'اختر المادة المعرفية' : d.kind === 'event' && !d.ref ? 'اختر الفعالية' : d.kind === 'countdown' && !d.ref && !d.at ? 'اختر فعالية أو حدّد موعد العدّ التنازلي' : d.kind === 'video' && !ytId(d.video) ? 'أدخل رابط يوتيوب صحيحاً' : d.kind === 'msg' && !d.title && !d.body && !d.img ? 'اكتب عنواناً أو نصاً أو أضف صورة' : d.kind === 'msg' && d.btnLabel && /^url$/.test(f.btnKind.value) && !/^https?:\/\/\S+\.\S+/i.test(d.btnTo) ? 'أدخل رابطاً صحيحاً يبدأ بـ https://' : d.aud === 'stage' && !d.stages.length ? 'اختر مرحلة واحدة على الأقل' : d.aud === 'orgs' && !d.orgIds.length ? 'اختر جمعية واحدة على الأقل' : d.from && d.to && d.to < d.from ? 'تاريخ النهاية قبل تاريخ البداية' : '';
-  $('#pp-try').addEventListener('click', () => { const d = read(), er = check(d); $('#pp-err').textContent = er; if (er) return; popPreview(p, [{...d, id: '__try'}], () => popForm(p, {...(x || {}), ...d})); });
+  $('#pp-try').addEventListener('click', () => { const d = read(), er = check(d); $('#pp-err').textContent = er; if (er) return; popPreview(p, [{...d, id: '__try'}], () => popForm(p, x, d)); });
   f.addEventListener('submit', e => {
     e.preventDefault(); const d = read(), er = check(d); $('#pp-err').textContent = er; if (er) return;
     closeModal();
@@ -4036,6 +4038,10 @@ function popSlides(cards, ctx) {
       items = items.sort((a, b) => String(a.dueDate || '9').localeCompare(String(b.dueDate || '9'))).slice(0, x.ref ? 1 : 3);
       if (!items.length) continue;
       out.push({k, ic: 'check', html: `${head({title: x.title || (x.ref ? items[0].title : 'مهام مطلوبة منكم')}, x.ref ? 'مهمة مطلوبة منكم' : 'أقرب مهامكم المفتوحة', 'check')}${bodyP(x)}<ul class="pp-tasks">${items.map(t => { const n = t.dueDate ? diffDays(t.dueDate, t0) : null; return `<li><div><b>${esc(t.title)}</b><small>${t.dueDate ? fmtD(t.dueDate) : 'بلا موعد'}${n != null ? ` · <span class="${n < 0 ? 'c-red' : n <= 3 ? 'c-amber' : ''}">${n < 0 ? 'متأخرة ' + -n + ' يوم' : n === 0 ? 'اليوم' : 'بعد ' + n + ' يوم'}</span>` : ''}</small></div><span class="pp-prog"><i style="width:${Math.max(0, Math.min(100, +t.progress || 0))}%"></i></span><em>${Math.round(+t.progress || 0)}%</em></li>`; }).join('')}</ul>`, btn: `<a class="btn pri" href="#ptasks" data-pp-go>${icon('check', 'sm')}فتح المهام المطلوبة</a>`});
+    } else if (k === 'doc' && String(x.ref || '').startsWith('ref:')) {
+      const rf = (S.data.stagerefs || []).find(z => z.id === x.ref.slice(4)); if (!rf) continue;
+      if (!preview && ORDER.indexOf(rf.stage) > Math.max(r, 1)) continue;
+      out.push({k, ic: 'book', html: `${head({title: x.title || rf.title}, 'مرجع من مدير البرنامج · ' + (OST[rf.stage] || ''), 'book')}${x.title ? `<p class="pp-sub">${esc(rf.title)}</p>` : ''}${rf.note ? `<p class="pp-p">${esc(rf.note)}</p>` : ''}${bodyP(x)}<div class="pp-files">${fileChips(rf.files || [])}</div>`});
     } else if (k === 'doc') {
       const d = window.KB && KB.find(z => z.id === x.ref); if (!d) continue;
       const read = !preview && (apProg().read || []).includes(d.id);

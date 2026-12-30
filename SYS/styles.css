@@ -1819,3 +1819,5 @@ td .btn.sm{line-height:1.2}
  .side .brand .bname{align-self:center;justify-content:center;padding-inline-start:10px;border-inline-start:1px solid #ffffff38;min-height:30px}
  .side .brand .bname b{font-size:15px;line-height:1.2}
 }
+/* الجوال: الشريط العلوي بارتفاعه الطبيعي حتى لو كانت الصفحة قصيرة */
+@media(max-width:900px){.layout{grid-template-rows:auto 1fr;align-content:start}}

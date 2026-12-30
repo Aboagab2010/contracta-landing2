@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.29.1';
+const APP_VERSION = '1.29.2';
 const CHANGELOG = [
+  {v: '1.29.2', d: '2026-12-30', items: ['سجل الجمعيات: تصفية وترتيب حسب الحسابات المفعّلة وغير المفعّلة، مع عدد كل منهما']},
   {v: '1.29.1', d: '2026-12-30', items: ['النظرة العامة في تحليلات المنافسات تعرض النسب المئوية بجانب الأعداد', 'إصلاح ظهور التلميح مكرراً فوق الأعمدة']},
   {v: '1.29.0', d: '2026-12-30', items: ['تحليلات المنافسات بتصميم جديد: فلاتر موحّدة (الفترة، المنطقة، النشاط، الجهة، قيمة الكراسة، المطابق لاهتماماتي) ورسوم تفاعلية تصفّي بالنقر', 'قسم السوق: خريطة حرارية للمناطق والأنشطة، وأكبر الجهات، واتجاه النشر الأسبوعي، وأيام النشر، ومدة الطرح', 'قسم المنافسة والترسية: شدة المنافسة حسب النشاط، وأكثر الشركات فوزاً ونسبة فوزها، وتشتت الأسعار وهامش أقل عرضين، وملف لكل جهة', 'قسم أداء فريقنا: قمع المتابعات ونسبة الفوز وأسباب عدم الترسية ومقارنة عروضنا بالفائز', 'تصدير التحليلات تقرير PDF بهوية الجهة وملف Excel، وملخص أسبوعي للسوق في رسائل البريد وتليجرام']},
   {v: '1.28.1', d: '2026-12-30', items: ['بطاقة «مادة معرفية» تشمل المراجع التي يضيفها مدير البرنامج لكل مرحلة', 'إصلاح خطأ عند حفظ بطاقة بعد معاينتها']},
@@ -2302,9 +2303,12 @@ function projOrgs(p, m, can) {
   let list = orgsOf(p.id);
   if (S.ui.ost) list = list.filter(o => o.stage === S.ui.ost);
   if (S.ui.ofield) list = list.filter(o => o.field === S.ui.ofield);
+  const accN = orgsOf(p.id).filter(o => orgAccount(o)).length, allN = orgsOf(p.id).length;
+  if (S.ui.oacc) list = list.filter(o => S.ui.oacc === 'on' ? !!orgAccount(o) : !orgAccount(o));
   const q = norm(S.ui.oq || '');
   if (q) list = list.filter(o => norm(o.name + ' ' + (o.contactName || '') + ' ' + (o.city || '')).includes(q));
-  list = list.slice().sort((a, b) => rank(b) - rank(a) || byName(a, b));
+  const accSort = S.ui.osort === 'acc' ? 1 : S.ui.osort === 'noacc' ? -1 : 0, hasAcc = o => orgAccount(o) ? 1 : 0;
+  list = list.slice().sort((a, b) => accSort * (hasAcc(b) - hasAcc(a)) || rank(b) - rank(a) || byName(a, b));
   const all = orgsOf(p.id), byField = FIELDS.map(f => [f, all.filter(o => o.field === f).length]).filter(([f, n]) => n || PRIORITY_FIELDS.includes(f));
   const flag = (v, l) => v ? `<span class="tag ok">${l}</span>` : '';
   const diff = (a, b) => (+b > 0 && a !== '' && a != null) ? signed(+b - +a) : '—';
@@ -2325,7 +2329,7 @@ function projOrgs(p, m, can) {
   ${assessPanel(p)}
   ${refsPanel(p)}
   <section class="panel" style="margin-top:16px"><h2>${icon('building', 'sm')}سجل الجمعيات (${all.length}) <span class="tools">${work ? `<button class="btn sm pri" data-act="add-org" data-id="${esc(p.id)}">جمعية جديدة</button><button class="btn sm" data-act="import-orgs" data-id="${esc(p.id)}">استيراد من جدول</button><button class="btn sm" data-act="scores" data-id="${esc(p.id)}">إدخال درجات القياس</button><button class="btn sm" data-act="promote" data-id="${esc(p.id)}">اعتماد الانتقال</button>` : ''}${can ? `<button class="btn sm" data-act="bulk-req" data-id="${esc(p.id)}">طلب تسليم من الجمعيات</button>` : ''}<button class="btn sm" data-act="export" data-k="orgs" data-id="${esc(p.id)}">تصدير Excel</button></span></h2>
-  <div class="tools" style="margin-bottom:12px"><input id="flt-oq" data-filter="oq" type="search" placeholder="بحث بالاسم أو الممثل أو المحافظة" value="${esc(S.ui.oq || '')}">${sel('ost', OST, 'كل المراحل')}${sel('ofield', FIELDS.map(f => [f, f]), 'كل المجالات')}</div>
+  <div class="tools" style="margin-bottom:12px"><input id="flt-oq" data-filter="oq" type="search" placeholder="بحث بالاسم أو الممثل أو المحافظة" value="${esc(S.ui.oq || '')}">${sel('ost', OST, 'كل المراحل')}${sel('ofield', FIELDS.map(f => [f, f]), 'كل المجالات')}${sel('oacc', [['on', `حساب مفعّل (${accN})`], ['off', `غير مفعّل (${allN - accN})`]], `كل الحسابات (${allN})`)}${sel('osort', [['acc', 'المفعّلة أولاً'], ['noacc', 'غير المفعّلة أولاً']], 'الترتيب: الافتراضي')}</div>
   ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الجمعية</th><th>المجال</th><th>الممثل والتواصل</th><th>المرحلة</th><th>الحضور</th><th>التحسن المعرفي</th><th>تحسن الجاهزية</th><th>الإنجازات</th>${work ? '<th></th>' : ''}</tr></thead><tbody>
   ${list.map(o => { const a = orgAtt(o); return `<tr><td><a href="#org-${esc(o.id)}"><b>${esc(o.name)}</b></a>${o.city ? `<br><small class="muted">${esc(o.city)}</small>` : ''}</td><td>${esc(o.field || '—')}${PRIORITY_FIELDS.includes(o.field) ? ' <span class="tag gold">أولوية</span>' : ''}</td><td>${esc(o.contactName || '—')}${o.phone ? `<br><small dir="ltr">${esc(o.phone)}</small>` : ''}</td><td>${statusTag(OST, o.stage)}</td><td class="n">${a ? `<span class="${a.pct < ATT_MIN() ? 'c-red' : 'c-green'}">${pct(a.pct)}</span><br><small class="muted">${a.a} من ${a.n}</small>` : '—'}</td><td class="n">${diff(o.knowPre, o.knowPost)}</td><td class="n">${diff(o.readyPre, o.readyPost)}</td><td>${flag(o.foundationDone || rank(o) >= 3, 'التأسيس')}${flag(o.sessionDone, 'الجلسة')}${flag(o.unitDone, 'الوحدة')}${flag(o.offerSubmitted, 'قدّمت عرضاً')}${flag(o.awarded, 'ترسية')}</td>${work ? `<td class="acts">${can && !orgAccount(o) ? `<button class="btn sm" data-act="invite-org" data-id="${esc(o.id)}" title="${o.invitedAt ? 'أُرسلت دعوة في ' + fmtD(localDate(o.invitedAt)) : ''}">${o.invitedAt ? 'إعادة الدعوة' : 'إنشاء حساب'}</button> ` : orgAccount(o) ? '<span class="tag ok" title="للجمعية حساب دخول">حساب مفعّل</span> ' : ''}<button class="btn sm" data-act="edit-org" data-id="${esc(o.id)}">تحديث</button>${can ? ` <button class="btn sm del" data-act="del-org" data-id="${esc(o.id)}">حذف</button>` : ''}</td>` : ''}</tr>`; }).join('')}
   </tbody></table></div>` : empty(all.length ? 'لا توجد جمعيات مطابقة للتصفية' : 'لم تُسجَّل جمعيات بعد. شارك رابط التسجيل، أو أضفها يدوياً، أو الصقها من جدول.')}</section>`;

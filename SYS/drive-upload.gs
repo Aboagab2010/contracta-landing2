@@ -170,5 +170,11 @@ function authorize() {
   SpreadsheetApp.create('اختبار الصلاحية').getId && DriveApp.getFilesByName('اختبار الصلاحية').next().setTrashed(true);
   UrlFetchApp.fetch('https://www.google.com', {muteHttpExceptions: true});
 }
+/* للتحقق من صلاحية إدارة الحسابات: يبحث عن بريد مدير المكتب (قراءة فقط) ويعرض النتيجة في السجل */
+function checkAuthApi() {
+  const r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/projects/' + PROJECT_ID + '/accounts:lookup', {method: 'post', contentType: 'application/json', payload: JSON.stringify({email: ['aboagab2010@gmail.com']}), headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken()}, muteHttpExceptions: true});
+  const j = JSON.parse(r.getContentText() || '{}');
+  Logger.log('الحالة: ' + r.getResponseCode() + (r.getResponseCode() === 200 ? ' · صلاحية إدارة الحسابات تعمل · وُجد الحساب: ' + ((j.users || []).length ? 'نعم' : 'لا') : ' · ' + (j.error && j.error.message)));
+}
 /* للتحقق: يعرض في السجل (Execution log) رابط مجلد التسليمات */
 function info() { Logger.log(root().getUrl()); }

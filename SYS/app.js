@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.29.6';
+const APP_VERSION = '1.30.0';
 const CHANGELOG = [
+  {v: '1.30.0', d: '2026-12-31', items: ['زر «بيانات التسجيل» في سجل الجمعيات: ينشئ للجمعية كلمة مرور مؤقتة خاصة بها وينسخ بيانات الدخول مرتبة (الجمعية، الممثل، البريد، كلمة المرور، رابط الدخول، تنبيه التغيير) مع إرسال عبر واتساب', 'تغيير كلمة المرور من «ملفي» لكل المستخدمين، وتنبيه في بوابة الجمعية لتغيير الكلمة المؤقتة']},
   {v: '1.29.6', d: '2026-12-31', items: ['الجوال: إصلاح تمدد الشريط العلوي في الصفحات قصيرة المحتوى']},
   {v: '1.29.5', d: '2026-12-31', items: ['الجوال: توسيط اسم البوابة مع الشعار في الشريط العلوي']},
   {v: '1.29.4', d: '2026-12-30', items: ['دعوة تقييم الورشة تظهر للجمعيات التي حضرتها فقط حسب سجل الحضور']},
@@ -372,7 +373,10 @@ const Demo = {
   async update(col, id, patch) { const o = S.data[col].find(x => x.id === id); if (o) { this.log(logEntry(col, id, 'update', {...o}, clean(patch))); Object.assign(o, clean(patch)); } this.save(); render(); },
   async remove(col, id) { const o = S.data[col].find(x => x.id === id); this.log(logEntry(col, id, 'delete', o, null)); S.data[col] = S.data[col].filter(x => x.id !== id); this.save(); render(); },
   async idToken() { return null; },
+  async changePassword() { await new Promise(r => setTimeout(r, 200)); },
   async put(col, id, obj) { S.data[col] = (S.data[col] || []).filter(x => x.id !== id); const o = {id, ...clean(obj)}; S.data[col].push(o); this.log(logEntry(col, id, 'create', null, o)); this.save(); render(); },
+  async putQuiet(col, id, obj) { S.data[col] = (S.data[col] || []).filter(x => x.id !== id); S.data[col].push({id, ...clean(obj)}); this.save(); },
+  async getOne(col, id) { return (S.data[col] || []).find(x => x.id === id) || null; },
   async ping(day, on) { const id = S.me.id + '_' + day; let a = S.data.activity.find(x => x.id === id); if (!a) { a = {id, uid: S.me.id, date: day, h: {}}; S.data.activity.push(a); } a.seen = nowISO(); a.on = on; this.save(); },
   async track(day, mins) { const id = S.me.id + '_' + day; let a = S.data.activity.find(x => x.id === id); if (!a) { a = {id, uid: S.me.id, date: day, h: {}}; S.data.activity.push(a); } Object.entries(mins).forEach(([h, m]) => { a.h[h] = (a.h[h] || 0) + m; }); this.save(); },
   async set(col, id, obj) { if (!S.data[col]) return; const o = S.data[col].find(x => x.id === id); if (o) Object.assign(o, obj); else S.data[col].push({id, ...obj}); this.save(); },
@@ -517,6 +521,8 @@ const FB = {
   async set(col, id, obj) { await this.F.setDoc(this.F.doc(this.db, col, id), clean(obj), {merge: true}); },
   async idToken() { return this.auth.currentUser ? this.auth.currentUser.getIdToken() : null; },
   async put(col, id, obj) { const o = clean(obj); await this.F.setDoc(this.F.doc(this.db, col, id), o); this.log(logEntry(col, id, 'create', null, o)); },
+  async putQuiet(col, id, obj) { await this.F.setDoc(this.F.doc(this.db, col, id), clean(obj)); }, // بلا تسجيل في سجل التغييرات (بيانات حساسة)
+  async getOne(col, id) { const d = await this.F.getDoc(this.F.doc(this.db, col, id)); return d.exists() ? {id: d.id, ...d.data()} : null; },
   async ping(day, on) { const F = this.F; await F.setDoc(F.doc(this.db, 'activity', S.me.id + '_' + day), {uid: S.me.id, date: day, name: S.me.name || '', seen: new Date().toISOString(), on}, {merge: true}); },
   async track(day, mins) { const F = this.F, h = {}; Object.entries(mins).forEach(([k, m]) => { h[k] = F.increment(m); }); await F.setDoc(F.doc(this.db, 'activity', S.me.id + '_' + day), {uid: S.me.id, date: day, name: S.me.name || '', h}, {merge: true}); },
   async register(data) { await this.F.setDoc(this.F.doc(this.db, 'registrations', uid()), clean(data)); },
@@ -549,6 +555,8 @@ const FB = {
   async signup(name, email, pw) { this.pendingName = name; const c = await this.A.createUserWithEmailAndPassword(this.auth, email, pw); try { await this.A.updateProfile(c.user, {displayName: name}); } catch (e) {} },
   google() { return this.A.signInWithPopup(this.auth, new this.A.GoogleAuthProvider()); },
   reset(email) { return this.A.sendPasswordResetEmail(this.auth, email); },
+  hasPassword() { const u = this.auth.currentUser; return !!(u && u.providerData.some(p => p.providerId === 'password')); },
+  async changePassword(cur, next) { const u = this.auth.currentUser; const cr = this.A.EmailAuthProvider.credential(u.email, cur); await this.A.reauthenticateWithCredential(u, cr); await this.A.updatePassword(u, next); },
   async logout() { await this.A.signOut(this.auth); try { this.stop(); await this.F.terminate(this.db); await this.F.clearIndexedDbPersistence(this.db); } catch (e) { console.warn('cache-clear', e); } location.reload(); }
 };
 const B = () => S.mode === 'firebase' ? FB : Demo;
@@ -651,9 +659,9 @@ function latinize(root) {
 const LAT_Q = 'input[type="number"],input[type="date"]:not(.date-pk)';
 new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches?.(LAT_Q) || n.querySelector?.(LAT_Q))) latinize(n.parentNode || n); })
   .observe(document.documentElement, {childList: true, subtree: true});
-function formModal({title, fields, values = {}, submit = 'حفظ'}) {
+function formModal({title, fields, values = {}, submit = 'حفظ', after = ''}) {
   return new Promise(res => {
-    openModal(`<form id="mf" novalidate><h3>${esc(title)}</h3><div class="fgrid">${fields.map(f => fieldHtml(f, values[f.k])).join('')}</div><p class="err" id="mf-err"></p><div class="mact"><button class="btn pri" type="submit">${esc(submit)}</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`, () => res(null));
+    openModal(`<form id="mf" novalidate><h3>${esc(title)}</h3><div class="fgrid">${fields.map(f => fieldHtml(f, values[f.k])).join('')}</div>${after}<p class="err" id="mf-err"></p><div class="mact"><button class="btn pri" type="submit">${esc(submit)}</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`, () => res(null));
     fields.filter(f => f.type === 'files').forEach(f => bindFilesField($('#f_' + f.k), f, values[f.k]));
     $('#mf').onsubmit = e => {
       e.preventDefault();
@@ -2335,7 +2343,7 @@ function projOrgs(p, m, can) {
   <section class="panel" style="margin-top:16px"><h2>${icon('building', 'sm')}سجل الجمعيات (${all.length}) <span class="tools">${work ? `<button class="btn sm pri" data-act="add-org" data-id="${esc(p.id)}">جمعية جديدة</button><button class="btn sm" data-act="import-orgs" data-id="${esc(p.id)}">استيراد من جدول</button><button class="btn sm" data-act="scores" data-id="${esc(p.id)}">إدخال درجات القياس</button><button class="btn sm" data-act="promote" data-id="${esc(p.id)}">اعتماد الانتقال</button>` : ''}${can ? `<button class="btn sm" data-act="bulk-req" data-id="${esc(p.id)}">طلب تسليم من الجمعيات</button>` : ''}<button class="btn sm" data-act="export" data-k="orgs" data-id="${esc(p.id)}">تصدير Excel</button></span></h2>
   <div class="tools" style="margin-bottom:12px"><input id="flt-oq" data-filter="oq" type="search" placeholder="بحث بالاسم أو الممثل أو المحافظة" value="${esc(S.ui.oq || '')}">${sel('ost', OST, 'كل المراحل')}${sel('ofield', FIELDS.map(f => [f, f]), 'كل المجالات')}${sel('oacc', [['on', `حساب مفعّل (${accN})`], ['off', `غير مفعّل (${allN - accN})`]], `كل الحسابات (${allN})`)}${sel('osort', [['acc', 'المفعّلة أولاً'], ['noacc', 'غير المفعّلة أولاً']], 'الترتيب: الافتراضي')}</div>
   ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>الجمعية</th><th>المجال</th><th>الممثل والتواصل</th><th>المرحلة</th><th>الحضور</th><th>التحسن المعرفي</th><th>تحسن الجاهزية</th><th>الإنجازات</th>${work ? '<th></th>' : ''}</tr></thead><tbody>
-  ${list.map(o => { const a = orgAtt(o); return `<tr><td><a href="#org-${esc(o.id)}"><b>${esc(o.name)}</b></a>${o.city ? `<br><small class="muted">${esc(o.city)}</small>` : ''}</td><td>${esc(o.field || '—')}${PRIORITY_FIELDS.includes(o.field) ? ' <span class="tag gold">أولوية</span>' : ''}</td><td>${esc(o.contactName || '—')}${o.phone ? `<br><small dir="ltr">${esc(o.phone)}</small>` : ''}</td><td>${statusTag(OST, o.stage)}</td><td class="n">${a ? `<span class="${a.pct < ATT_MIN() ? 'c-red' : 'c-green'}">${pct(a.pct)}</span><br><small class="muted">${a.a} من ${a.n}</small>` : '—'}</td><td class="n">${diff(o.knowPre, o.knowPost)}</td><td class="n">${diff(o.readyPre, o.readyPost)}</td><td>${flag(o.foundationDone || rank(o) >= 3, 'التأسيس')}${flag(o.sessionDone, 'الجلسة')}${flag(o.unitDone, 'الوحدة')}${flag(o.offerSubmitted, 'قدّمت عرضاً')}${flag(o.awarded, 'ترسية')}</td>${work ? `<td class="acts">${can && !orgAccount(o) ? `<button class="btn sm" data-act="invite-org" data-id="${esc(o.id)}" title="${o.invitedAt ? 'أُرسلت دعوة في ' + fmtD(localDate(o.invitedAt)) : ''}">${o.invitedAt ? 'إعادة الدعوة' : 'إنشاء حساب'}</button> ` : orgAccount(o) ? '<span class="tag ok" title="للجمعية حساب دخول">حساب مفعّل</span> ' : ''}<button class="btn sm" data-act="edit-org" data-id="${esc(o.id)}">تحديث</button>${can ? ` <button class="btn sm del" data-act="del-org" data-id="${esc(o.id)}">حذف</button>` : ''}</td>` : ''}</tr>`; }).join('')}
+  ${list.map(o => { const a = orgAtt(o); return `<tr><td><a href="#org-${esc(o.id)}"><b>${esc(o.name)}</b></a>${o.city ? `<br><small class="muted">${esc(o.city)}</small>` : ''}</td><td>${esc(o.field || '—')}${PRIORITY_FIELDS.includes(o.field) ? ' <span class="tag gold">أولوية</span>' : ''}</td><td>${esc(o.contactName || '—')}${o.phone ? `<br><small dir="ltr">${esc(o.phone)}</small>` : ''}</td><td>${statusTag(OST, o.stage)}</td><td class="n">${a ? `<span class="${a.pct < ATT_MIN() ? 'c-red' : 'c-green'}">${pct(a.pct)}</span><br><small class="muted">${a.a} من ${a.n}</small>` : '—'}</td><td class="n">${diff(o.knowPre, o.knowPost)}</td><td class="n">${diff(o.readyPre, o.readyPost)}</td><td>${flag(o.foundationDone || rank(o) >= 3, 'التأسيس')}${flag(o.sessionDone, 'الجلسة')}${flag(o.unitDone, 'الوحدة')}${flag(o.offerSubmitted, 'قدّمت عرضاً')}${flag(o.awarded, 'ترسية')}</td>${work ? `<td class="acts">${can && !orgAccount(o) ? `<button class="btn sm" data-act="invite-org" data-id="${esc(o.id)}" title="${o.invitedAt ? 'أُرسلت دعوة في ' + fmtD(localDate(o.invitedAt)) : ''}">${o.invitedAt ? 'إعادة الدعوة' : 'إنشاء حساب'}</button> ` : orgAccount(o) ? '<span class="tag ok" title="للجمعية حساب دخول">حساب مفعّل</span> ' : ''}<button class="btn sm" data-act="edit-org" data-id="${esc(o.id)}">تحديث</button> <button class="btn sm" data-act="org-creds" data-id="${esc(o.id)}" title="نسخ بيانات الدخول لإرسالها للجمعية">${icon('copy', 'sm')}بيانات التسجيل</button>${can ? ` <button class="btn sm del" data-act="del-org" data-id="${esc(o.id)}">حذف</button>` : ''}</td>` : ''}</tr>`; }).join('')}
   </tbody></table></div>` : empty(all.length ? 'لا توجد جمعيات مطابقة للتصفية' : 'لم تُسجَّل جمعيات بعد. شارك رابط التسجيل، أو أضفها يدوياً، أو الصقها من جدول.')}</section>`;
 }
 function projEvents(p, m, can) {
@@ -3014,6 +3022,73 @@ async function inviteOrg(orgId, auto) {
   <div class="mact"><button class="btn pri" data-close>تم</button></div>`);
 }
 const orgAccount = o => S.data.users.find(u => u.orgRef === o.id) || null;
+/* ---------- بيانات تسجيل الجمعيات: كلمة مرور مؤقتة مختلفة لكل جمعية ---------- */
+const genTmpPw = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(8)); const s = Array.from(r, b => A[b % A.length]).join(''); return s.slice(0, 4) + '-' + s.slice(4); };
+function credText(o, p, c) {
+  return [`بيانات الدخول إلى منصة إدارة المشاريع`, `المشروع: ${p.name}`, '', `الجمعية: ${o.name}`, `ممثل التواصل: ${o.contactName || '—'}`, `رابط الدخول: ${apLink(p.id)}`, `البريد الإلكتروني: ${c.email}`, `كلمة المرور المؤقتة: ${c.pw}`, '', `⚠️ مهم: بعد أول دخول غيّروا كلمة المرور من «ملفي» ← «تغيير كلمة المرور»، ولا تشاركوها مع أحد.`].join('\n');
+}
+async function setTmpPw(o, p) {
+  const email = String(o.email || '').trim().toLowerCase();
+  await B().putQuiet('invites', email, {role: 'assoc', org: o.name.trim(), orgRef: o.id, projectId: p.id, name: o.contactName || o.name, phone: o.phone || '', email, createdAt: nowISO(), createdBy: S.me.id});
+  let pw, created;
+  if (S.mode === 'demo') { pw = genTmpPw(); created = await B().createAccount(email, {role: 'assoc', org: o.name.trim(), orgRef: o.id, projectId: p.id, name: o.contactName || o.name, phone: o.phone || ''}); }
+  else {
+    if (!CFG.driveHook) throw new Error('خدمة الحسابات غير مفعّلة');
+    const idToken = await B().idToken(), r = await fetch(CFG.driveHook, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action: 'setpw', idToken, orgId: o.id})});
+    const j = await r.json().catch(() => ({ok: false, error: 'تعذّر الاتصال بخدمة الحسابات'}));
+    if (!j.ok) throw new Error(j.error || 'تعذّر ضبط كلمة المرور');
+    pw = j.pw; created = j.created;
+  }
+  const c = {projectId: p.id, orgId: o.id, email, pw, setAt: nowISO(), setBy: S.me.id, byName: S.me.name || ''};
+  await B().putQuiet('creds', o.id, c);
+  await B().update('orgs', o.id, {accountEmail: email, invitedAt: o.invitedAt || nowISO(), credsAt: c.setAt, updatedAt: nowISO(), updatedBy: S.me.id});
+  return {...c, id: o.id, created};
+}
+async function orgCreds(oid) {
+  const o = findIn('orgs', oid), p = o && proj(o.projectId); if (!p || !canManage(p)) return;
+  const email = String(o.email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('أضف بريداً صحيحاً للجمعية أولاً من «تحديث»', 'err'); return; }
+  const acc = orgAccount(o); let c = null; try { c = await B().getOne('creds', o.id); } catch (e) { console.warn('creds', e); }
+  const stale = c && (c.email !== email || (acc && acc.pwChangedAt && acc.pwChangedAt > c.setAt));
+  if (!c || stale) {
+    const msg = acc ? (acc.pwChangedAt ? `ممثل «${o.name}» غيّر كلمة المرور بنفسه${c ? ' بعد آخر كلمة مؤقتة' : ''}. إنشاء كلمة مرور مؤقتة جديدة سيوقف كلمته الحالية فوراً. هل تريد المتابعة؟ (مثلاً إن نسيها)` : `للجمعية «${o.name}» حساب مفعّل. إنشاء كلمة مرور مؤقتة جديدة سيوقف كلمة المرور الحالية. هل تريد المتابعة؟`)
+      : `إنشاء بيانات دخول لـ«${o.name}» بالبريد ${email} وكلمة مرور مؤقتة خاصة بها؟${o.invitedAt ? ' (أي رابط دعوة سابق يبقى صالحاً حتى تنتهي صلاحيته)' : ''}`;
+    if (!await confirmBox(msg, 'إنشاء كلمة مرور مؤقتة')) return;
+    let res; const ok = await run(async () => { res = await setTmpPw(o, p); }); if (!ok || !res) return;
+    c = res;
+  }
+  const txt = credText(o, p, c);
+  let copied = false; try { await navigator.clipboard.writeText(txt); copied = true; } catch (e) {}
+  openModal(`<h3>${icon('user', 'sm')}بيانات التسجيل: ${esc(o.name)}</h3>
+  <p class="muted">${copied ? `${icon('check', 'sm')}نُسخت البيانات. ألصقها في رسالة واتساب أو بريد لممثل الجمعية.` : 'انسخ البيانات التالية وأرسلها لممثل الجمعية.'}</p>
+  <textarea id="cr-txt" class="cr-txt" rows="10" readonly dir="rtl">${esc(txt)}</textarea>
+  <p class="muted cr-meta">كلمة المرور خاصة بهذه الجمعية، أُنشئت ${fmtD(localDate(c.setAt))}${c.byName ? ' بواسطة ' + esc(c.byName) : ''}. ${acc && acc.pwChangedAt && acc.pwChangedAt > c.setAt ? '' : 'تبقى صالحة حتى يغيّرها ممثل الجمعية.'}</p>
+  <div class="mact"><button class="btn pri" type="button" id="cr-copy">${icon('copy', 'sm')}نسخ البيانات</button>${o.phone ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(String(o.phone).replace(/\D/g, '').replace(/^0/, '966'))}?text=${encodeURIComponent(txt)}">واتساب</a>` : ''}<button class="btn ghost" type="button" id="cr-new">كلمة مؤقتة جديدة</button><button class="btn" data-close>إغلاق</button></div>`);
+  $('#cr-copy').onclick = async () => { try { await navigator.clipboard.writeText(txt); } catch (e) { $('#cr-txt').select(); document.execCommand('copy'); } toast('نُسخت بيانات التسجيل'); };
+  $('#cr-new').onclick = async () => { if (!await confirmBox(`إنشاء كلمة مرور مؤقتة جديدة لـ«${o.name}»؟ تتوقف الكلمة السابقة فوراً.`, 'إنشاء')) return; let res; const ok = await run(async () => { res = await setTmpPw(o, p); }); if (ok && res) { closeModal(); setTimeout(() => orgCreds(o.id), 60); } };
+}
+/* تغيير كلمة المرور من «ملفي» */
+async function myPwModal() {
+  const hasPw = S.mode === 'demo' || B().hasPassword?.();
+  if (!hasPw) { openModal(`<h3>${icon('lock', 'sm')}كلمة المرور</h3><p>تدخل إلى المنصة بحساب Google، فلا توجد كلمة مرور خاصة بالمنصة. تُدار كلمة المرور من حساب Google نفسه.</p><div class="mact"><button class="btn" data-close>إغلاق</button></div>`); return; }
+  openModal(`<form id="pwf" novalidate><h3>${icon('lock', 'sm')}تغيير كلمة المرور</h3>
+  <div class="fgrid"><label class="wide">كلمة المرور الحالية<input type="password" id="pw0" autocomplete="current-password" required></label>
+  <label class="wide">كلمة المرور الجديدة<input type="password" id="pw1" autocomplete="new-password" minlength="8" required><small class="muted">8 أحرف على الأقل، ويفضّل أن تجمع حروفاً وأرقاماً.</small></label>
+  <label class="wide">تأكيد كلمة المرور الجديدة<input type="password" id="pw2" autocomplete="new-password" required></label>
+  <label class="pw-show"><input type="checkbox" id="pwv"> إظهار كلمات المرور</label></div>
+  <p class="err" id="pw-err"></p><div class="mact"><button class="btn pri" type="submit">حفظ كلمة المرور</button><button class="btn" type="button" id="pw-forgot">نسيت كلمة المرور الحالية</button><button class="btn" type="button" data-close>إلغاء</button></div></form>`);
+  $('#pwv').onchange = e => ['#pw0', '#pw1', '#pw2'].forEach(s => { $(s).type = e.target.checked ? 'text' : 'password'; });
+  $('#pw-forgot').onclick = () => run(() => B().reset(S.me.email), 'أُرسل رابط تعيين كلمة المرور إلى بريدك');
+  $('#pwf').onsubmit = async e => {
+    e.preventDefault(); const a = $('#pw0').value, b = $('#pw1').value, c = $('#pw2').value, er = $('#pw-err');
+    er.textContent = !a ? 'أدخل كلمة المرور الحالية' : b.length < 8 ? 'كلمة المرور الجديدة قصيرة: 8 أحرف على الأقل' : b !== c ? 'كلمتا المرور الجديدتان غير متطابقتين' : b === a ? 'اختر كلمة مرور مختلفة عن الحالية' : /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(b) ? 'اختر كلمة مرور خاصة بك، لا الكلمة المؤقتة' : '';
+    if (er.textContent) return;
+    const btn = e.submitter; if (btn) btn.disabled = true;
+    try { await B().changePassword(a, b); await B().update('users', S.me.id, {pwChangedAt: nowISO(), updatedAt: nowISO()}); closeModal(); toast('غُيّرت كلمة المرور بنجاح'); }
+    catch (x) { er.textContent = /wrong-password|invalid-credential|invalid-login/.test(x.code || '') ? 'كلمة المرور الحالية غير صحيحة' : /too-many-requests/.test(x.code || '') ? 'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة' : /weak-password/.test(x.code || '') ? 'كلمة المرور ضعيفة، اختر أقوى' : (x.message || 'تعذّر تغيير كلمة المرور'); if (btn) btn.disabled = false; }
+  };
+}
+const pwTempBanner = () => isAssoc() && !S.me.pwChangedAt && (S.mode === 'demo' || B().hasPassword?.()) && !sessionStorage.getItem('pmo-pwb') ? `<div class="pw-banner" role="status">${icon('lock', 'sm')}<span>لحماية حساب جمعيتكم، غيّروا كلمة المرور المؤقتة إلى كلمة خاصة بكم.</span><button class="btn sm pri" data-act="my-pw">تغيير كلمة المرور</button><button class="btn sm ghost" data-act="pwb-x" aria-label="إخفاء">لاحقاً</button></div>` : '';
 
 function publicData(p) {
   return {title: p.name, open: !!p.regOpen, theme: p.theme || null, phases: (p.phases || []).map(ph => ({name: ph.name, start: ph.start, end: ph.end})),
@@ -3704,6 +3779,7 @@ function apHome() {
   setTimeout(() => apCelebrate(bd), 900);
   let i = 0; const R = () => ` style="--i:${Math.min(i++, 8)}"`;
   return `<div class="ap">
+  ${pwTempBanner()}
   ${apTicker(s, nx, got.length, bd.length)}
   <section class="ap-hero ap-rise"${R()}><div class="ap-orbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="ap-hero-t"><small>${hr < 12 ? 'صباح الخير' : 'مساء الخير'}، ${esc(S.me.name || '')}</small><h1>${esc(s.o.name)}</h1>
     <p>${esc((s.p || {}).name || '')}</p><div class="ap-chips"><span class="ap-chip st">${esc(OST[cur] || '')}</span>${s.o.city ? `<span class="ap-chip">${esc(s.o.city)}</span>` : ''}${s.o.field ? `<span class="ap-chip">${esc(s.o.field)}</span>` : ''}<span class="ap-chip">${icon('medal', 'sm')}${got.length} شارة</span></div></div>
@@ -4912,9 +4988,12 @@ const ACT = {
   navtog: () => { S.ui.navOpen = !S.ui.navOpen; render(); if (S.ui.navOpen) { const a = $('#sidenav a'); if (a) a.focus(); } },
   skip: () => { const m = $('#main'); if (m) m.focus(); },
   'my-profile': async () => {
-    const v = await formModal({title: 'ملفي', values: {...S.me, roleTxt: ROLES[role()] || ''}, fields: [{k: 'name', label: 'الاسم', req: true}, {k: 'position', label: 'المنصب الحالي', hint: 'مثال: مدير مشروع أول، أخصائي جودة'}, {k: 'email', label: 'البريد الإلكتروني', type: 'ro', hint: 'بريد تسجيل الدخول، ولا يمكن تغييره من هنا'}, {k: 'phone', label: 'الجوال (يُستخدم في تذكيرات واتساب)', type: 'tel'}, {k: 'roleTxt', label: 'الصلاحية في المنصة', type: 'ro'}]});
+    const v = await formModal({title: 'ملفي', values: {...S.me, roleTxt: ROLES[role()] || ''}, after: `<div class="pf-pw">${icon('lock', 'sm')}<div><b>كلمة المرور</b><small class="muted">${S.mode === 'demo' || B().hasPassword?.() ? (S.me.pwChangedAt ? 'آخر تغيير ' + fmtD(localDate(S.me.pwChangedAt)) : 'لم تُغيَّر من داخل المنصة بعد') : 'تدخل بحساب Google'}</small></div><button type="button" class="btn sm" data-act="my-pw">تغيير كلمة المرور</button></div>`, fields: [{k: 'name', label: 'الاسم', req: true}, {k: 'position', label: 'المنصب الحالي', hint: 'مثال: مدير مشروع أول، أخصائي جودة'}, {k: 'email', label: 'البريد الإلكتروني', type: 'ro', hint: 'بريد تسجيل الدخول، ولا يمكن تغييره من هنا'}, {k: 'phone', label: 'الجوال (يُستخدم في تذكيرات واتساب)', type: 'tel'}, {k: 'roleTxt', label: 'الصلاحية في المنصة', type: 'ro'}]});
     if (v) run(() => B().update('users', S.me.id, {...v, updatedAt: nowISO()}), 'حُفظ ملفك');
   },
+  'my-pw': () => { closeModal(true); setTimeout(myPwModal, 40); },
+  'pwb-x': () => { try { sessionStorage.setItem('pmo-pwb', '1'); } catch (e) {} render(); },
+  'org-creds': d => orgCreds(d.id),
   drill: d => drillDash(d.k),
   'drill-ind': d => { const i = findIn('indicators', d.id); if (i) drillInd(i); },
   'export-last': () => { const l = S.ui.lastList; if (l) exportXlsx(l.name, l.headers, l.rows); },

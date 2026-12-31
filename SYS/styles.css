@@ -1821,3 +1821,12 @@ td .btn.sm{line-height:1.2}
 }
 /* الجوال: الشريط العلوي بارتفاعه الطبيعي حتى لو كانت الصفحة قصيرة */
 @media(max-width:900px){.layout{grid-template-rows:auto 1fr;align-content:start}}
+
+/* بيانات التسجيل وكلمة المرور */
+.cr-txt{width:100%;font:inherit;font-size:14px;line-height:1.8;padding:12px;border-radius:12px;background:var(--soft);border:1px solid var(--line);resize:vertical}
+.cr-meta{font-size:12.5px;margin:8px 0 0}
+.pf-pw{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.pf-pw>div{flex:1;display:grid}.pf-pw small{font-size:12px}
+.pw-show{display:flex!important;align-items:center;gap:6px;font-weight:400;font-size:13px}.pw-show input{width:auto;min-height:0}
+.pw-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-bottom:12px;border-radius:14px;background:#fff7e6;border:1px solid #f1d9a6;color:#7a4b00;font-size:14px}
+.pw-banner span{flex:1;min-width:200px}

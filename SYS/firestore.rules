@@ -55,7 +55,7 @@ service cloud.firestore {
       allow read: if (isActive() && role() != 'assoc') || (signedIn() && request.auth.uid == uid) || managesMyProject(uid);
       allow create: if signedIn() && request.auth.uid == uid
         && (request.resource.data.role == 'pending' || (request.resource.data.role == 'pmo' && isAdminEmail()) || inviteMatches(request.resource.data));
-      allow update: if isPMO() || (signedIn() && request.auth.uid == uid && changedOnly(['name', 'phone', 'position', 'kbFav', 'updatedAt']))
+      allow update: if isPMO() || (signedIn() && request.auth.uid == uid && changedOnly(['name', 'phone', 'position', 'kbFav', 'pwChangedAt', 'updatedAt']))
         || (signedIn() && request.auth.uid == uid && resource.data.role == 'pending' && inviteMatches(request.resource.data)
             && changedOnly(['role', 'org', 'orgRef', 'projectId', 'updatedAt']));
       allow delete: if isPMO();
@@ -274,6 +274,13 @@ service cloud.firestore {
     // الجمعية المستفيدة تقرأ سجل جمعيتها فقط
     match /orgs/{oid} {
       allow read: if role() == 'assoc' && profile().orgRef == oid;
+    }
+
+    // بيانات الدخول المؤقتة للجمعيات: يراها ويكتبها مدير المشروع ومدير المكتب فقط
+    match /creds/{oid} {
+      allow read: if isStaff() && (resource == null || canManage(resource.data.projectId));
+      allow create, update: if canManage(request.resource.data.projectId) && request.resource.data.orgId == oid;
+      allow delete: if isPMO();
     }
 
     match /invites/{email} {

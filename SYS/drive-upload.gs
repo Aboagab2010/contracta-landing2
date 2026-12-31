@@ -19,6 +19,11 @@
  *       Execute as: Me      Who has access: Anyone
  *     ثم Deploy وانسخ رابط Web app (ينتهي بـ /exec) وأرسله لتضعه في config.js في driveHook.
  *  4) عند تعديل الكود لاحقاً: Deploy ← Manage deployments ← تعديل ← Version: New version (يبقى الرابط نفسه).
+ *
+ * كلمات المرور المؤقتة للجمعيات (action: 'setpw'):
+ *  - يطلبها مدير المكتب أو مدير المشروع لجمعية في مشروعه؛ الجمعية والبريد يُقرآن من قاعدة البيانات بصلاحياته لا من الطلب.
+ *  - يُنشأ الحساب إن لم يوجد، أو تُضبط كلمة مروره إن وُجد، ويُرفض إن كان البريد لحساب ليس لهذه الجمعية (موظف أو جمعية أخرى).
+ *  - يحتاج صلاحية cloud-platform في appsscript.json (لإدارة حسابات Firebase)، ثم تشغيل authorize مرة والموافقة، ثم نشر نسخة جديدة.
  */
 const PROJECT_ID = 'pmo-db15c';
 const ROOT_NAME = 'تسليمات المنصة';
@@ -40,6 +45,7 @@ function doPost(e) {
     const role = val(me, 'role');
     if (ACTIVE.indexOf(role) < 0) return out({ok: false, error: 'الحساب غير مفعّل'});
 
+    if (b.action === 'setpw') return out(setPw(b, tok, uid, role));
     const isOrgUser = role === 'assoc' || role === 'partner';
     const pid = role === 'assoc' ? val(me, 'projectId') : String(b.projectId || '');
     if (!/^[A-Za-z0-9_-]{4,64}$/.test(pid)) return out({ok: false, error: 'المشروع غير محدد'});
@@ -105,6 +111,44 @@ function logRow(projFolder, row) {
   ss.getSheets()[0].appendRow(row);
 }
 
+/* ---------- كلمة مرور مؤقتة لحساب جمعية ---------- */
+function setPw(b, tok, uid, role) {
+  if (role !== 'pmo' && role !== 'pm') return {ok: false, error: 'هذه العملية لمدير المشروع أو مدير المكتب فقط'};
+  const oid = String(b.orgId || '');
+  if (!/^[A-Za-z0-9_-]{4,64}$/.test(oid)) return {ok: false, error: 'الجمعية غير محددة'};
+  const o = getDoc('orgs/' + oid, tok); if (!o) return {ok: false, error: 'لا تملك صلاحية على هذه الجمعية'};
+  const pid = val(o, 'projectId'), p = pid && getDoc('projects/' + pid, tok);
+  if (!p) return {ok: false, error: 'لا تملك صلاحية على مشروع هذه الجمعية'};
+  if (role === 'pm' && val(p, 'managerId') !== uid) return {ok: false, error: 'لست مدير هذا المشروع'};
+  const email = String(val(o, 'email')).trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return {ok: false, error: 'بريد الجمعية غير صحيح'};
+  const at = ScriptApp.getOAuthToken(), API = 'https://identitytoolkit.googleapis.com/v1/projects/' + PROJECT_ID;
+  const call = (path, body) => { const r = UrlFetchApp.fetch(API + path, {method: 'post', contentType: 'application/json', payload: JSON.stringify(body), headers: {Authorization: 'Bearer ' + at}, muteHttpExceptions: true}); let j = {}; try { j = JSON.parse(r.getContentText() || '{}'); } catch (e) {} return {code: r.getResponseCode(), j: j}; };
+  const lk = call('/accounts:lookup', {email: [email]});
+  if (lk.code !== 200) { console.error('lookup', lk.code, JSON.stringify(lk.j)); return {ok: false, error: 'تعذّر الوصول إلى حسابات المنصة (' + lk.code + ')'}; }
+  const pw = tmpPw(), u = (lk.j.users || [])[0];
+  let created = false;
+  if (u) {
+    const r = UrlFetchApp.fetch(FS + 'users/' + u.localId, {headers: {Authorization: 'Bearer ' + at}, muteHttpExceptions: true});
+    if (r.getResponseCode() === 200) {
+      const ud = JSON.parse(r.getContentText()), ur = val(ud, 'role'), uo = val(ud, 'orgRef');
+      if (['assoc', 'pending', 'disabled'].indexOf(ur) < 0 || (ur === 'assoc' && uo && uo !== oid)) return {ok: false, error: 'هذا البريد مرتبط بحساب ليس لهذه الجمعية، فلا يمكن تغيير كلمة مروره من هنا'};
+    }
+    const up = call('/accounts:update', {localId: u.localId, password: pw, disableUser: false});
+    if (up.code !== 200) { console.error('update', up.code, JSON.stringify(up.j)); return {ok: false, error: 'تعذّر ضبط كلمة المرور (' + up.code + ')'}; }
+  } else {
+    const cr = call('/accounts', {email: email, password: pw});
+    if (cr.code !== 200) { console.error('create', cr.code, JSON.stringify(cr.j)); return {ok: false, error: 'تعذّر إنشاء الحساب (' + cr.code + ')'}; }
+    created = true;
+  }
+  console.log('setpw', email, 'by', uid, created ? 'created' : 'updated');
+  return {ok: true, pw: pw, created: created, email: email};
+}
+function tmpPw() {
+  const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Date.now() + Math.random());
+  let s = ''; for (let i = 0; i < 8; i++) s += A[(d[i] + 256) % A.length];
+  return s.slice(0, 4) + '-' + s.slice(4);
+}
 function clean(s) { return String(s || '').replace(/[\\/:*?"<>|#\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120); }
 function jwtClaims(t) {
   const p = t.split('.')[1]; if (!p) return null;
@@ -122,6 +166,7 @@ function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setM
 /* تشغيل مرة واحدة من المحرر لمنح الصلاحيات وإنشاء مجلد الجذر */
 function authorize() {
   root();
+  UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/projects/' + PROJECT_ID + '/accounts:lookup', {method: 'post', contentType: 'application/json', payload: JSON.stringify({email: ['nobody@example.com']}), headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken()}, muteHttpExceptions: true});
   SpreadsheetApp.create('اختبار الصلاحية').getId && DriveApp.getFilesByName('اختبار الصلاحية').next().setTrashed(true);
   UrlFetchApp.fetch('https://www.google.com', {muteHttpExceptions: true});
 }

@@ -123,7 +123,7 @@ function setPw(b, tok, uid, role) {
   const email = String(val(o, 'email')).trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return {ok: false, error: 'بريد الجمعية غير صحيح'};
   const at = ScriptApp.getOAuthToken(), API = 'https://identitytoolkit.googleapis.com/v1/projects/' + PROJECT_ID;
-  const call = (path, body) => { const r = UrlFetchApp.fetch(API + path, {method: 'post', contentType: 'application/json', payload: JSON.stringify(body), headers: {Authorization: 'Bearer ' + at}, muteHttpExceptions: true}); let j = {}; try { j = JSON.parse(r.getContentText() || '{}'); } catch (e) {} return {code: r.getResponseCode(), j: j}; };
+  const call = (path, body) => { const r = UrlFetchApp.fetch(API + path, {method: 'post', contentType: 'application/json', payload: JSON.stringify(body), headers: {Authorization: 'Bearer ' + at, 'X-Goog-User-Project': PROJECT_ID}, muteHttpExceptions: true}); let j = {}; try { j = JSON.parse(r.getContentText() || '{}'); } catch (e) {} return {code: r.getResponseCode(), j: j}; };
   const lk = call('/accounts:lookup', {email: [email]});
   if (lk.code !== 200) { console.error('lookup', lk.code, JSON.stringify(lk.j)); return {ok: false, error: 'تعذّر الوصول إلى حسابات المنصة (' + lk.code + ')'}; }
   const pw = tmpPw(), u = (lk.j.users || [])[0];
@@ -166,13 +166,13 @@ function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setM
 /* تشغيل مرة واحدة من المحرر لمنح الصلاحيات وإنشاء مجلد الجذر */
 function authorize() {
   root();
-  UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/projects/' + PROJECT_ID + '/accounts:lookup', {method: 'post', contentType: 'application/json', payload: JSON.stringify({email: ['nobody@example.com']}), headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken()}, muteHttpExceptions: true});
+  UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/projects/' + PROJECT_ID + '/accounts:lookup', {method: 'post', contentType: 'application/json', payload: JSON.stringify({email: ['nobody@example.com']}), headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Goog-User-Project': PROJECT_ID}, muteHttpExceptions: true});
   SpreadsheetApp.create('اختبار الصلاحية').getId && DriveApp.getFilesByName('اختبار الصلاحية').next().setTrashed(true);
   UrlFetchApp.fetch('https://www.google.com', {muteHttpExceptions: true});
 }
 /* للتحقق من صلاحية إدارة الحسابات: يبحث عن بريد مدير المكتب (قراءة فقط) ويعرض النتيجة في السجل */
 function checkAuthApi() {
-  const r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/projects/' + PROJECT_ID + '/accounts:lookup', {method: 'post', contentType: 'application/json', payload: JSON.stringify({email: ['aboagab2010@gmail.com']}), headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken()}, muteHttpExceptions: true});
+  const r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/projects/' + PROJECT_ID + '/accounts:lookup', {method: 'post', contentType: 'application/json', payload: JSON.stringify({email: ['aboagab2010@gmail.com']}), headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Goog-User-Project': PROJECT_ID}, muteHttpExceptions: true});
   const j = JSON.parse(r.getContentText() || '{}');
   Logger.log('الحالة: ' + r.getResponseCode() + (r.getResponseCode() === 200 ? ' · صلاحية إدارة الحسابات تعمل · وُجد الحساب: ' + ((j.users || []).length ? 'نعم' : 'لا') : ' · ' + (j.error && j.error.message)));
 }

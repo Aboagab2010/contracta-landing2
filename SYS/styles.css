@@ -1830,3 +1830,62 @@ td .btn.sm{line-height:1.2}
 .pw-show{display:flex!important;align-items:center;gap:6px;font-weight:400;font-size:13px}.pw-show input{width:auto;min-height:0}
 .pw-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-bottom:12px;border-radius:14px;background:#fff7e6;border:1px solid #f1d9a6;color:#7a4b00;font-size:14px}
 .pw-banner span{flex:1;min-width:200px}
+
+/* ========== مؤثرات بوابة الجمعية (مستوحاة من Magic UI وReact Bits وbeUI وAceternity) ========== */
+@property --fx-a{syntax:'<angle>';inherits:false;initial-value:0deg}
+/* خلفية شفقية */
+.fx-aurora{position:absolute;inset:-20%;pointer-events:none;filter:blur(38px);opacity:.55;mix-blend-mode:screen}
+.fx-aurora i{position:absolute;border-radius:50%;animation:fx-aur 22s ease-in-out infinite alternate}
+.fx-aurora i:nth-child(1){width:46%;height:60%;top:5%;inset-inline-end:8%;background:color-mix(in srgb,var(--gold) 70%,#fff 0%)}
+.fx-aurora i:nth-child(2){width:40%;height:55%;bottom:0;inset-inline-start:20%;background:color-mix(in srgb,var(--side) 30%,#5fb4ff);animation-duration:26s;animation-delay:-8s}
+.fx-aurora i:nth-child(3){width:30%;height:45%;top:20%;inset-inline-start:45%;background:color-mix(in srgb,var(--gold) 40%,#b48cff);animation-duration:30s;animation-delay:-14s;opacity:.7}
+@keyframes fx-aur{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-8%,6%,0) scale(1.12)}100%{transform:translate3d(6%,-4%,0) scale(.95)}}
+.ap-hero>*:not(.fx-aurora):not(.ap-orbs){position:relative;z-index:1}
+/* ظهور الاسم كلمة بكلمة */
+.fx-w{display:inline-block;animation:fx-blur 700ms cubic-bezier(.23,1,.32,1) both;animation-delay:calc(var(--i) * 90ms + 120ms)}
+@keyframes fx-blur{from{opacity:.15;filter:blur(8px);transform:translateY(8px)}to{opacity:1;filter:none;transform:none}}
+/* إضاءة البطاقة من موضع المؤشر + حافة مضيئة */
+.fx-spot{position:relative;isolation:isolate}
+.fx-glow{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;opacity:0;transition:opacity 220ms cubic-bezier(.23,1,.32,1);
+  background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--gold) 12%,transparent),transparent 70%)}
+.fx-glow::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:radial-gradient(200px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--gold) 70%,transparent),transparent 70%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.fx-spot>*:not(.fx-glow):not(.fx-beam){position:relative;z-index:1}
+@media (hover:hover) and (pointer:fine){.fx-spot:hover>.fx-glow{opacity:1}}
+/* شعاع يدور حول «خطوتكم التالية» */
+.ap-next{position:relative;overflow:hidden}
+.fx-beam{position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1.5px;z-index:2;
+  background:conic-gradient(from var(--fx-a),transparent 0 70%,color-mix(in srgb,var(--lc,#2f6fd0) 90%,#fff) 82%,var(--gold) 90%,transparent 96%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  animation:fx-spin 6s linear infinite}
+@keyframes fx-spin{to{--fx-a:360deg}}
+.ap-next.lv-green .fx-beam{animation-duration:10s;opacity:.6}
+/* زر لامع */
+.fx-shimmer{position:relative;overflow:hidden}
+.fx-shimmer::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgb(255 255 255 / .38) 50%,transparent 65%);transform:translateX(120%);animation:fx-shim 3.2s cubic-bezier(.55,0,.2,1) 1.2s infinite;pointer-events:none}
+@keyframes fx-shim{0%{transform:translateX(120%)}45%,100%{transform:translateX(-120%)}}
+/* حلقة الإنجاز المتدرجة */
+.ap-ring .fg{stroke:url(#apRingG);filter:drop-shadow(0 0 6px color-mix(in srgb,var(--gold) 55%,transparent))}
+/* نبض المرحلة الحالية */
+.ap-journey .st.cur i{position:relative}
+.ap-journey .st.cur i::before,.ap-journey .st.cur i::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--gold);opacity:0;animation:fx-ripple 2.6s cubic-bezier(.23,1,.32,1) infinite;pointer-events:none}
+.ap-journey .st.cur i::after{animation-delay:1.3s}
+@keyframes fx-ripple{0%{transform:scale(1);opacity:.55}100%{transform:scale(1.9);opacity:0}}
+/* أرقام العدّ التنازلي المنزلقة */
+.ap-cd span{overflow:hidden}
+.ap-cd b.flip{animation:fx-slide 520ms cubic-bezier(.23,1,.32,1) both}
+@keyframes fx-slide{from{transform:translateY(-75%);opacity:0;filter:blur(2px)}to{transform:none;opacity:1;filter:none}}
+/* شارات مائلة ثلاثية الأبعاد */
+.fx-tilt{transform:perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform 320ms cubic-bezier(.23,1,.32,1),box-shadow 220ms;position:relative;overflow:hidden;will-change:auto}
+.fx-tilt::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120px circle at var(--sx,50%) 0%,rgb(255 255 255 / .55),transparent 60%);opacity:0;transition:opacity 220ms}
+@media (hover:hover) and (pointer:fine){.fx-tilt:hover{box-shadow:0 10px 24px rgb(15 23 42 / .12)}.fx-tilt:hover::after{opacity:1}}
+/* الشريط المتحرك: تلاشي الأطراف */
+.ap-tk-view{-webkit-mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+/* القائمة الجانبية: مؤشر ينزلق */
+#sidenav{position:relative}
+.nav-ghost{position:absolute;z-index:0;border-radius:8px;background:#fff;box-shadow:inset -4px 0 0 var(--gold);transition:top 380ms cubic-bezier(.32,.72,0,1),height 380ms cubic-bezier(.32,.72,0,1);pointer-events:none}
+#sidenav a{position:relative;z-index:1}
+#sidenav a.on.arriving{background:transparent;box-shadow:none;transition:none}
+@media (prefers-reduced-motion:reduce){.fx-aurora i,.fx-beam,.fx-shimmer::after,.ap-journey .st.cur i::before,.ap-journey .st.cur i::after{animation:none}.fx-w{animation:none}.fx-tilt{transform:none}}
+@media print{.fx-aurora,.fx-beam,.fx-glow{display:none}}
+.kpi .kpi-more{display:flex;width:fit-content}

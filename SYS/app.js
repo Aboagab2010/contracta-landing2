@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.30.0';
+const APP_VERSION = '1.31.0';
 const CHANGELOG = [
+  {v: '1.31.0', d: '2027-01-02', items: ['بوابة الجمعية بمؤثرات جديدة: خلفية شفقية متحركة للترحيب، ظهور اسم الجمعية كلمة بكلمة، إضاءة البطاقات من موضع المؤشر، شعاع يدور حول «خطوتكم التالية» وزر لامع، حلقة إنجاز متدرجة، نبض المرحلة الحالية، أرقام عدّ تنازلي منزلقة، شارات مائلة ثلاثية الأبعاد، ومؤشر ينزلق في القائمة الجانبية']},
   {v: '1.30.0', d: '2026-12-31', items: ['زر «بيانات التسجيل» في سجل الجمعيات: ينشئ للجمعية كلمة مرور مؤقتة خاصة بها وينسخ بيانات الدخول مرتبة (الجمعية، الممثل، البريد، كلمة المرور، رابط الدخول، تنبيه التغيير) مع إرسال عبر واتساب', 'تغيير كلمة المرور من «ملفي» لكل المستخدمين، وتنبيه في بوابة الجمعية لتغيير الكلمة المؤقتة']},
   {v: '1.29.6', d: '2026-12-31', items: ['الجوال: إصلاح تمدد الشريط العلوي في الصفحات قصيرة المحتوى']},
   {v: '1.29.5', d: '2026-12-31', items: ['الجوال: توسيط اسم البوابة مع الشعار في الشريط العلوي']},
@@ -912,11 +913,13 @@ function render() {
   const key = r.v + (r.id || '') + (r.v === 'project' ? S.ui.ptab : '');
   S.ui.anim = key !== S.ui.lastKey; S.ui.lastKey = key;
   const body = (V[r.v] || (isPartner() ? portalView : dashboardView))();
+  const pillFrom = S.ui.navKey !== r.v ? navPillFrom() : null; S.ui.navKey = r.v;
   app.innerHTML = shell(r, isPMO() && SET_VIEWS.some(v => v[0] === r.v) ? setTabs(r.v) + body : body);
   decorate(app);
   if (r.v === 'tenders') tnMount();
   motionFx(app, r.v + (r.id || ''));
-  if (isAssoc()) { if (S.ui.anim) apAnimate(app); apReveal(app); }
+  navPill(pillFrom);
+  if (isAssoc()) { apFx(app, S.ui.anim); if (S.ui.anim) apAnimate(app); apReveal(app); }
   fitBrand(app);
   tickClock();
   if (!fitBrand.f && document.fonts) { fitBrand.f = 1; document.fonts.ready.then(() => fitBrand(document)); }
@@ -985,6 +988,41 @@ function motionFx(app, pageKey) {
   const done = () => { on.classList.remove('arriving'); g.remove(); };
   g.addEventListener('transitionend', e => { if (e.propertyName === 'left' || e.propertyName === 'top') done(); });
   setTimeout(done, 600);
+}
+
+/* ---------- مؤثرات بوابة الجمعية ----------
+   أفكار مستوحاة من Magic UI (Magic Card، Border Beam، Shimmer Button، Ripple، Marquee) وReact Bits (Blur Text، Tilted Card)
+   وbeUI (Sliding Number، Animated Sidebar) وAceternity UI (Aurora Background)، مكتوبة هنا بلا React وبلا مكتبات. */
+function apFx(root, entering) {
+  if (!isAssoc()) return;
+  const reduce = AP_REDUCE();
+  const h = root.querySelector('.ap-hero h1');
+  if (h && entering && !reduce && !h.querySelector('.fx-w')) { const t = h.textContent.trim(); h.setAttribute('aria-label', t); h.innerHTML = t.split(/\s+/).map((w, i) => `<span class="fx-w" style="--i:${i}" aria-hidden="true">${esc(w)}</span>`).join(' '); }
+  root.querySelectorAll('.ap-kpis .kpi, .ap .panel, .ap-ev, .ap-next').forEach(el => { if (!el.querySelector(':scope>.fx-glow')) { el.classList.add('fx-spot'); el.insertAdjacentHTML('afterbegin', '<span class="fx-glow" aria-hidden="true"></span>'); } });
+  root.querySelectorAll('.ap-badge.on').forEach(el => el.classList.add('fx-tilt'));
+  const cta = root.querySelector('.ap-next-b .btn.pri'); if (cta) cta.classList.add('fx-shimmer');
+}
+/* تتبّع المؤشر: يضيء البطاقة من موضعه ويميل الشارات قليلاً (للفأرة فقط) */
+(function fxPointer() {
+  if (!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+  let raf = 0, ev = null;
+  addEventListener('pointermove', e => { ev = e; if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const t = ev.target; if (!t || !t.closest) return;
+    const sp = t.closest('.fx-spot'); if (sp) { const r = sp.getBoundingClientRect(); sp.style.setProperty('--mx', (ev.clientX - r.left) + 'px'); sp.style.setProperty('--my', (ev.clientY - r.top) + 'px'); }
+    const tl = t.closest('.fx-tilt'); if (tl && !reduceMotion()) { const r = tl.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width - .5, y = (ev.clientY - r.top) / r.height - .5; tl.style.setProperty('--rx', (-y * 10).toFixed(2) + 'deg'); tl.style.setProperty('--ry', (x * 12).toFixed(2) + 'deg'); tl.style.setProperty('--sx', ((x + .5) * 100).toFixed(1) + '%'); }
+  }); }, {passive: true});
+  addEventListener('pointerout', e => { const tl = e.target.closest && e.target.closest('.fx-tilt'); if (tl && !tl.contains(e.relatedTarget)) { tl.style.removeProperty('--rx'); tl.style.removeProperty('--ry'); } }, {passive: true});
+})();
+/* شريط جانبي بمؤشر ينزلق بين الروابط عند التنقل */
+function navPillFrom() { const a = $('#sidenav a.on'), n = $('#sidenav'); if (!a || !n) return null; return {y: a.offsetTop, h: a.offsetHeight, x: a.offsetLeft, w: a.offsetWidth}; }
+function navPill(from) {
+  if (!from || reduceMotion()) return;
+  const n = $('#sidenav'), on = n && $('a.on', n); if (!on || Math.abs(on.offsetTop - from.y) < 2) return;
+  const g = document.createElement('i'); g.className = 'nav-ghost'; g.setAttribute('aria-hidden', 'true');
+  Object.assign(g.style, {top: from.y + 'px', height: from.h + 'px', left: from.x + 'px', width: from.w + 'px'});
+  n.prepend(g); on.classList.add('arriving');
+  requestAnimationFrame(() => requestAnimationFrame(() => Object.assign(g.style, {top: on.offsetTop + 'px', height: on.offsetHeight + 'px'})));
+  const done = () => { on.classList.remove('arriving'); g.remove(); };
+  g.addEventListener('transitionend', done, {once: true}); setTimeout(done, 700);
 }
 
 /* ---------- الثيمات: ألوان وشعار خاص بمستخدمين أو جهات محددة ---------- */
@@ -3694,7 +3732,7 @@ function apNext(s) {
 /* ---------- عناصر بصرية ---------- */
 function apRing(pct, size = 148, stroke = 11) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r, off = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
-  return `<div class="ap-ring" style="width:${size}px;height:${size}px"><svg viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="bg" stroke-width="${stroke}"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="fg" stroke-width="${stroke}" stroke-dasharray="${c.toFixed(1)}" style="stroke-dashoffset:${off.toFixed(1)}" data-from="${c.toFixed(1)}"/></svg><b><span data-count="${pct}">${pct}</span>%</b></div>`;
+  return `<div class="ap-ring" style="width:${size}px;height:${size}px"><svg viewBox="0 0 ${size} ${size}" aria-hidden="true"><defs><linearGradient id="apRingG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--gold)"/><stop offset="1" stop-color="var(--gold2, #e8c98a)"/></linearGradient></defs><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="bg" stroke-width="${stroke}"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="fg" stroke-width="${stroke}" stroke-dasharray="${c.toFixed(1)}" style="stroke-dashoffset:${off.toFixed(1)}" data-from="${c.toFixed(1)}"/></svg><b><span data-count="${pct}">${pct}</span>%</b></div>`;
 }
 const apBar = (v, cls = '') => `<span class="ap-bar ${cls}"><i data-w="${Math.round(v * 100)}" style="transform:scaleX(${v})"></i></span>`;
 /* تشغيل الحركات بعد الرسم: الحالة النهائية مكتوبة في HTML، والحركة تبدأ من الصفر */
@@ -3781,11 +3819,11 @@ function apHome() {
   return `<div class="ap">
   ${pwTempBanner()}
   ${apTicker(s, nx, got.length, bd.length)}
-  <section class="ap-hero ap-rise"${R()}><div class="ap-orbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="ap-hero-t"><small>${hr < 12 ? 'صباح الخير' : 'مساء الخير'}، ${esc(S.me.name || '')}</small><h1>${esc(s.o.name)}</h1>
+  <section class="ap-hero ap-rise"${R()}><div class="fx-aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="ap-orbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="ap-hero-t"><small>${hr < 12 ? 'صباح الخير' : 'مساء الخير'}، ${esc(S.me.name || '')}</small><h1>${esc(s.o.name)}</h1>
     <p>${esc((s.p || {}).name || '')}</p><div class="ap-chips"><span class="ap-chip st">${esc(OST[cur] || '')}</span>${s.o.city ? `<span class="ap-chip">${esc(s.o.city)}</span>` : ''}${s.o.field ? `<span class="ap-chip">${esc(s.o.field)}</span>` : ''}<span class="ap-chip">${icon('medal', 'sm')}${got.length} شارة</span></div></div>
     <div class="ap-hero-r">${apRing(s.overall)}<span class="ap-ring-l">إنجازكم في البرنامج</span></div></section>
 
-  <section class="ap-next lv-${nx.lv} ap-rise"${R()}><span class="ap-sheen" aria-hidden="true"></span><span class="ap-next-ic">${icon(nx.lv === 'red' ? 'info' : nx.lv === 'amber' ? 'clock' : nx.lv === 'blue' ? 'star' : 'check')}</span><div><small>خطوتكم التالية</small><b>${esc(nx.t)}</b><p>${esc(nx.d)}</p></div><div class="ap-next-b">${nx.b}</div></section>
+  <section class="ap-next lv-${nx.lv} ap-rise"${R()}><span class="fx-beam" aria-hidden="true"></span><span class="ap-next-ic">${icon(nx.lv === 'red' ? 'info' : nx.lv === 'amber' ? 'clock' : nx.lv === 'blue' ? 'star' : 'check')}</span><div><small>خطوتكم التالية</small><b>${esc(nx.t)}</b><p>${esc(nx.d)}</p></div><div class="ap-next-b">${nx.b}</div></section>
 
   <div class="kpis ap-kpis ap-rise"${R()}>
     <button class="kpi" type="button" data-act="ap-att" aria-haspopup="dialog"><small>${icon('users', 'sm')}الحضور</small><b>${s.att && s.att.n ? Math.round(s.att.pct) + '%' : '—'}</b><span>${s.att && s.att.n ? `${s.att.a} من ${s.att.n} فعالية · المطلوب ${ATT_MIN()}%` : 'يظهر بعد أول ورشة'}</span><span class="kpi-more">عرض السجل <i aria-hidden="true">←</i></span></button>

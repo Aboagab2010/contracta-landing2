@@ -4,8 +4,9 @@
 const CFG = window.PMO_CONFIG || {};
 const LOGO_L = CFG.logoLight || CFG.logo || '';
 /* رقم الإصدار: يُرفع مع كل تحديث، ويُحدَّث معه رقم الإصدار في روابط index.html */
-const APP_VERSION = '1.31.0';
+const APP_VERSION = '1.31.1';
 const CHANGELOG = [
+  {v: '1.31.1', d: '2027-01-02', items: ['بوابة الجمعية: الضغط على أي بند في «المطلوب منكم حسب الموعد» يفتح تفاصيله (سجل التسليم وزر الرفع، أو بطاقة المهمة)', 'صفحة «المهام المطلوبة» تعرض المهام والتسليمات المطلوبة معاً، فيفتح «الكل» القائمة كاملة']},
   {v: '1.31.0', d: '2027-01-02', items: ['بوابة الجمعية بمؤثرات جديدة: خلفية شفقية متحركة للترحيب، ظهور اسم الجمعية كلمة بكلمة، إضاءة البطاقات من موضع المؤشر، شعاع يدور حول «خطوتكم التالية» وزر لامع، حلقة إنجاز متدرجة، نبض المرحلة الحالية، أرقام عدّ تنازلي منزلقة، شارات مائلة ثلاثية الأبعاد، ومؤشر ينزلق في القائمة الجانبية']},
   {v: '1.30.0', d: '2026-12-31', items: ['زر «بيانات التسجيل» في سجل الجمعيات: ينشئ للجمعية كلمة مرور مؤقتة خاصة بها وينسخ بيانات الدخول مرتبة (الجمعية، الممثل، البريد، كلمة المرور، رابط الدخول، تنبيه التغيير) مع إرسال عبر واتساب', 'تغيير كلمة المرور من «ملفي» لكل المستخدمين، وتنبيه في بوابة الجمعية لتغيير الكلمة المؤقتة']},
   {v: '1.29.6', d: '2026-12-31', items: ['الجوال: إصلاح تمدد الشريط العلوي في الصفحات قصيرة المحتوى']},
@@ -3853,7 +3854,7 @@ function apHome() {
   ${apCertSection(s)}
 
   <div class="grid g2">
-  <section class="panel ap-rise ap-rv"${R()}><h2>${icon('tasks', 'sm')}المطلوب منكم حسب الموعد <a href="#ptasks">الكل</a></h2>${items.filter(x => x.open).length ? `<ul class="list">${items.filter(x => x.open).slice(0, 6).map(x => { const n = x.due ? diffDays(x.due, t0) : 99; return `<li>${lvDot(n < 0 ? 'high' : n <= 3 ? 'medium' : 'low')}<div style="flex:1"><b>${esc(x.title)}</b><small>${esc(x.kind)} · ${x.due ? fmtD(x.due) + (n < 0 ? ` · <span class="c-red">متأخر ${-n} يوم</span>` : n === 0 ? ' · اليوم' : ` · بعد ${n} يوم`) : 'بلا موعد'}</small></div></li>`; }).join('')}</ul>` : empty('لا يوجد مطلوب مفتوح الآن')}</section>
+  <section class="panel ap-rise ap-rv"${R()}><h2>${icon('tasks', 'sm')}المطلوب منكم حسب الموعد <a href="#ptasks">الكل</a></h2>${items.filter(x => x.open).length ? `<ul class="list">${items.filter(x => x.open).slice(0, 6).map(x => { const n = x.due ? diffDays(x.due, t0) : 99; return `<li class="ap-it-li"><button type="button" class="ap-it" data-act="${x.col === 'requests' ? 'rt-open' : x.col === 'tasks' ? 'edit-task' : 'edit-action'}" data-id="${esc(x.x.id)}">${lvDot(n < 0 ? 'high' : n <= 3 ? 'medium' : 'low')}<div style="flex:1"><b>${esc(x.title)}</b><small>${esc(x.kind)} · ${x.due ? fmtD(x.due) + (n < 0 ? ` · <span class="c-red">متأخر ${-n} يوم</span>` : n === 0 ? ' · اليوم' : ` · بعد ${n} يوم`) : 'بلا موعد'}</small></div><span class="ap-it-go" aria-hidden="true">${icon('chev', 'sm')}</span></button></li>`; }).join('')}</ul>` : empty('لا يوجد مطلوب مفتوح الآن')}</section>
   <section class="panel ap-rise ap-rv"${R()}><h2>${icon('chats', 'sm')}للتواصل</h2>${pm ? `<dl class="info"><div><dt>مدير البرنامج</dt><dd>${esc(pm.name)}${pm.email ? `<br><small dir="ltr">${esc(pm.email)}</small>` : ''}${pm.phone ? `<br><small dir="ltr">${esc(pm.phone)}</small>` : ''}</dd></div></dl>` : empty('—')}<p class="muted" style="font-size:13px">${CFG.driveHook ? 'اضغطوا «رفع تسليم» واختاروا الملف من جهازكم، فيُحفظ مباشرة لدى فريق البرنامج.' : 'ارفعوا الملفات على Google Drive أو OneDrive، واجعلوا الرابط متاحاً لمن لديه الرابط، ثم الصقوه في «رفع تسليم».'}</p><button class="btn pri" data-act="submit">${icon('upload', 'sm')}رفع تسليم</button></section>
   </div></div>`;
 }
@@ -4465,12 +4466,13 @@ function portalView() {
 function ptasksView() {
   if (!myOrg()) return noOrg();
   const t0 = todayStr(), show = S.ui.pshow || 'open';
-  let ts = vis('tasks'), as = vis('actions');
-  if (show === 'open') { ts = ts.filter(t => t.status !== 'done'); as = as.filter(a => a.status !== 'done'); }
+  let ts = vis('tasks'), as = vis('actions'), rq = vis('requests');
+  if (show === 'open') { ts = ts.filter(t => t.status !== 'done'); as = as.filter(a => a.status !== 'done'); rq = rq.filter(q => reqSt(q) !== 'accepted'); }
+  const rrow = q => { const st = reqSt(q); return `<tr><td><b>${esc(q.title)}</b>${q.details ? `<br><small class="muted">${esc(q.details)}</small>` : ''}${fileChips(q.files, 'sm')}</td><td>تسليم</td><td>${esc((proj(q.projectId) || {}).name || '')}</td><td class="n">${dueTxt(q.due, st === 'accepted')}</td><td>${subTag(st)}</td><td></td><td class="acts">${threadBtn(q)}${st !== 'accepted' ? `<button class="btn sm${st === 'submitted' ? '' : ' pri'}" data-act="submit" data-col="requests" data-id="${esc(q.id)}">${st === 'open' ? 'رفع التسليم' : 'رفع نسخة جديدة'}</button>` : ''}</td></tr>`; };
   const row = (col, x, st, due) => `<tr><td><b>${esc(x.title)}</b>${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ''}${linksHtml(x)}</td><td>${col === 'tasks' ? 'مهمة' : 'إجراء'}</td><td>${esc((proj(x.projectId) || {}).name || '')}</td><td class="n">${dueTxt(due, x.status === 'done')}</td><td>${statusTag(col === 'tasks' ? TST : AST, x.status)}</td><td>${col === 'tasks' ? progBar(x.status === 'done' ? 100 : +x.progress || 0) : ''}</td><td class="acts">${x.status !== 'done' ? itemActs({col, x}) : ''}</td></tr>`;
-  const rows = [...ts.map(t => [t.dueDate, row('tasks', t, t.status, t.dueDate)]), ...as.map(a => [a.dueDate, row('actions', a, a.status, a.dueDate)])].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(x => x[1]);
-  return `<div class="head"><div><h1>المهام المطلوبة من ${esc(myOrg())}</h1><p>حدّثوا حالة كل مهمة ونسبة إنجازها، وارفعوا ما يثبت التنفيذ</p></div><div class="tools"><div class="seg"><button class="${show === 'open' ? 'on' : ''}" data-act="pshow" data-id="open">المفتوحة</button><button class="${show === 'all' ? 'on' : ''}" data-act="pshow" data-id="all">الكل</button></div></div></div>
-  <section class="panel">${rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>البند</th><th>النوع</th><th>المشروع</th><th>الموعد</th><th>الحالة</th><th>الإنجاز</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : empty('لا توجد مهام مسندة إلى جهتكم')}</section>`;
+  const rows = [...ts.map(t => [t.dueDate, row('tasks', t, t.status, t.dueDate)]), ...as.map(a => [a.dueDate, row('actions', a, a.status, a.dueDate)]), ...rq.map(q => [q.due, rrow(q)])].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(x => x[1]);
+  return `<div class="head"><div><h1>المهام والتسليمات المطلوبة من ${esc(myOrg())}</h1><p>حدّثوا حالة كل مهمة، وارفعوا التسليمات المطلوبة، واضغطوا «السجل» لتفاصيل أي تسليم</p></div><div class="tools"><div class="seg"><button class="${show === 'open' ? 'on' : ''}" data-act="pshow" data-id="open">المفتوحة</button><button class="${show === 'all' ? 'on' : ''}" data-act="pshow" data-id="all">الكل</button></div></div></div>
+  <section class="panel">${rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>البند</th><th>النوع</th><th>المشروع</th><th>الموعد</th><th>الحالة</th><th>الإنجاز</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : empty('لا توجد مهام أو تسليمات مطلوبة من جهتكم')}</section>`;
 }
 function deliveriesView() {
   if (!myOrg()) return noOrg();

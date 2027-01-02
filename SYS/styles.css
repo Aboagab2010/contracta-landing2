@@ -1889,3 +1889,10 @@ td .btn.sm{line-height:1.2}
 @media (prefers-reduced-motion:reduce){.fx-aurora i,.fx-beam,.fx-shimmer::after,.ap-journey .st.cur i::before,.ap-journey .st.cur i::after{animation:none}.fx-w{animation:none}.fx-tilt{transform:none}}
 @media print{.fx-aurora,.fx-beam,.fx-glow{display:none}}
 .kpi .kpi-more{display:flex;width:fit-content}
+.list li.ap-it-li{padding:0;display:block}
+.ap-it{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:flex-start;width:100%;padding:10px 12px;border-radius:10px;cursor:pointer;text-align:start;transition:background-color 220ms cubic-bezier(.23,1,.32,1),transform 140ms cubic-bezier(.23,1,.32,1)}
+.ap-it b{display:block}.ap-it small{display:block;color:var(--muted)}
+.ap-it-go{align-self:center;color:var(--muted);transition:transform 220ms cubic-bezier(.23,1,.32,1);display:inline-flex}
+.ap-it:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.ap-it:active{transform:scale(.985)}
+@media (hover:hover){.ap-it:hover{background:color-mix(in srgb,var(--gold) 7%,transparent)}.ap-it:hover .ap-it-go{transform:translateX(-3px);color:var(--gold)}}
